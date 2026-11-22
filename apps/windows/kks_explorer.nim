@@ -57,10 +57,10 @@ proc layoutMain() =
   if setupP != nil:
     MoveWindow(setupP.hwnd, 0, 0, int32(W), int32(H), 1)
     return
-  # the sidebar and the panel wider with the text size (#377), never more than 40 and 35 % of the window (the drawing
+  # the sidebar and the panel wider with the text size (#377), never more than 35 and 30 % of the window (the drawing
   # keeps the rest), never narrower than at 100 %
-  let side = max(int(px(SideW)), min(int(tx(SideW)), W * 40 div 100))
-  let panelW = if w.selected.len > 0 or w.picking: max(int(px(PanelW)), min(int(tx(PanelW)), W * 35 div 100)) else: 0
+  let side = max(int(px(SideW)), min(int(tx(SideW)), W * 35 div 100))
+  let panelW = if w.selected.len > 0 or w.picking: max(int(px(PanelW)), min(int(tx(PanelW)), W * 30 div 100)) else: 0
   let (st, statusW, n, qw, q) = bottomRow(W)
   statusRow = st
   # the tabs within the sidebar's width, wrapped when they don't fit (they ran 472 px into a 380 px sidebar, Manage

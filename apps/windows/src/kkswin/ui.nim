@@ -470,6 +470,12 @@ proc textWidth(p: Page, text: string, font: HFONT): int =
   ReleaseDC(p.hwnd, dc)
   int(r.right - r.left)
 
+proc fieldLabel(p: Page, lab: HWND, w: int): int =
+  ## a field's label: one line's height, or as tall as its text wrapped at the page's width when the text is larger
+  ## than at 100 % (a long label takes two lines at 150 %, #377); at 100 % as before
+  if textScale == 1.0: return int(px(20))
+  max(int(tx(20)), p.measure(lab.text, fontNormal, w) + int(px(2)))
+
 proc layout*(p: Page) =
   var r: RECT
   GetClientRect(p.hwnd, addr r)
@@ -484,13 +490,15 @@ proc layout*(p: Page) =
       MoveWindow(it.hwnds[0], x, int32(y), int32(w), int32(h), 1)
       y += h + px(if it.kind == ikTitle: 8 else: 6)
     of ikField:
-      MoveWindow(it.hwnds[0], x, int32(y), int32(w), tx(20), 1)
-      MoveWindow(it.hwnds[1], x, int32(y + tx(20)), int32(w), tx(28), 1)
-      y += txp(48, 8)
+      let lh = p.fieldLabel(it.hwnds[0], w)
+      MoveWindow(it.hwnds[0], x, int32(y), int32(w), int32(lh), 1)
+      MoveWindow(it.hwnds[1], x, int32(y + lh), int32(w), tx(28), 1)
+      y += lh - int(tx(20)) + txp(48, 8)
     of ikMulti:
-      MoveWindow(it.hwnds[0], x, int32(y), int32(w), tx(20), 1)
-      MoveWindow(it.hwnds[1], x, int32(y + tx(20)), int32(w), tx(it.height), 1)
-      y += tx(it.height) + txp(20, 8)
+      let lh = p.fieldLabel(it.hwnds[0], w)
+      MoveWindow(it.hwnds[0], x, int32(y), int32(w), int32(lh), 1)
+      MoveWindow(it.hwnds[1], x, int32(y + lh), int32(w), tx(it.height), 1)
+      y += lh - int(tx(20)) + tx(it.height) + txp(20, 8)
     of ikButtons:
       var bx = int(x)
       if it.right:       # (one row at the right when they fit; else from the left, as any)

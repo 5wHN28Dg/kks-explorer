@@ -232,14 +232,20 @@ static BOOL CALLBACK collect(HWND h, LPARAM l) {
     return TRUE;
 }
 static SIZE need(HWND h, const std::wstring &t, int width, bool wrap) {
+    // (the control's font is the app's: a GDI handle of another process can't be selected here, so a copy is made
+    // from its description)
+    LOGFONTW lf = {};
+    HFONT theirs = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+    HFONT mine = theirs && GetObjectW(theirs, sizeof lf, &lf) ? CreateFontIndirectW(&lf) : nullptr;
     HDC dc = GetDC(h);
-    HGDIOBJ old = SelectObject(dc, (HFONT)SendMessageW(h, WM_GETFONT, 0, 0));
+    HGDIOBJ old = SelectObject(dc, mine ? (HGDIOBJ)mine : GetStockObject(DEFAULT_GUI_FONT));
     RECT r = {0, 0, width, 0};
-    DrawTextW(dc, t.c_str(), -1, &r, DT_CALCRECT | (wrap ? DT_WORDBREAK : DT_SINGLELINE));
+    DrawTextW(dc, t.c_str(), -1, &r, DT_CALCRECT | DT_NOPREFIX | (wrap ? DT_WORDBREAK : DT_SINGLELINE));
     TEXTMETRICW tm = {};
     GetTextMetricsW(dc, &tm);
     SelectObject(dc, old);
     ReleaseDC(h, dc);
+    if (mine) DeleteObject(mine);
     SIZE s = {r.right - r.left, std::max<LONG>(r.bottom - r.top, tm.tmHeight)};
     return s;
 }
@@ -290,8 +296,11 @@ static int fits(IUIAutomationElement *e) {
             if (ih < s.cy) why = "rows " + std::to_string(ih) + " px for a line of " + std::to_string(s.cy);
         }
         if (!why.empty()) {
+            LOGFONTW lf = {};
+            HFONT hf = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+            if (hf) GetObjectW(hf, sizeof lf, &lf);
             say("  cut off: " + utf8(cls) + " \"" + utf8(t).substr(0, 60) + "\" " + std::to_string(r.right) + "x" +
-                std::to_string(r.bottom) + ": " + why);
+                std::to_string(r.bottom) + ": " + why + " (font " + std::to_string(lf.lfHeight) + ")");
             c.bad++;
         }
     }

@@ -101,7 +101,16 @@ proc page(): (Page, seq[HWND]) =
   pump()
   (p, hs)
 
-proc checkFits(p: Page, hs: seq[HWND], what: string) =
+proc FindWindowExW(parent, after: HWND, cls, title: WideCString): HWND {.importc, stdcall, header: H.}
+
+proc checkFits(p: Page, made: seq[HWND], what: string) =
+  # every control of the page, the fields' labels too
+  var hs: seq[HWND]
+  var c = FindWindowExW(p.hwnd, nil, nil, nil)
+  while c != nil:
+    hs.add c
+    c = FindWindowExW(p.hwnd, c, nil, nil)
+  check hs.len > made.len
   for i, h in hs:
     let r = client(h)
     let c = cls(h)
