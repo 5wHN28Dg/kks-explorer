@@ -44,8 +44,8 @@ files as the glyph reader's (`.kkp`, overview pyramid, sheets.json, tags.json, c
   (I→1, G→C …): text is not misread. Equipment = system + `LLDDD[L]`; letters + a full code = instrument; a full code
   with a longer suffix and no letters = instrument without letters. Confidence is 1.0; tags are `auto`.
 - **A unit of a letter and a digit** (`J0`, which the plant's documents print for plant-wide equipment) is read from
-  text only (the owner's choice, 2026-11-29). The glyph reader keeps two digits: it reads a 1 as I or J, and of the
-  23 glyph readings that began with J0 on the published sheets, 18 were a 10 (checked by eye).
+  text only (the owner's choice, 2026-11-29). The glyph reader keeps two digits: it reads a 1 as I or J, so a letter
+  there is far more often a misread 1 than a real letter unit.
 - **Unit number left out:** some drawings write `LLLDD` over `LLDDD` and give the unit only in the title block.
   Such tags go to the review queue (`suspect`, with a note), or, with `--unit NN` (two digits, or a letter and a digit), get that number and a note saying so.
 - **Boxes:** the runs' union, 1 pt around, in the same frame as the glyph reader's. Ids are `t<n>` in page order (top to

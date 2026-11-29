@@ -691,7 +691,7 @@ fun KksTool(nav: Nav) {
     fun look(t: String, k: String) = tables.optJSONObject(t)?.optString(k)?.ifEmpty { null } ?: "not in the plant tables"
     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
         OutlinedTextField(code, { code = it }, label = { Text("KKS code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        if (m == null) Text("Can't read that code. Expected something like 11 LAB 70 AA 500.")
+        if (m == null) Text("Can't read that code. Expected something like 11 LAB 70 AA 500: the unit (two digits, or a letter and a digit), three system letters, two digits, two equipment letters, three digits.")
         else {
             val (u, s, sn, eq, en) = m.destructured
             Text("Unit $u: " + look("blocks", u)); Text("System $s: " + look("systems", s)); Text("System number $sn")

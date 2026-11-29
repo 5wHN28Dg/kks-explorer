@@ -2,7 +2,7 @@
 2026-11-29) in index.html and the course's KKS decoder, in all three engines, against the Nim server with a small
 synthetic plant published through `kks-server publish-data` (no importer needed; every code here is invented):
 - the panel decodes the code: the unit J0 with its name from data/kks.json;
-- search finds it with and without the unit; "Equipment by system" lists it under its own block J0;
+- search finds it with and without the unit, and a code only in the location list when typed with a J0 unit; "Equipment by system" lists it under its own block J0;
 - the missed-tag form sends a J0 code (with a suffix), the review form confirms one, and both still refuse other shapes;
 - the course's decoder (course.js) reads one.
   /path/to/venv-with-playwright/bin/python platform/linux/e2e/test_web_letter_unit.py [unittest arguments]
@@ -21,6 +21,8 @@ SHEETS = [{'id': 'a', 'name': 'Sheet A', 'w': 1000, 'h': 600, 'file': 'data/shee
 TAGS = [tag('a:1', 'a', 'J0XYZ90AA901', 50), tag('a:2', 'a', '11LAB70AA500', 150),
         tag('a:3', 'a', None, 250, status='review') | {'read': ['J0XYZ90', 'AA9O3'], 'conf': 0.2, 'kind': 'other'},
         tag('a:4', 'a', None, 350, status='review') | {'read': ['', ''], 'conf': 0.1, 'kind': 'other'}]
+LOCATIONS = {'source': 'test list', 'entries': [{'kks': 'XYZ91AA999', 'level': '14.50m', 'cabinet': 'C1',
+                                                 'desc': 'not on a drawing', 'page': 1}]}
 PW = 'a long password'
 
 
@@ -40,7 +42,7 @@ class WebLetterUnit(unittest.TestCase):
                                                    'full_name': 'The Manager', 'position': 'Plant manager'}).get('ok')
         d = os.path.join(cls.dir, 'fixture')
         os.makedirs(os.path.join(d, 'sheets'))
-        for name, obj in (('sheets.json', SHEETS), ('tags.json', TAGS)):
+        for name, obj in (('sheets.json', SHEETS), ('tags.json', TAGS), ('locations.json', LOCATIONS)):
             with open(os.path.join(d, name), 'w') as f: json.dump(obj, f)
         with open(os.path.join(d, 'sheets', 'a.png'), 'wb') as f: f.write(png(100, 60))
         r = subprocess.run([SERVER, 'publish-data', d, '--config', cls.cfg], cwd=cls.dir, capture_output=True, text=True, timeout=60)
@@ -75,6 +77,10 @@ class WebLetterUnit(unittest.TestCase):
                 page.fill('#q', q)
                 page.wait_for_function("() => $('#results').style.display === 'block' && /J0XYZ90AA901/.test($('#results').textContent)",
                                        timeout=10000)
+            # a code only in the location list (no unit there) is found when typed with a letter unit too
+            page.fill('#q', 'J0XYZ91AA999')
+            page.wait_for_function("() => [...$('#results').querySelectorAll('.res .k')].some(k => /XYZ91AA999/.test(k.textContent) && /location list only/.test(k.textContent))",
+                                   timeout=10000)
             page.fill('#q', '')
             page.evaluate("select(TAGS.find(t => t.id === 'a:1'))")
             page.wait_for_selector('#panelBody .phead .kks')
