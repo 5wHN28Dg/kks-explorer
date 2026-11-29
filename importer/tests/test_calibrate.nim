@@ -109,6 +109,8 @@ suite "near misses":
     check nearTag("AC", "1230").kind == "other"
     check nearTag("", "").kind == "other"
     check nearTag("", "0ACD21").kind == "suspect"
+    let g = nearTag("21ACD33", "CA1G9")         # a suspect reading that a swap makes a tag gets the code
+    check g.kind == "equipment" and g.kks == "21ACD33CA169"
 
 suite "single cells on a page":
   init()
@@ -151,24 +153,33 @@ suite "single cells on a page":
     check t.len == 1 and t[0].interp.kks == "21ACD33CA109"
 
   test "calibration: a confirmed code's characters the library got wrong become samples, once":
-    # a person confirmed the paired box as 21ACD33GA109: the drawn C is (for this test) a G
-    let conf = @[Confirmed(bbox: down(40, 48, 80, 72), top: "21ACD33", bottom: "GA109")]
+    # a person confirmed the paired box as 21ACD33CA709: the drawn 1 is (for this test) a 7
+    let box = down(40, 48, 80, 72)
+    let conf = @[Confirmed(bbox: box, top: "21ACD33", bottom: "CA709")]
     let sh = detect(doc)
     let got = rd.collect(sh, conf)
     check got.len == 1
-    check got[0].label == "G" and got[0].was == "C" and got[0].v.len == Dim
+    check got[0].label == "7" and got[0].was == "1" and got[0].v.len == Dim
     check rd.collect(sh, conf, labels = "Q").len == 0          # only the characters asked for
-    check rd.collect(sh, @[Confirmed(bbox: down(40, 48, 80, 72), top: "21ACD33", bottom: "GA1090")]).len == 0   # length differs
+    check rd.collect(sh, @[Confirmed(bbox: box, top: "21ACD33", bottom: "CA7090")]).len == 0   # length differs
+    check rd.collect(sh, @[Confirmed(bbox: box, top: "21ACD33", bottom: "CA777")]).len == 0    # 3 wrong: not used
+    check rd.collect(sh, @[Confirmed(bbox: box, top: "21AGD33", bottom: "CA109")]).len == 0    # C/G: the rule decides
+    check rd.collect(sh, @[Confirmed(bbox: [0.0, 0.0, 400.0, 200.0], top: "21ACD33", bottom: "CA709")]).len == 0  # not this box
     var lib2 = lib
     check lib2.append(got) == 1
-    check lib2.n == lib.n + 1 and lib2.y[^1] == "G"
+    check lib2.n == lib.n + 1 and lib2.y[^1] == "7"
     check lib2.append(got) == 0                                # a second run adds nothing
     var bad = got
     bad[0].label = "Q"
     expect GlyphLibError: discard lib2.append(bad)             # the same glyph under another label
     saveGlyphLib(lib2, dir / "calibrated.kgl")
     let back = loadGlyphLib(dir / "calibrated.kgl")
-    check back.n == lib2.n and back.y[^1] == "G" and back.x[^Dim .. ^1] == got[0].v
+    check back.n == lib2.n and back.y[^1] == "7" and back.x[^Dim .. ^1] == got[0].v
+    # the calibrated library reads the box as confirmed: nothing left to learn, and the old code now reads "wrong"
+    var rd2 = Reader(lib: back)
+    check rd2.collect(sh, conf).len == 0
+    let now = rd2.collect(sh, @[Confirmed(bbox: box, top: "21ACD33", bottom: "CA109")])
+    check now.len == 1 and now[0].was == "7" and now[0].label == "1"
 
   test "halves of a confirmed tag":
     check halves("instrument", "AC", "21ACD33CA109", "") == ("AC", "21ACD33CA109")

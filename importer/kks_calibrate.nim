@@ -3,7 +3,8 @@
 ##   kks-calibrate --data-dir DIR --sheet ID [--sheet ID ...] [--labels CHARS] [--glyphs IN.kgl] --out OUT.kgl
 ##
 ## Reads DIR/sheets.json (each sheet's turn and scale), DIR/tags.json and DIR/sheets/<ID>.pdf. For every tag on those
-## sheets whose status is "verified" or "confirmed" and that sits on a paired box, the box is read again with the
+## sheets whose status in tags.json is "verified" (set when a person triages an import; confirmations made in the apps
+## live in the log and are not used) and that sits on a paired box, the box is read again with the
 ## library IN; where the reading has as many characters as the confirmed code, each character read wrong is added to
 ## the library as a sample of the confirmed one (calibrate.nim). --labels keeps only samples of those characters
 ## (e.g. --labels G). OUT is written deterministically (gzip level 9, mtime 0); a sample the library already holds is
@@ -65,14 +66,18 @@ when isMainModule:
     var scale = 0.0
     for s in sheets.elems:
       if s.str("id") == sid:
-        rot = int(s["rot"].i)
+        let rn = s.get("rot")
+        if rn == nil or rn.kind != jInt: die "sheets.json: sheet " & sid & " has no whole-number rot"
+        rot = int(rn.i)
         scale = num(s["scale"])
     if rot < 0 or scale <= 0: die "kks-calibrate: no sheet " & sid & " in sheets.json"
     var conf: seq[Confirmed]
     for t in tags.elems:
-      if t.str("sheet") != sid or t.str("status") notin ["verified", "confirmed"]: continue
+      if t.str("sheet") != sid or t.str("status") != "verified": continue
       let (top, bottom) = halves(t.str("kind"), t.str("isa"), t.str("kks"), t.str("suffix"))
-      let b = t["bbox"].elems
+      let bn = t.get("bbox")
+      if bn == nil or bn.kind != jArr or bn.elems.len != 4: die "tags.json: tag " & t.str("id") & " has no bbox of 4 numbers"
+      let b = bn.elems
       conf.add Confirmed(bbox: [num(b[0]) / scale, num(b[1]) / scale, num(b[2]) / scale, num(b[3]) / scale],
                          top: top, bottom: bottom)
     let doc = rotatedCopy(dataDir / "sheets" / (sid & ".pdf"), rot)

@@ -37,13 +37,15 @@ The vectors are stored exactly as the original pickle held them.
 **Version 1 content** (2026-10-01): 13,794 glyphs, 49 labels. The gzip file is 9.4 MB; the pickle is 35 MB.
 
 **Adding glyphs** means appending rows to this file, written deterministically: gzip level 9, mtime 0
-(`saveGlyphLib` in fontlib.nim). The calibration tool does it from tags a person confirmed:
+(`saveGlyphLib` in fontlib.nim; the same bytes with the same zlib). The calibration tool does it from tags a person confirmed:
 
     kks-calibrate --data-dir plant-data --sheet ID [--sheet ID ...] [--labels CHARS] [--glyphs IN.kgl] --out OUT.kgl
 
-For each tag on those sheets whose status is `verified` or `confirmed` and that sits on a paired box, it reads the box
-again. Where the reading has as many characters as the confirmed code (each glyph one character), every character read
-wrong becomes a new row labelled with the confirmed character. `--labels` keeps only those characters. A row the
+For each tag on those sheets whose status in tags.json is `verified` (set when a person triages an import;
+confirmations made in the apps live in the log and are not used) and that sits on a paired box, it reads the box
+again. Where the reading has as many characters as the confirmed code (each glyph one character) and at most two of
+them are wrong, every character read wrong becomes a new row labelled with the confirmed character, except between
+characters the reader's own rules choose from (C/G, B/8, 0/D/Q), where a row would change nothing. `--labels` keeps only those characters. A row the
 library already holds is not added again, and a row identical to one with another label is refused. No rule changes:
 the reader only gets more examples. Then run the reader's regression on every sheet before using the new library
 (importer/README, "Changing the glyph library").

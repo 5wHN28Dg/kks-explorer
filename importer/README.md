@@ -250,9 +250,11 @@ reader reads, so before committing one:
 with (version 1, before 2026-11-29: git history).
 
 **Single cells that nearly read as a tag** (2026-11-29). A bubble drawn without a divider is one cell
-(`readSingle`). When its reading is not a tag but would be one with look-alike letters and digits swapped into their
-places (6/G, 0/O/Q/D, 1/I/L, 5/S, 8/B, 2/Z, 4/A, 7/T), or is a partly read code (`suspect`), it goes to the review
-queue with the code it would be and a note saying what was swapped (`fontlib.nearTag`, confidence at most 0.25).
+(`readSingle`). When its reading is not a tag but would be one with look-alike characters swapped into the places the
+KKS grammar gives them, it goes to the review queue with the code it would be and a note saying what was swapped
+(`fontlib.nearTag`, confidence at most 0.25). In a letter's place 6, 8, 0, 1, 5, 2, 4 and 7 become G, B, O, I, S, Z, A
+and T; in a digit's place G, B, O, Q, D, I, S, Z, L and T become 6, 8, 0, 0, 0, 1, 5, 2, 1 and 7. A partly read code
+(`suspect`) that no swap makes a tag goes to review too, without a code.
 Before, such cells were dropped without a trace, while a paired box that misread went to review.
 
 ## Result (2026-10-01, all 11 sheets)

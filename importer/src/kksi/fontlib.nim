@@ -383,18 +383,19 @@ proc isTagKind(i: Interp): bool = i.kind in ["equipment", "instrument"]
 proc nearTag*(top, bottom: string): Interp =
   ## For a cell whose reading `interpret` does not call a tag: the tag it would be with look-alike letters and digits
   ## swapped into the places the KKS grammar gives them (an instrument's code, or an equipment code's two halves),
-  ## with a note saying what was swapped; a "suspect" reading as `interpret` gives it; else kind "other". Only ever a
-  ## suggestion for a person: the extractor sends these cells to the review queue, never to the automatic tags.
+  ## with a note saying what was swapped; failing that, a "suspect" reading as `interpret` gives it; else kind
+  ## "other". Only ever a suggestion for a person: the extractor sends these cells to the review queue, never to the
+  ## automatic tags.
   let it = interpret(top, bottom)
   if it.isTagKind: return Interp(kind: "other")
-  if it.kind == "suspect": return it
   var ch: seq[string]
   var r = interpret(top, swapInto(bottom, "DDLLLDDLLDDD", ch))
   if not r.isTagKind:
     ch.setLen(0)
     let t2 = swapInto(top, "DDLLLDD", ch)
     r = interpret(t2, swapInto(bottom, "LLDDD", ch))
-  if not r.isTagKind or ch.len == 0: return Interp(kind: "other")
+  if not r.isTagKind or ch.len == 0:
+    return (if it.kind == "suspect": it else: Interp(kind: "other"))
   r.note = "Read as \"" & top & " / " & bottom & "\": a code only if " & ch.join(" and ") &
            ". Check it on the drawing."
   r

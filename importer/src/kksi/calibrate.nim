@@ -1,8 +1,10 @@
 ## Calibration: new glyph samples for the library (docs/GLYPHLIB.md) from tags a person confirmed. For each confirmed
 ## tag that sits on a paired box, both halves are read again with the library as it is; where the reading has exactly
-## as many characters as the confirmed code (each glyph one character, noise skipped), every character the library got
-## wrong becomes a sample of the confirmed character. Nothing else is learnt and no rule is added: the reader just has
-## more labelled examples to compare with (CLAUDE.md: prefer labelled samples over new rules).
+## as many characters as the confirmed code (each glyph one character, noise skipped) and at most MaxWrong of them are
+## wrong, every character the library got wrong becomes a sample of the confirmed character, except between two
+## characters classify's own rules choose from (C/G, B/8, 0/D/Q), where a sample would change nothing. Nothing else is
+## learnt and no rule is added: the reader just has more labelled examples to compare with (CLAUDE.md: prefer labelled
+## samples over new rules).
 
 import std/[strutils]
 import imgops, fontlib, reader
@@ -25,11 +27,22 @@ proc halves*(kind, isa, kks, suffix: string): (string, string) =
   elif code.len > 7: (code[0 ..< 7], code[7 .. ^1])
   else: ("", "")
 
-proc overlaps(a, b: array[4, float]): bool =
+proc covers(a, b: array[4, float]): bool =
   ## b covers at least 80 % of a's width and height
   let ox = min(a[2], b[2]) - max(a[0], b[0])
   let oy = min(a[3], b[3]) - max(a[1], b[1])
   ox > 0.8 * (a[2] - a[0]) and oy > 0.8 * (a[3] - a[1])
+
+proc sameBox(a, b: array[4, float]): bool = covers(a, b) and covers(b, a)
+
+const
+  MaxWrong* = 2   ## a reading with more wrong characters than this is not used: a box read the other way round, a
+                  ## code a person corrected from a drawing error, or the wrong box
+  Families = ["CG", "B8", "0DQ"]   ## classify's own rules choose within these: a sample can't change that choice
+
+proc ruleDecides(a, b: char): bool =
+  for f in Families:
+    if a in f and b in f: return true
 
 proc collect*(r: var Reader, sh: Sheet, confirmed: seq[Confirmed], labels = ""): seq[Sample] =
   ## The samples on one sheet, in the order of its boxes and characters (deterministic). `labels`, when given, keeps
@@ -54,7 +67,7 @@ proc collect*(r: var Reader, sh: Sheet, confirmed: seq[Confirmed], labels = ""):
               float(max(a.y + a.h, b.y + b.h)) / k]
     var wi = -1
     for i in 0 ..< confirmed.len:
-      if overlaps(bb, confirmed[i].bbox): wi = i
+      if sameBox(bb, confirmed[i].bbox): wi = i
     if wi < 0 or confirmed[wi].top.len + confirmed[wi].bottom.len == 0: continue
     let want = confirmed[wi]
     # the way readSheet reads the box, and for a vertical box also the other way round (text running down)
@@ -63,6 +76,7 @@ proc collect*(r: var Reader, sh: Sheet, confirmed: seq[Confirmed], labels = ""):
     for (c1, c2, ccw) in ways:
       var got: seq[Sample]
       var ok = true
+      var wrong = 0
       for (cell, exp) in [(c1, want.top), (c2, want.bottom)]:
         let (im, m) = sh.cellImage(cell, p.o, ccw)
         let (s, glyphs, aligned) = r.readHalf(im, m)
@@ -70,10 +84,12 @@ proc collect*(r: var Reader, sh: Sheet, confirmed: seq[Confirmed], labels = ""):
           ok = false
           break
         for i in 0 ..< exp.len:
-          if s[i] != exp[i] and (labels.len == 0 or exp[i] in labels):
+          if s[i] == exp[i]: continue
+          inc wrong
+          if (labels.len == 0 or exp[i] in labels) and not ruleDecides(s[i], exp[i]):
             got.add Sample(v: norm(glyphs[i][0], glyphs[i][1]), label: $exp[i], was: $s[i],
                            code: want.top & " / " & want.bottom)
-      if ok:
+      if ok and wrong <= MaxWrong:
         result.add got
         break
 
