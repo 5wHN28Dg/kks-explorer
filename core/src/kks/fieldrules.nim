@@ -16,7 +16,7 @@ const
   AdminFieldKeys* = [DescriptionKey, ValveTypeKey]
     ## the equipment custom fields only an admin or the manager sets while the switch is on
   AdminFieldsWhy* = "Only an admin or the manager can change descriptions and valve types. " &
-                    "To say how to find it, use How to find it under Location; anything else, Notes."
+                    "To say how to find it, use the field How to find it; anything else, Notes."
     ## a member's refusal (403), and the line the panels show members instead of Confirm and Edit
   AdminFieldsApproveWhy* = "Members can no longer change descriptions and valve types: reject this proposal."
     ## an approve of such a proposal, refused

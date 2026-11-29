@@ -2953,8 +2953,7 @@ class AdminFields(Plant):
     the Edit form keeps the Valve type field as it is and refuses a new Valve type field at the fields; the manager's
     Approvals marks the member's earlier description proposal (its reason, no Approve, Reject still there), Approve
     selected skips it and says so, and the manager's own panel keeps Confirm and Edit."""
-    WHY = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use How to '
-           'find it under Location; anything else, Notes.')
+    WHY = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use the field How to find it; anything else, Notes.')
     APPROVE_WHY = 'Members can no longer change descriptions and valve types: reject this proposal.'
     DRAFT, VALVE, FIELDS, PROPOSED = '11LCB20AA101', '11LAB71AA508', '11LAB71AA509', '11LAB71AA507'
 

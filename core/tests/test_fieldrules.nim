@@ -97,15 +97,22 @@ suite "descriptions and valve types: only an admin or the manager (switch admin-
       check r.status == 403 and r.json["code"].s == "not_allowed"
       check r.json["error"].s == AdminFieldsWhy
       check r.json["error"].s.contains("How to find it")
-    # a lying base (says the field already holds the new value) doesn't get through: the live value counts
+    # a lying base (says the field already holds the new value) doesn't get through: the live value is taken in its
+    # place, so the proposal changes nothing of it
     let lie = custom(("Description", "Ask the shift"), ("Size", "DN50"))
-    check userApi.call(ali, "POST", "/api/submit", eqChange(lie, lie)).status == 403
+    let lr = userApi.call(ali, "POST", "/api/submit", eqChange(lie, lie))
+    check lr.status == 200 and lr.json["status"].s == "pending"
+    for x in userApi.call(ali, "GET", "/api/submissions").json["submissions"].elems:
+      if x["id"].i == lr.json["id"].i:
+        check x["payload"]["changes"]["custom"] == custom(("Description", "Feed water stop valve"), ("Size", "DN50"))
+        check x["payload"]["base"]["custom"] == custom(("Description", "Feed water stop valve"), ("Size", "DN50"))
+    check userApi.call(ali, "POST", "/api/submissions/" & $lr.json["id"].i & "/withdraw").status == 200
     # several codes at once: refused before anything is written
     let many = userApi.call(ali, "POST", "/api/submit-many", newObj(@[("kind", newStr("equipment")),
       ("kks", newArr(@[newStr("11LAB70AA591"), newStr(K)])),
       ("payload", newObj(@[("changes", newObj(@[("custom", custom(("Description", "x")))]))]))]))
     check many.status == 403
-    check userApi.call(ali, "GET", "/api/submissions", q = {"status": "all"}.toTable).json["submissions"].len == 1   # (the one rejected above)
+    check userApi.call(ali, "GET", "/api/submissions", q = {"status": "all"}.toTable).json["submissions"].len == 2   # (the one rejected above, the lie)
     # another custom field, and the plain fields: a proposal, as before
     let ok = userApi.call(ali, "POST", "/api/submit", eqChange(custom(("Description", "Feed water stop valve"), ("Size", "DN65")), base))
     check ok.status == 200 and ok.json["status"].s == "pending"
@@ -117,6 +124,32 @@ suite "descriptions and valve types: only an admin or the manager (switch admin-
       check s.get("admin_only") == nil
       check mgrApi.call(mgr, "POST", "/api/submissions/" & $s["id"].i & "/approve").status == 200
     check liveCustom() == custom(("Description", "Feed water stop valve"), ("Size", "DN65"))
+
+  test "on: a member's panel shown before an admin changed the description: the rest of the change goes through":
+    setCoreUx(["admin-fields"])
+    let shown = liveCustom()                      # what Ali's panel shows
+    check mgrApi.call(mgr, "POST", "/api/submit", eqChange(custom(("Description", "Feed water stop valve, checked"), ("Size", "DN65")),
+                                                           shown)).json["status"].s == "approved"
+    sync(userNode, mgrNode)
+    # Ali changes only the size, his panel still showing the older description: not refused, and not put back
+    var cs = copy(shown)
+    for x in cs.elems:
+      if x["k"].s == "Size": x["v"] = newStr("DN80")
+    let r = userApi.call(ali, "POST", "/api/submit", eqChange(cs, shown))
+    check r.status == 200 and r.json["status"].s == "pending"
+    # an edit of the description itself against the same older panel is still refused
+    var ed = copy(cs)
+    ed[0]["v"] = newStr("Ask the shift")
+    check userApi.call(ali, "POST", "/api/submit", eqChange(ed, shown)).status == 403
+    sync(userNode, mgrNode)
+    let s = openSub()
+    check s.get("admin_only") == nil
+    check mgrApi.call(mgr, "POST", "/api/submissions/" & $s["id"].i & "/approve").status == 200
+    check liveCustom() == custom(("Description", "Feed water stop valve, checked"), ("Size", "DN80"))
+    # back as the next tests expect
+    check mgrApi.call(mgr, "POST", "/api/submit", eqChange(custom(("Description", "Feed water stop valve"), ("Size", "DN65")),
+                                                           liveCustom())).json["status"].s == "approved"
+    sync(userNode, mgrNode)
 
   test "on: an admin's and the manager's changes apply at once":
     setCoreUx(["admin-fields"])

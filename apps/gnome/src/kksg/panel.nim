@@ -306,6 +306,11 @@ proc valveSection(w: Win, t: Tag, vt: JNode): W =
   let g = result
   adw_preferences_group_add(g, line)
   let c = vt.get("confirm")
+  let may = mayEditAdminFields(w.role)
+  if may and (c == nil or c.kind != jObj):
+    adw_preferences_group_add(g, label("This equipment already has 100 custom fields: remove one to save the valve type.",
+                                       "warning"))
+    return
   # your own proposal of a type, not live yet (a member's waits for approval): said, and no second one offered
   for sub in w.myOpen():
     let p = sub.get("payload")
@@ -317,12 +322,8 @@ proc valveSection(w: Win, t: Tag, vt: JNode): W =
           return
   # a member, while only an admin or the manager sets valve types (core fieldrules, the switch admin-fields): this
   # line in place of Confirm type and Correct type (plain text, read in its place)
-  if not mayEditAdminFields(w.role):
+  if not may:
     adw_preferences_group_add(g, label(AdminFieldsWhy))
-    return
-  if c == nil or c.kind != jObj:
-    adw_preferences_group_add(g, label("This equipment already has 100 custom fields: remove one to save the valve type.",
-                                       "warning"))
     return
   let text0 = s(vt, "text")
   let btns = hbox(8)

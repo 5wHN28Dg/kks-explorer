@@ -1523,8 +1523,7 @@ class Windows(unittest.TestCase):
         form keeps the Valve type field as it is and refuses a new Valve type field at the fields, sending nothing.
         The manager's Approvals marks the member's earlier description proposal (its reason, no Approve, Reject still
         there), Approve selected skips it and says so, and the manager's own panel keeps Confirm and Edit."""
-        why = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use How '
-               'to find it under Location; anything else, Notes.')
+        why = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use the field How to find it; anything else, Notes.')
         approve_why = 'Members can no longer change descriptions and valve types: reject this proposal.'
         draft, valve, fields, proposed = '11LAB71AA507', '11LAB71AA508', '11LAB71AA509', '11LAB71AA506'
         fix = os.path.join(self.dir, 'adminf-fixture')

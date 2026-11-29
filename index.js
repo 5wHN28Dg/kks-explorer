@@ -533,7 +533,7 @@ const customOf=(e,key)=>((e&&e.custom||[]).find(c=>c.k===key)||{}).v||'';
 // Who may change descriptions and valve types (core fieldrules, the switch admin-fields; the server or the app's node
 // says it in /api/me's locked_fields): a member sees this line in place of Confirm and Edit, and the custom-field
 // editor keeps those fields as they are
-const LOCKED_WHY='Only an admin or the manager can change descriptions and valve types. To say how to find it, use How to find it under Location; anything else, Notes.';
+const LOCKED_WHY='Only an admin or the manager can change descriptions and valve types. To say how to find it, use the field How to find it; anything else, Notes.';
 const lockedKeys=()=>K.me?.locked_fields||[];
 const mayEditKey=k=>!lockedKeys().includes(k);
 const lockedLine=()=>h('p',{class:'sub lockedWhy'},LOCKED_WHY);
@@ -671,7 +671,7 @@ function select(t){
             cf.some(c=>c.k!==DESC_KEY)?null:h('div',{class:'sub cfnone'},'None')),
             h('button',{class:'pen',onclick:()=>unlockCustom(),title:'Edit custom fields','aria-label':'Edit custom fields'},'✎')),
           h('button',{class:'ghost',id:'cfAdd',style:'display:none',onclick:()=>$('#cfs').append(cfRow('',''))},'+ Custom field'),
-          h('div',{id:'cfErr',class:'warn','aria-live':'polite',style:'display:none'})),
+          h('div',{id:'cfErr','aria-live':'polite'})),     // (always there, empty until it says something: a live region shown together with its text is often not read out)
         h('div',{id:'eqSave',style:'margin-top:10px;display:none'},
           canApprove()?null:h('input',{id:'f_rnote',maxlength:500,placeholder:'Note for the approver (optional)',style:'width:100%;margin-bottom:8px'}),
           h('button',{class:'primary',onclick:()=>saveEq(k)},'Save'),' ',h('button',{class:'ghost',onclick:()=>{ const f=$('#eqSave');
@@ -698,11 +698,12 @@ function valveSec(t,vt){
     return sec }
   sec.append(h('div',{class:'sub'},'Read from the valve symbol drawn next to the tag (outlined on the drawing)'+
     (vt.conf!=null?', '+Math.round(vt.conf*100)+' % sure':'')+'. Confirm it, or correct it if the symbol says otherwise.'));
+  const may=mayEditKey(KSys.VALVE_KEY);
+  if(!vt.confirm&&may){ sec.append(h('div',{class:'warn'},'This equipment already has 100 custom fields: remove one to save the valve type.')); return sec }
   // your own proposal of a type, not live yet (a member's waits for approval): said, and no second one offered
   const mine=(myPendingEq(k).custom||[]).find(x=>x&&x.k===KSys.VALVE_KEY&&x.v);
   if(mine){ sec.append(h('div',{class:'sub',id:'vtMine'},'Your valve type “'+mine.v+'” is waiting for approval.')); return sec }
-  if(!mayEditKey(KSys.VALVE_KEY)){ sec.append(lockedLine()); return sec }
-  if(!vt.confirm){ sec.append(h('div',{class:'warn'},'This equipment already has 100 custom fields: remove one to save the valve type.')); return sec }
+  if(!may){ sec.append(lockedLine()); return sec }
   const done=r=>{ if(r){ const x=TAGS.find(y=>y.id===t.id); select(x?eff(x)||t:t) } };
   // one proposal at a time: every button of the section waits for the answer (a second one would clash with the
   // first), and none while another form of the panel is open (the rebuild after sending would lose what is typed there)
@@ -791,8 +792,8 @@ async function saveEq(k){
   const {P,changes,was}=eqDiff(k,now);
   if(!Object.keys(changes).length){ toast('Nothing changed'); return }
   const err=$('#cfErr');
-  if(changes.custom&&lockedCustom(k,now.custom).length){ if(err){ err.textContent=LOCKED_WHY; err.style.display='' } return }
-  if(err){ err.textContent=''; err.style.display='none' }
+  if(changes.custom&&lockedCustom(k,now.custom).length){ if(err){ err.className='warn'; err.textContent=LOCKED_WHY } return }
+  if(err){ err.className=''; err.textContent='' }
   const note=document.getElementById('f_rnote');
   const r=await send('equipment',{kks:k,changes,base:was},k,note?.value.trim());
   if(r){ panelEq={k,live:r.status==='approved'?{...P.live,...changes}:P.live,shown:{...P.shown,...changes}}; if(note) note.value='' }   // (the note went with it)

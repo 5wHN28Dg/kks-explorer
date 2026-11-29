@@ -21,8 +21,7 @@ from test_web_v2 import Client, answer_confirms
 from e2e_server import start_server
 
 PW = 'a long password'
-WHY = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use How to find '
-       'it under Location; anything else, Notes.')
+WHY = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use the field How to find it; anything else, Notes.')
 APPROVE_WHY = 'Members can no longer change descriptions and valve types: reject this proposal.'
 CODE, DRAFT, VALVE = '11LAB71AA509', '11LAB71AA507', '11LAB71AA508'
 
@@ -130,6 +129,9 @@ class WebAdminFields(unittest.TestCase):
         row.locator('input').nth(0).fill('Description')
         row.locator('input').nth(1).fill('Next to the stairs')
         save = page.locator('#eqSave').get_by_role('button', name='Save')
+        # the live region is on the page, empty, before it says anything (one shown with its text is often not read out)
+        self.assertEqual(page.evaluate("() => [getComputedStyle(document.getElementById('cfErr')).display, "
+                                       "document.getElementById('cfErr').textContent]"), ['block', ''])
         save.focus()
         save.press('Enter')
         page.wait_for_function("() => document.getElementById('cfErr').textContent.length > 0")

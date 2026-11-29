@@ -548,6 +548,39 @@ proc touchesAdminFields(a: Api, kind: string, body: JNode): bool =
   for key in AdminFieldKeys:
     if adminValues(live, key) != adminValues(body["changes"]["custom"], key): return true
 
+proc rebaseAdminFields(a: Api, kind: string, body: JNode) =
+  ## a member's change that leaves the description and valve type as they were shown (the panels send the custom list
+  ## whole) takes them as they are live now, in the change and in its base: a value an admin changed meanwhile, or the
+  ## member's own earlier proposal shown in the panel, is then not put back, and the rest of the change is not refused
+  ## for it. A change that does alter them (against what was shown) is left as it is, and refused.
+  if kind != "equipment" or body.get("changes") == nil or body["changes"].kind != jObj: return
+  let cs = body["changes"].get("custom")
+  if cs == nil or cs.kind != jArr: return
+  let base = if body.get("base") != nil and body["base"].kind == jObj: body["base"] else: nil
+  let bcs = if base != nil: base.get("custom") else: nil
+  if bcs == nil or bcs.kind != jArr: return      # (no base: nothing says what was shown)
+  let cur = a.n.run.equipment.getOrDefault(body["kks"].s)
+  let live = if cur != nil: cur.get("custom") else: nil
+  proc isKey(x: JNode, key: string): bool = x.kind == jObj and x.get("k") != nil and x["k"].isStr and x["k"].s == key
+  proc swapIn(list: JNode, key: string): JNode =
+    ## `list` with its entries of `key` replaced by the live ones, where the first of them was (else at the end)
+    result = newArr()
+    var put = false
+    var liveOnes: seq[JNode]
+    if live != nil and live.kind == jArr:
+      for x in live.elems:
+        if x.isKey(key): liveOnes.add copy(x)
+    for x in list.elems:
+      if x.isKey(key):
+        if not put: result.elems.add liveOnes; put = true
+      else: result.elems.add x
+    if not put: result.elems.add liveOnes
+  for key in AdminFieldKeys:
+    let sent = adminValues(body["changes"]["custom"], key)
+    if sent != adminValues(base["custom"], key) or sent == adminValues(live, key): continue
+    body["changes"]["custom"] = swapIn(body["changes"]["custom"], key)
+    base["custom"] = swapIn(base["custom"], key)
+
 proc adminFieldsRefused(a: Api, proposer, kind: string, body: JNode): bool =
   ## a member's proposal that an admin may no longer approve (the switch on, the proposer a member now)
   adminFieldsOn() and not staffRole(a.n.run.role(proposer)) and a.touchesAdminFields(kind, body)
@@ -777,7 +810,11 @@ proc submitBody*(a: Api, me: Actor, kind: string, body, cid: JNode, requestNote:
     if dup != nil: return dup
   try: checkData(kind, body)
   except Ignore, KeyError: bad("invalid change")
-  if not mayEditAdminFields(me.role) and a.touchesAdminFields(kind, body): fail(403, AdminFieldsWhy)
+  if not mayEditAdminFields(me.role):
+    a.rebaseAdminFields(kind, body)
+    if a.touchesAdminFields(kind, body): fail(403, AdminFieldsWhy)
+    try: checkData(kind, body)      # (the live values taken in are checked like the rest)
+    except Ignore, KeyError: bad("invalid change")
   let conflicts = a.plan(kind, body)[1]
   var row = newSubRow(me, kind, cid, now)
   if me.isAdmin and conflicts.len > 0:
@@ -944,7 +981,11 @@ proc submitMany*(a: Api, me: Actor, kind: string, codes, payload, clientId, note
         bs[f] = (if shown != nil and shown.has(f): shown[f] elif cur != nil and cur.has(f): cur[f] else: defaultOf(f))
       let p = a.normalize("equipment", O(("kks", S(k)), ("changes", changes), ("base", bs)))   # lengths, fields
       bodies.add toBody("equipment", p)
-      if not mayEditAdminFields(me.role) and a.touchesAdminFields("equipment", bodies[^1]): fail(403, AdminFieldsWhy)
+      if not mayEditAdminFields(me.role):
+        a.rebaseAdminFields("equipment", bodies[^1])
+        if a.touchesAdminFields("equipment", bodies[^1]): fail(403, AdminFieldsWhy)
+        try: checkData("equipment", bodies[^1])
+        except Ignore, KeyError: bad("invalid change")
   # a floor sent with the photo: what it means for each code, from the state before anything is written (the codes
   # are distinct, so one code's floor doesn't change another's answer)
   var floorFor = newSeq[JNode](list.len)       # nil: write the proposal; else the "unchanged" answer

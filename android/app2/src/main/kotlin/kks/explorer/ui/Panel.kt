@@ -384,7 +384,6 @@ private fun DescriptionSection(code: String, d: JSONObject, eq: JSONObject, snac
     val scope = rememberCoroutineScope()
     val editable = d.optBoolean("editable", true)
     var editing by rememberSaveable(code, PanelDrafts.reset) { mutableStateOf(false) }
-    LaunchedEffect(editable) { if (!editable) editing = false }    // (made a member meanwhile: the form goes)
     // (the text when editing began: a description that arrives by sync meanwhile does not replace what is typed)
     var opened by rememberSaveable(code, PanelDrafts.reset) { mutableStateOf(d.str("text")) }
     var text by rememberSaveable(code, PanelDrafts.reset) { mutableStateOf(d.str("text")) }
@@ -426,6 +425,8 @@ private fun DescriptionSection(code: String, d: JSONObject, eq: JSONObject, snac
                     }) { Text("Save description") }
                     OutlinedButton(onClick = { if (typed) discarding = true else { editing = false; text = d.str("text") } }) { Text("Cancel") }
                 }
+            // (an open form stays, with what is typed in it, if the person is made a member meanwhile: its Save then
+            // says why it is refused)
             } else if (!editable) Text(why, style = MaterialTheme.typography.bodyMedium)     // (plain text, in reading order)
             else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val confirm = d.optJSONObject("confirm")
@@ -456,7 +457,6 @@ private fun ValveSection(vt: JSONObject, rev: Int, snack: SnackbarHostState, why
     // (saved, like the panel's other forms: a type that arrives by sync, a turn of the phone or Android stopping the
     // app leaves what is typed; the panel's Discard starts it again)
     var correcting by rememberSaveable(k, PanelDrafts.reset) { mutableStateOf(false) }
-    LaunchedEffect(editable) { if (!editable) correcting = false }
     var opened by rememberSaveable(k, PanelDrafts.reset) { mutableStateOf(vt.str("text")) }
     var value by rememberSaveable(k, PanelDrafts.reset) { mutableStateOf(vt.str("text")) }
     var busy by remember(k, rev) { mutableStateOf(false) }      // one proposal per press: a second tap waits
@@ -491,7 +491,9 @@ private fun ValveSection(vt: JSONObject, rev: Int, snack: SnackbarHostState, why
                     ". Confirm it, or correct it if the symbol says otherwise.")
                 // your own proposal of a type, not live yet (a member's waits for approval): said, and no second one offered
                 if (mine.isNotEmpty()) Dim("Your valve type “$mine” is waiting for approval.")
-                else if (!editable) Text(why, style = MaterialTheme.typography.bodyMedium)
+                // (a form already open stays, with what is typed in it, if the person is made a member meanwhile: its
+                // Send then says why it is refused)
+                else if (!editable && !correcting) Text(why, style = MaterialTheme.typography.bodyMedium)
                 else if (confirm == null) Text("This equipment already has 100 custom fields: remove one to save the valve type.",
                     color = MaterialTheme.colorScheme.error)
                 else if (!correcting) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
