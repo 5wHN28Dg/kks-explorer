@@ -1903,6 +1903,7 @@ class Windows(unittest.TestCase):
         unit = 'value\tPlant unit\tJ0  Plant-wide (common to all blocks)'
         try:
             self.check('lu1.uia', self.show(code) + ['wait\tEdit\t20', unit, 'value\tNumber\t941'])
+            self.screenshot('letter-unit-panel-windows')     # (UI/UX evidence, synthetic plant)
             pick = ['click\tReview', 'wait\tReadings to check\t60', 'enter\t~Sample sheet · \t20', 'wait\tCheck this tag\t20']
             self.check('lu2.uia', pick + ['set\tKKS (with suffix)\tJJXYZ90AA942', 'click\tConfirm',
                                           'wait\t~That is not a valid KKS\t10', 'wait\tCheck this tag\t5',
