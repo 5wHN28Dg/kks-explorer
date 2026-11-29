@@ -27,6 +27,22 @@ fun call(meth: String, path: String, body: JSONObject? = null, query: Map<String
     return if (r.status >= 400) Result(r.json, Errors.text(r.status, r.json)) else Result(r.json, null)
 }
 
+/** A read of the core for a screen: the first time at once (a page opens with its contents, as before), then again off
+ *  the main thread whenever one of `keys` changes, the last value staying on screen meanwhile. The core can take long
+ *  after a change (it replays its log): reading on the main thread froze the app for seconds after every approval.
+ *  A change of `reset` (another tag, another filter) reads at once again. */
+@Composable
+fun <T> coreRead(reset: Any?, vararg keys: Any?, read: () -> T): T {
+    val held = remember(reset) { CoreRead(mutableStateOf(read())) }
+    LaunchedEffect(reset, *keys) {
+        if (held.fresh) { held.fresh = false; return@LaunchedEffect }    // (just read, at once)
+        held.value.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { read() }
+    }
+    return held.value.value
+}
+
+private class CoreRead<T>(val value: MutableState<T>) { var fresh = true }
+
 fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
 fun JSONObject.str(k: String): String = if (has(k) && !isNull(k)) opt(k)?.let { if (it is String) it else it.toString() } ?: "" else ""
 

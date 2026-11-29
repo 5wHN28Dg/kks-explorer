@@ -40,10 +40,21 @@ object Core {
         main.post { listeners.forEach { it(w) } }
     }
 
-    private fun <T> onCore(f: () -> T): T = thread.submit(Callable {
-        openFailed?.let { throw IllegalStateException("the core did not open: ${it.message}", it) }
-        f()
-    }).get()
+    /** runs f on the core thread and waits for it. `what` names the call: in a debug build a wait on the main thread is
+     *  logged as "KKSMainCall <what> <ms>" (the e2e checks that an approval and the reloads after it wait off the main
+     *  thread: the core replays its log after a change, which froze the app for seconds on every approval) */
+    private fun <T> onCore(what: String, f: () -> T): T {
+        val onMain = kks.explorer.v2.BuildConfig.DEBUG && Looper.myLooper() == Looper.getMainLooper()
+        val t0 = if (onMain) android.os.SystemClock.elapsedRealtime() else 0L
+        try {
+            return thread.submit(Callable {
+                openFailed?.let { throw IllegalStateException("the core did not open: ${it.message}", it) }
+                f()
+            }).get()
+        } finally {
+            if (onMain) android.util.Log.w("KKSMainCall", "$what ${android.os.SystemClock.elapsedRealtime() - t0}")
+        }
+    }
     private fun b(s: String) = s.toByteArray(Charsets.UTF_8)
 
     /** Opens the core on its thread without waiting (decision 0061): the activity and its first frame are made
@@ -55,7 +66,7 @@ object Core {
      *  never a core that answers as if this phone had joined nothing */
     @Volatile private var openFailed: Throwable? = null
 
-    fun open(ctx: Context) = onCore { openNow(ctx) }
+    fun open(ctx: Context) = onCore("open") { openNow(ctx) }
 
     private fun openNow(ctx: Context) {
         nInit()
@@ -88,7 +99,7 @@ object Core {
     data class Answer(val status: Int, val json: JSONObject, val bytes: ByteArray? = null)
 
     /** a request to the local API (or /native/… for the phone's own needs) */
-    fun api(meth: String, path: String, body: JSONObject? = null, query: Map<String, String> = emptyMap()): Answer = onCore {
+    fun api(meth: String, path: String, body: JSONObject? = null, query: Map<String, String> = emptyMap()): Answer = onCore(path) {
         val q = JSONObject(query)
         val raw = nApi(h, b(meth), b(path), b(q.toString()), b(body?.toString() ?: ""))
         val r = JSONObject(raw.toString(Charsets.UTF_8))
@@ -96,20 +107,20 @@ object Core {
         Answer(r.getInt("status"), j, r.optString("bytes", "").takeIf { it.isNotEmpty() }?.let { android.util.Base64.decode(it, 0) })
     }
 
-    fun file(path: String): ByteArray? = onCore { nFile(h, b(path)) }
+    fun file(path: String): ByteArray? = onCore("file $path") { nFile(h, b(path)) }
 
     /** the reliable UDP stream of the direct path (core/src/kks/rudp.nim; the socket is sync/Direct.kt's) */
-    fun rudpNew(session: ByteArray, dead: Double, now: Double): Long = onCore { nRudpNew(session, dead, now) }
+    fun rudpNew(session: ByteArray, dead: Double, now: Double): Long = onCore("rudp") { nRudpNew(session, dead, now) }
     /** op 1 datagram in, 2 timers, 3 bytes out, 4 finish, 5 free → the packed result (Direct.Step) */
-    fun rudpStep(id: Long, op: Int, data: ByteArray, now: Double): ByteArray = onCore { nRudpStep(id, op, data, now) }
+    fun rudpStep(id: Long, op: Int, data: ByteArray, now: Double): ByteArray = onCore("rudp") { nRudpStep(id, op, data, now) }
     /** one frame of a course figure: u32 + state JSON + drawing ops (kksa/figops.nim); null when it is gone */
-    fun fig(id: Int, cmd: JSONObject): ByteArray? = onCore { nFig(h, id, b(cmd.toString())) }
+    fun fig(id: Int, cmd: JSONObject): ByteArray? = onCore("fig") { nFig(h, id, b(cmd.toString())) }
     /** a sheet's path store, decoded (views.flat layout) */
-    fun sheet(id: String): ByteArray? = onCore { nSheet(h, b(id)) }
+    fun sheet(id: String): ByteArray? = onCore("sheet") { nSheet(h, b(id)) }
 
     // §15 sessions: the Kotlin side owns the TLS connection and feeds the plaintext through
-    fun syncStart(initiator: Boolean, remote: String, adoptRoot: String = ""): Long = onCore { nSyncStart(h, initiator, b(remote), b(adoptRoot)) }
-    fun syncFeed(s: Long, data: ByteArray): ByteArray = onCore { nSyncFeed(s, data) }
-    fun syncInfo(s: Long): JSONObject = onCore { JSONObject(nSyncInfo(s).toString(Charsets.UTF_8)) }
-    fun syncEnd(s: Long) = onCore { nSyncEnd(s) }
+    fun syncStart(initiator: Boolean, remote: String, adoptRoot: String = ""): Long = onCore("sync") { nSyncStart(h, initiator, b(remote), b(adoptRoot)) }
+    fun syncFeed(s: Long, data: ByteArray): ByteArray = onCore("sync") { nSyncFeed(s, data) }
+    fun syncInfo(s: Long): JSONObject = onCore("sync") { JSONObject(nSyncInfo(s).toString(Charsets.UTF_8)) }
+    fun syncEnd(s: Long) = onCore("sync") { nSyncEnd(s) }
 }
