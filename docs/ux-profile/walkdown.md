@@ -1,10 +1,10 @@
 # UX profile: Walkdown
 
 Stage: **live** · Owner budget: **60 minutes a month** (both: the user, 2026-11-19, in the session (the question tool), confirming #442's
-options with "Yes but that doesn't mean the web app stops working on apple devices, we do what we can without apple devices on hand to test on"; see "Owner items") · Profile version 2 · Review: both passes on PR #444 (version 1) and on PR #451 (version 2: the
-owner's decisions, iPhones dropped), posted there as comments (1.7).
+options with "Yes but that doesn't mean the web app stops working on apple devices, we do what we can without apple devices on hand to test on"; see "Owner items") · Profile version 3 · Review: both passes on PR #444 (version 1) and on PR #451 (version 2: the
+owner's decisions, iPhones dropped) and on the PR that pinned the rulebook 4.14 (version 3: #442's items 3, 4 and 6), posted there as comments (1.7).
 
-The rulebook is the user's `global/UI-UX-POLICY.md`, version 4.13 (where to read it: [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md) section 1); project rules and the
+The rulebook is the user's `global/UI-UX-POLICY.md`, version 4.14 (where to read it: [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md) section 1); project rules and the
 user's carried-over decisions are in [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md). Section numbers below (1.1, 8.5 …)
 are the rulebook's. **No plant data in this file:** real numbers about the plant (sheet counts, reader accuracy) stay
 in the gitignored `CLAUDE.local.md`. Lines marked *(assumption)* are not yet backed by watching users; the first round
@@ -34,15 +34,17 @@ drawings and the draft descriptions.
 
 ## Experience intent and reference products
 
-- **Finding a tag:** instant and certain. Reference: Organic Maps' search and "show on map" *(assumption: named by
-  the rulebook for field tools and drawing viewers)*.
+The reference products below are the owner's (#442 item 6: the proposed set accepted on 2026-11-22, confirmed on
+2026-11-29 with Khan Academy for the course reader; "Owner items" quotes both).
+
+- **Finding a tag:** instant and certain. Reference: Organic Maps' search and "show on map".
 - **On the drawing:** smooth like a good map app at every zoom. Reference: Organic Maps.
 - **Adding a photo or a note on the plant floor:** one-handed, done in seconds, nothing lost if the network is gone.
-  Reference: Organic Maps' "add a place" and its offline edits *(assumption)*.
+  Reference: Organic Maps' "add a place" and its offline edits.
 - **The manager's desk work (approvals, devices, people):** dense, fast, in bulk. Reference: GNOME Settings' lists
-  and the GitHub notifications inbox *(assumption)*.
-- **Joining:** guided, nothing scary. Reference: Signal's device linking by QR *(assumption)*.
-- **Courses:** calm, readable, learnable. Reference: a good course app's reader *(assumption: none named yet)*.
+  and the GitHub notifications inbox.
+- **Joining:** guided, nothing scary. Reference: Signal's device linking by QR.
+- **Courses:** calm, readable, learnable. Reference: Khan Academy's lessons and exercises.
 
 ## Core interactions (with feel specs, V14)
 
@@ -182,7 +184,13 @@ pass or fail against them.
 
 - **The reader's accuracy per sheet:** the importer's tag readings against the verified reference sheets.
 - **Find-a-tag on the real largest sheet:** the benchmark's tasks 1 and 2, timed (VIEW2's benchmark sheet).
-- The combined score, the first snapshot and its held-out part are the owner's (owner items below).
+- **The combined score** (#442 item 4, the owner's): a recall-weighted F-score of the tag readings over the verified
+  reference sheets (a missed tag weighs more than a wrong one, since it costs a field walk), with the find-a-tag time
+  on the real largest sheet reported beside it, not folded into the score. The weight is fixed with the first
+  snapshot.
+- **The first snapshot and the held-out part** are the owner's to cut: about 20 % of the verified sheets held out,
+  stored encrypted outside every repository on the owner's machine, the key given only when it runs at release. The
+  held-out tolerance (at least one item, or the bootstrap 90 % interval) is set with that snapshot.
 
 ## Declarations (1.5)
 
@@ -286,6 +294,17 @@ an owner-check item, and the change it belongs to doesn't merge until the owner 
 Decided (the user, 2026-11-19, in the session (the question tool); #442, PR #451), confirming: the stage (live), the owner budget (60 minutes a
 month), Apple devices (iPhones, iPads, Safari on a Mac) not checked, with the web app kept working on them as far as it
 can be without the hardware, and the web screen reader checked with Orca on Firefox. The owner's words: "Yes but that doesn't mean the web app stops working on apple devices, we do what we can without apple devices on hand to test on". This records the profile's decisions only: the owner's check
-before release (8.5) stays a separate step. Still open in #442, each with options: the cadence and people of rounds
-with users; the real-data evaluations' combined score, first snapshot, held-out part and tolerance; the T0 checklist;
-confirming the reference products and experience intent above.
+before release (8.5) stays a separate step.
+
+Decided (the user, 2026-11-22, in the session (the question tool), posted on #442), and confirmed with everything on
+the owner-check list in `~/kks-work/INBOX.md` on 2026-11-29 at 10:35: "I apporve on everything in
+walkdown-owner-checks.md" (the course reader's reference was named the same day in the question tool: Khan Academy):
+
+- **Rounds with real users (8.6):** every quarter, 2 colleagues doing the main tasks without help on their own phones
+  with test data (the owner's words: "Walkdown quarterly"). Also the once-a-year assistive-technology round (the
+  agent drafts the request; posting it outside the repository is the owner's) and a colleague's outside verdict on
+  the biggest change of each major release (8.5).
+- **The real-data score (1.5):** "Recall-weighted F-score", as "Real-data evaluations" above says.
+- **The reference products (1.3):** as proposed, plus Khan Academy for the course reader ("Experience intent" above).
+- **The T0 checklist:** "You write it" (2026-11-22): an agent drafts it for the owner to read (section "T0" above);
+  until the owner accepts it, T0 questions stay owner-check items as that section says.
