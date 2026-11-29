@@ -112,8 +112,8 @@ Targets set 2026-11-19 *(assumptions until a round with users)*.
 | 9 | "What did I do wrong?" (debrief) | trainee | after each scenario | the steps beside the right ones (TRAIN2) | ≤ 2 actions from the end of a scenario |
 | 10 | "Carry on tomorrow" / "start again" (the saved run) | trainee | every session | the run continues, or a new one starts and the old one is kept | progress lost on a crash ≤ one scenario step or 5 minutes (GM5.2) |
 | 11 | "Make it fit me" (UI size, controls, pace, quality, motion) | anyone | once | the setting applied and kept | each setting ≤ 3 actions from the walk (Settings, the setting) |
-| 12 | "Report a problem" | anyone | rare | a prefilled public issue after seeing the redacted diagnostics, or a private report (FIELD1) | ≤ 4 actions. Built in #504 (Settings → About → Report a problem: save, share, copy, or a public issue; the owner's verdict of 2026-11-22 on #505), switched off until the owner's check |
-| 13 | "Update to the new release" (a new APK, MSIX or Flatpak over the old; there is no updater in the app) | anyone | per release | the new version runs with the saved run and settings kept | the same steps as installing, with the warnings explained (#439). **Fails today:** an update discards the saved run (#447) |
+| 12 | "Report a problem" | anyone | rare | a prefilled public issue after seeing the redacted diagnostics, or a private report (FIELD1) | ≤ 4 actions. Built in #504 (Settings → About → Report a problem: save, share, copy, or a public issue; the owner's verdict of 2026-11-22 on #505), on since the owner's OK of 2026-11-23 |
+| 13 | "Update to the new release" (a new APK, MSIX or Flatpak over the old; there is no updater in the app) | anyone | per release | the new version runs with the saved run and settings kept | the same steps as installing, with the warnings explained (#439). An update offers the saved run and makes it again in the new version (#447, on since the owner's OK of 2026-11-23) |
 
 ## Screen table
 
@@ -133,7 +133,7 @@ template is `W.panel(title, on_close)` in `ui/widgets.gd`: one row covers all pa
 | The hoist pendant, trends (on the screens) | 3, 4 | the pendant's buttons or the trend, Close | the pendant's move buttons (hold-to-move needs a toggle: A22) | tap, click, gamepad, keys | 1. the control; 2. its state |
 | A link from Walkdown or a chat opening Plant (`walkdown-plant://`, `ui/links_in.gd`) | 2, 7 | what the link will do, the confirm and Cancel (N5) | the confirmation | tap, click, keys | 1. what will happen; 2. confirm |
 | Start-up offer ("Continue the saved run?") | 10 | the question, Continue, New run | Continue | as panels | 1. the question; 2. Continue |
-| Below-minimum GPU message (desktops on the Compatibility renderer, before the plant loads; `app/min_gpu.gd`, decision 0076; off until the owner's check) | 1 | the title, Continue anyway, Quit, "Don't show this again"; the words scroll at large UI sizes | Continue anyway | click; keyboard Tab and Enter, Escape = Continue anyway; gamepad D-pad and A, B = Continue anyway; the words scroll by arrows, D-pad, Page Up and Down | 1. what the computer lacks and that it will be slow; 2. Continue anyway |
+| Below-minimum GPU message (desktops on the Compatibility renderer, before the plant loads; `app/min_gpu.gd`, decision 0076; on since the owner's OK of 2026-11-23 on #455) | 1 | the title, Continue anyway, Quit, "Don't show this again"; the words scroll at large UI sizes | Continue anyway | click; keyboard Tab and Enter, Escape = Continue anyway; gamepad D-pad and A, B = Continue anyway; the words scroll by arrows, D-pad, Page Up and Down | 1. what the computer lacks and that it will be slow; 2. Continue anyway |
 
 ## Budgets (with tolerance) and the benchmark walk
 

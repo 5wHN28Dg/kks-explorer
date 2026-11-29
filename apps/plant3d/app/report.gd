@@ -8,7 +8,8 @@
 ## Walkdown's diagnostics reports carry the same parts (app, version, platform, model, the events with their
 ## times); Plant has no manager to seal them to, so it shows them and lets the trainee choose.
 ## After a script error (a fault in the app's own code), the app says once a session where to report it.
-## Switched off until the owner's check (UI-UX policy 8.5, tier 2): the project setting walkdown/report_problem.
+## Behind a switch (UI-UX policy 8.5, tier 2), on since the owner's OK of 2026-11-23 (#505): the project setting
+## walkdown/report_problem. The switch goes in the first release after that OK.
 extends VBoxContainer
 
 signal closed
@@ -31,7 +32,7 @@ const REPORT_MAX := 1024 * 1024 # characters: a run's inputs beyond this are lef
 ## tests: -1 the project setting, 0 off, 1 on
 static var switch_override := -1
 static func switched_on() -> bool:
-	return switch_override == 1 if switch_override >= 0 else bool(ProjectSettings.get_setting("walkdown/report_problem", false))
+	return switch_override == 1 if switch_override >= 0 else bool(ProjectSettings.get_setting("walkdown/report_problem", true))
 
 
 ## The app's last log lines (messages, warnings, errors), kept in memory only. Godot may call it from any thread.
