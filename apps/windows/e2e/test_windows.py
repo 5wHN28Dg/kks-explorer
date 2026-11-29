@@ -308,7 +308,7 @@ class Windows(unittest.TestCase):
                                    "wait\t~Forgot your password? Ask your plant's manager for a password link.\t10",   # the way back in (#449)
                                    # its details behind "How?" (#462's "Shorten"): shown, then hidden again
                                    'click\tHow?', 'wait\t~kks-server reset-password --user NAME\t10', 'sleep\t1003',
-                                   'click\tHide how', 'gone\t~kks-server reset-password --user NAME',
+                                   'click\tHide details', 'gone\t~kks-server reset-password --user NAME',
                                    'set\tServer address\t127.0.0.1:1', 'set\tUsername\tboss',
                                    'set\tPassword\ta long password', 'click\tJoin',
                                    "wait\t~Couldn't reach the server at 127.0.0.1:1.\t60", 'sleep\t2031', 'gone\t~refused the network connection'], keep=False,

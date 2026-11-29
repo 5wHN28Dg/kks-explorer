@@ -102,7 +102,7 @@ const ForgotPasswordHow* = "An admin can also make a password link for a member.
   ## what "How?" shows: the manager (or an admin, for a member) makes a one-time password link (admin.html → Users →
   ## Password link); the manager's own comes from the server's command line
 const ForgotPasswordHowLabel* = "How?"
-const ForgotPasswordHideLabel* = "Hide how"
+const ForgotPasswordHideLabel* = "Hide details"
   ## (Windows: its "How?" is a button that shows the details, then hides them again)
 const AppVersion* = staticRead("../../VERSION").strip   ## the program's version (VERSION at build time)
 

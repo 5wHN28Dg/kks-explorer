@@ -124,7 +124,7 @@ private fun ServerJoin(onJoined: () -> Unit) {
 const val FORGOT_PASSWORD = "Forgot your password? Ask your plant's manager for a password link."
 const val FORGOT_PASSWORD_HOW = "An admin can also make a password link for a member. Use the link within 3 days to set a new password. If you are the manager, whoever runs the plant's server makes the link with kks-server reset-password --user NAME."
 const val FORGOT_HOW = "How?"
-const val FORGOT_HOW_HIDE = "Hide how"
+const val FORGOT_HOW_HIDE = "Hide details"
 
 /** asks until the admin decides; in the lobby the person confirms the code before the first sync (§16) */
 @Composable

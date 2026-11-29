@@ -199,7 +199,7 @@ class Phone(unittest.TestCase):
             Phone.how_seen = True
             ui.tap('How?', exact=True)
             ui.find('kks-server reset-password --user NAME')
-            ui.tap('Hide how', exact=True)
+            ui.tap('Hide details', exact=True)
             ui.find('How?', exact=True)
         ui.type_into('Server address', f'{PHONE_HOST}:{self.sport}')
         ui.type_into('Username', user)

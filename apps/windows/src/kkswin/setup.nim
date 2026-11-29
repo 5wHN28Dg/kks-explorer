@@ -115,7 +115,7 @@ proc buildSetup*(w: Win, p: Page, done: proc ()) =
       let shown = how.text.len > 0
       hb[0].setText(if shown: ForgotPasswordHowLabel else: ForgotPasswordHideLabel)
       how.setLabel(if shown: "" else: ForgotPasswordHow)))   # (laid out again with the button's new words)
-    how = p.dim("")         # (empty until "How?" is pressed)
+    how = p.dim("", collapse = true)   # (empty, and taking no room, until "How?" is pressed)
   of "Join with a code":
     p.dim("An admin shows a QR code under Manage → Devices. Copy its text here.")
     let code = p.multiField("Invite text", "", 110)
