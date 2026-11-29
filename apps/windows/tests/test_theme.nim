@@ -112,14 +112,6 @@ proc makePage(): (Page, HWND, HWND, HWND) =
 
 putEnv("KKS_TEST_SYSTEM_DARK", "1")
 
-suite "on as released (#513: UxOn lists it)":
-  test "dark app mode makes the app dark with no KKS_UX":
-    delEnv("KKS_UX")
-    delEnv("KKS_UX_OFF")
-    initTheme()
-    check themeEnabled()
-    check uiDark
-
 suite "switched off (KKS_UX_OFF: the path it replaced)":
   test "dark app mode leaves the system's colours":
     putEnv("KKS_UX_OFF", DarkUiSwitch & "," & TextSizeSwitch)
@@ -140,6 +132,15 @@ suite "switched off (KKS_UX_OFF: the path it replaced)":
     check (GetWindowLongPtrW(l, -16) and 0x30) == 0                # neither LBS_OWNERDRAWFIXED nor VARIABLE
     p.destroy()
     delEnv("KKS_UX_OFF")
+
+# (after the switched-off suite: initTheme switched off leaves what an earlier start set up, and the app starts once)
+suite "on as released (#513: UxOn lists it)":
+  test "dark app mode makes the app dark with no KKS_UX":
+    delEnv("KKS_UX")
+    delEnv("KKS_UX_OFF")
+    initTheme()
+    check themeEnabled()
+    check uiDark
 
 suite "the dark colours (the switch on)":
   test "the palette meets the profile's contrast":
