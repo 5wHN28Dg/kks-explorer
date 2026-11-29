@@ -1370,7 +1370,9 @@ const phoneHeader=(()=>{
   // and More never runs out of room at 320 px or at 200 % zoom: More's place doesn't depend on a count (#483)
   const short=n=>n>99?'99+':String(n);
   function label(){ const n=+($('#queueCount').textContent||0), q=$('#queueCount').style.display!=='none'&&n>0;
-    count.textContent=q?short(n):''; count.style.display=q?'':'none';
+    count.textContent=q?short(n):'';
+    // (on a phone the badge keeps its room, empty and unseen, so that More is as wide with a count as without: #483)
+    count.style.display=q||PHONE.matches?'':'none'; count.style.visibility=q?'':'hidden';
     const r=$('#revCount'), rn=+(r.dataset.n??r.textContent)||0, rb=$('#revBtn');
     if(PHONE.matches&&rn>99){ r.textContent=short(rn); rb.setAttribute('aria-label',`Review, ${rn}`) }
     else { r.textContent=rn; rb.removeAttribute('aria-label') }
@@ -1435,7 +1437,7 @@ const phoneHeader=(()=>{
   function apply(){
     const on=PHONE.matches, f=document.activeElement, keep=f&&items.includes(f); hdr.classList.toggle('phonehead',on);
     // (the floor button after More: on a phone held upright it has a row of its own, and More stays put, #483)
-    if(on){ menu.append(...items); $('#revBtn').after(btn); btn.after(chip); hdr.append(menu) }
+    if(on){ menu.append(...items); $('#revBtn').after(btn); btn.after(menu); menu.after(chip) }   // (Tab from More goes into its menu, then the floor button)
     else { close(false); items.forEach((el,i)=>marks[i].after(el)); btn.remove(); chip.remove(); menu.remove() }
     label()
     if(keep&&document.activeElement!==f) (on&&menu.hidden?btn:f).focus()   // a turned phone keeps the keyboard's place
