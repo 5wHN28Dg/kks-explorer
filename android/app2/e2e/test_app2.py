@@ -1841,7 +1841,7 @@ class Phone(unittest.TestCase):
         r = nura.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': '11LAB70AA500', 'base': {'custom': []},
                      'changes': {'custom': [{'k': 'Description', 'v': 'Behind the pump, ask the shift'}]}}})
         self.assertEqual(r.get('status'), 'pending', r)
-        proposal = r['id']
+        proposal = [x for x in self.boss.req('GET', '/api/submissions')['submissions'] if x['by'] == 'nura'][0]['id']
         # the same server again, switched on (the same ports: the phone and the sign-ins stay)
         self.stop_server()
         with open(cfg_path) as f:
