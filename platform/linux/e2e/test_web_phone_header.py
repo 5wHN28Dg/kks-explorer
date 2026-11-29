@@ -424,10 +424,10 @@ class WebPhoneHeader(tws.WebSystems):
                 self.check_size(page, f'{label}-{name}', w, h)
                 if label in ('320', '412-200'):
                     self.more_place(page, f'{label}-{name}', w)
-                if label == '320':
-                    self.large_text(page, f'{label}-{name}', w)
                 if label in ('320', 'landscape'):
                     self.evidence(page, f'{label}-{name}', w)
+                if label == '320':
+                    self.large_text(page, f'{label}-{name}', w)   # (last at this size: it reloads the page)
                 if label == '412':
                     self.keyboard(page, f'{label}-{name}')
                     self.queue_count(page, f'{label}-{name}')
