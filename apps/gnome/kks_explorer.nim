@@ -55,6 +55,45 @@ proc doShowSheet(w: Win, id: string) =
   adw_navigation_split_view_set_show_content(w.split, 1)
   discard gtk_widget_grab_focus(w.v.widget)
 
+proc sheetsWord(n: int): string = (if n == 1: "1 sheet" else: $n & " sheets")
+
+proc sortSheets(a, b: W, data: pointer): cint {.cdecl.} =
+  ## the sheet list's order under its filter (applySheetFilter's ranks): name matches first, then by a system code
+  try:
+    let w = cast[Win](data)
+    result = cint(cmp(w.sheetRank.getOrDefault(a), w.sheetRank.getOrDefault(b)))
+  except CatchableError: result = 0
+
+proc applySheetFilter(w: Win, announce = false) =
+  ## the sheet list's filter (the 'sheet-search' switch; core model.sheetMatches): rows that don't match are hidden
+  ## and the rest put in the filter's order, never rebuilt (a row replaced loses a press on it: #147, #160). A row found
+  ## by a system code says so; the count is read out without moving the focus.
+  if w.sheetFilter == nil: return
+  let q = text(w.sheetFilter).strip
+  let found = w.m.sheetMatches(q)
+  var at = initTable[string, (int, seq[string])]()
+  for i, x in found: at[w.m.sheets[x.index].id] = (i, x.via)
+  w.sheetRank.clear()
+  w.sheetFirst = if found.len > 0: w.m.sheets[found[0].index].id else: ""
+  for i, (id, r, sub) in w.sheetRows:
+    if id in at:
+      let (k, via) = at[id]
+      w.sheetRank[r] = k
+      adw_action_row_set_subtitle(r, (if via.len > 0: sub & " · has " & via.join(" and ") & " tags" else: sub).cstring)
+      gtk_widget_set_visible(r, 1)
+    else:
+      w.sheetRank[r] = found.len + i
+      gtk_widget_set_visible(r, 0)
+  w.sheetRank[w.sheetEmpty] = -1
+  gtk_list_box_invalidate_sort(w.sheetList)
+  let none = found.len == 0 and q.len > 0
+  if none: adw_preferences_row_set_title(w.sheetEmpty, ("No sheet matches “" & q & "”").cstring)
+  gtk_widget_set_visible(w.sheetEmpty, cint(none))
+  let total = w.m.sheets.len
+  let msg = if q.len == 0: sheetsWord(total) else: $found.len & " of " & sheetsWord(total)
+  gtk_label_set_text(w.sheetCount, msg.cstring)
+  if announce: gtk_accessible_announce(w.sheetCount, msg.cstring, 1)
+
 proc fillSheets(w: Win) =
   ## Every reload comes here (each finished sync round): the rows are replaced only when what they say changed. A
   ## row replaced loses the keyboard's place and a press on it (GTK sends "clicked" 250 ms after a keyboard or
@@ -62,19 +101,25 @@ proc fillSheets(w: Win) =
   var rows: seq[(string, string, string)]
   var key = ""
   for si in w.m.sheets:
-    var n, review = 0
-    for t in w.m.tagsOf(si.id):
-      inc n
-      if t.status == "review": inc review
-    rows.add((si.id, si.name, $n & " tags" & (if review > 0: ", " & $review & " to review" else: "")))
+    let st = w.m.sheetStats.getOrDefault(si.id)      # (counted once per load by model.merge)
+    rows.add((si.id, si.name, $st.tags & (if st.tags == 1: " tag" else: " tags") & (if st.review > 0: ", " & $st.review & " to review" else: "")))
     key.add si.id & "\x1f" & si.name & "\x1f" & rows[^1][2] & "\x1e"
-  if key == w.sheetsKey and gtk_widget_get_first_child(w.sheetList) != nil: return
+  if key == w.sheetsKey and gtk_widget_get_first_child(w.sheetList) != nil:
+    w.applySheetFilter()      # (the systems a sheet's tags have may have changed with the model)
+    return
   leaveFocus(w.sheetList)
   gtk_list_box_remove_all(w.sheetList)
+  w.sheetRows.setLen(0)
   for i1 in 0 ..< rows.len:
     closureScope:   # each pass gets its own copies of the captured variables
       let (id, name, sub) = rows[i1]
-      gtk_list_box_append(w.sheetList, navRow(name, sub, "Open " & name, proc () = w.showSheet(id)))
+      let r = navRow(name, sub, "Open " & name, proc () = w.showSheet(id))
+      w.sheetRows.add((id, r, sub))
+      gtk_list_box_append(w.sheetList, r)
+  if w.sheetFilter != nil:
+    w.sheetEmpty = row("No sheet matches", "Try part of the name, or a system code like LAB.")
+    gtk_list_box_append(w.sheetList, w.sheetEmpty)
+    w.applySheetFilter()
   w.sheetsKey = key
 
 var
@@ -264,7 +309,22 @@ proc sideRoot(w: Win): W =
     w.applyHighlights()
     if w.floor.len > 0: w.toast($w.v.floorIds.len & " tags on " & names[i]))
   floorG.gtk_list_box_append(combo)
-  lists.add w.resultList, label("Sheets", "heading"), w.sheetList, floorG, more
+  if uxOn("sheet-search"):    # the sheet list's filter, until the owner's check (UI and UX policy 8.5)
+    w.sheetFilter = gtk_search_entry_new()
+    gtk_search_entry_set_placeholder_text(w.sheetFilter, "Name or system code, e.g. LAB")
+    setAccessibleLabel(w.sheetFilter, "Filter sheets")
+    w.sheetCount = label("", "dim-label")
+    w.sheetFilter.on("search-changed", proc () = w.applySheetFilter(announce = true))
+    w.sheetFilter.on("activate", proc () =        # Enter: the first sheet listed
+      if w.sheetFirst.len > 0: w.showSheet(w.sheetFirst))
+    w.sheetFilter.on("stop-search", proc () =     # Escape: the field empties
+      if text(w.sheetFilter).len > 0: gtk_editable_set_text(w.sheetFilter, ""))
+    gtk_list_box_set_sort_func(w.sheetList, cast[pointer](sortSheets), cast[pointer](w), nil)
+    let head = vbox(4)
+    head.add w.sheetFilter, w.sheetCount
+    lists.add w.resultList, label("Sheets", "heading"), head, w.sheetList, floorG, more
+  else:
+    lists.add w.resultList, label("Sheets", "heading"), w.sheetList, floorG, more
   side.add scrolled(lists)
   let sideTitle = adw_window_title_new("Walkdown", w.a.plantName.cstring)
   w.status = sideTitle

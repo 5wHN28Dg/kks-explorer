@@ -826,6 +826,68 @@ class Gnome(Plant):
         self.assertEqual(ph, ['11LAC10AP001', '11LAC10AP003'])
         eq = b.req('GET', '/api/state')['equipment']
         self.assertEqual((eq['11LAC10AP001'].get('floor'), eq['11LAC10AP003'].get('floor')), ('3', '4'))
+    def test_sheet_search(self):
+        """the sheet list's filter (the 'sheet-search' switch, KKS_UX, until the owner's check): a field named "Filter
+        sheets" above the list, its count, rows that don't match hidden (never rebuilt), a three-letter system code
+        finding the sheets with its tags (the row says so), a sentence when nothing matches, and a row's button
+        opening its sheet"""
+        sheets = self.boss.req('GET', '/data/sheets.json')
+        n = len(sheets)
+        word = lambda k: f'{k} sheet{"" if k == 1 else "s"}'
+        a = self.start_app('sheets', KKS_UX='sheet-search')
+        self.join(a)
+        f = atspi.find(a, 'entry', name='Filter sheets', timeout=10)
+        atspi.find(a, 'label', name=word(n), timeout=10)
+        self.evidence(a, 'sheet-search-all')
+
+        def showing(name):
+            return bool(atspi.find_all(a, 'list item', contains=name))
+
+        def until(what, fn, secs=10):
+            for _ in range(secs * 4):
+                if fn():
+                    return
+                time.sleep(0.25)
+            self.fail(what)
+        atspi.set_text(f, 'SECOND')
+        atspi.find(a, 'label', name='1 of ' + word(n), timeout=10)
+        until('Sample sheet still listed', lambda: not showing('Sample sheet') and showing('Second sheet'))
+        atspi.find(a, 'button', name='Second sheet', timeout=5)   # (the row's button: libadwaita names it by the row)
+        self.evidence(a, 'sheet-search-filtered')
+        # a system code: the sheet with a LAB tag, saying so
+        atspi.set_text(f, 'lab')
+        until('no LAB sheet', lambda: showing('Sample sheet'))
+        atspi.find(a, None, contains='has LAB tags', timeout=10)
+        # nothing found
+        atspi.set_text(f, 'xyz')
+        atspi.find(a, 'label', name='0 of ' + word(n), timeout=10)
+        atspi.find(a, None, name='No sheet matches “xyz”', timeout=10)
+        atspi.find(a, None, name='Try part of the name, or a system code like LAB.', timeout=10)
+        until('rows left', lambda: not showing('Sample sheet') and not showing('Second sheet'))
+        self.evidence(a, 'sheet-search-empty')
+        # the field emptied: every sheet again, the subtitles without the system
+        atspi.set_text(f, '')
+        atspi.find(a, 'label', name=word(n), timeout=10)
+        until('rows not back', lambda: showing('Sample sheet') and showing('Second sheet'))
+        self.assertFalse(atspi.find_all(a, None, contains='has LAB tags'))
+        self.assertFalse(atspi.find_all(a, None, contains='No sheet matches'))
+        # a row opens its sheet
+        atspi.set_text(f, 'second')
+        atspi.find(a, 'label', name='1 of ' + word(n), timeout=10)
+        atspi.click(atspi.find(a, 'button', name='Second sheet', timeout=10))
+        atspi.find(a, 'image', name='Drawing Second sheet', timeout=15)
+        # Enter in the field opens the first sheet listed (when the field offers its activation to AT-SPI)
+        atspi.set_text(f, 'sample')
+        atspi.find(a, 'label', name='1 of ' + word(n), timeout=10)
+        act = f.get_action_iface()
+        names = [act.get_action_name(i) for i in range(act.get_n_actions())] if act else []
+        if 'activate' in names:
+            act.do_action(names.index('activate'))
+            atspi.find(a, 'image', name='Drawing Sample sheet', timeout=15)
+        else:
+            print('note: the field has no AT-SPI activate action; Enter was not driven', file=sys.stderr)
+        self.assertEqual(self.criticals('sheets'), [])
+
     def test_systems(self):
         """Equipment by system: the page lists the code under block → system → subsystem → kind, collapsed at the
         system level; a search opens every level down to the code's row (photo dot named); the row opens the tag's

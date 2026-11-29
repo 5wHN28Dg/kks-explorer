@@ -62,6 +62,10 @@ type Win* = ref object
   gone*: bool                  ## the window was destroyed (closed; the app quits a moment later): nothing may reach
                                ## it or its widgets any more (its pointers dangle)
   sheetsKey*: string           ## what the sheet list's rows say (fillSheets): rebuilt only when that changed
+  sheetFilter*, sheetCount*, sheetEmpty*: W   ## the sheet list's filter ('sheet-search' switch), its count, "no match"
+  sheetRows*: seq[(string, W, string)]        ## each row: sheet id, row, its subtitle without a filter
+  sheetRank*: Table[pointer, int]             ## each row's place in the list (the filter's order: name matches first)
+  sheetFirst*: string                         ## the first sheet the filter shows (Enter opens it)
   showSheet*: proc (id: string)
   selectTag*: proc (id: string, center: bool)
   rebuildPanel*: proc ()       ## the panel again from the data as it is now, whatever is open in it: for a form's

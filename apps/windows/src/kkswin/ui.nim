@@ -83,7 +83,7 @@ var
 # The Ctl object is the registration: a rebuilt page's controls have new ones, so a handler queued for a control that
 # has gone since (`deferred`) finds another object, or none, and does nothing.
 type Ctl = ref object
-  click, change, enter: proc ()
+  click, change, enter, escape: proc ()
   select, activate: proc (i: int)
 var ctls = initTable[HWND, Ctl]()
 
@@ -266,6 +266,9 @@ proc onNotify*(h: HWND, f: proc (code: UINT, l: LPARAM): bool) =
 proc onEnter*(h: HWND, f: proc ()) =
   ## Enter while this control has the focus runs f (after the key's message, like a list's activation)
   ctl(h).enter = f
+proc onEscapeKey*(h: HWND, f: proc ()) =
+  ## Escape while this control has the focus runs f (escapeFocused, from the main window's message loop)
+  ctl(h).escape = f
 
 proc dispatchCommand0(w: WPARAM, l: LPARAM): bool
 
@@ -1429,6 +1432,15 @@ proc activateFocused*(): bool =
   if c.activate == nil: return false
   let i = int(SendMessageW(f, LB_GETCURSEL, 0, 0))
   if i >= 0: deferred(f, c, proc (c: Ctl) = c.activate(i))
+  true
+
+proc escapeFocused*(): bool =
+  ## Escape on a focused control that handles it (a filter field empties): true = handled
+  let f = GetFocus()
+  if f == nil: return false
+  let c = ctls.getOrDefault(f)
+  if c == nil or c.escape == nil: return false
+  deferred(f, c, proc (c: Ctl) = c.escape())
   true
 
 # ---------------------------------------------------------------- a popup window hosting a page

@@ -488,6 +488,9 @@ proc gtk_list_box_row_get_index*(r: W): cint {.importc, header: HA.}
 proc gtk_list_box_get_row_at_index*(l: W, i: cint): W {.importc, header: HA.}
 proc gtk_list_box_select_row*(l, r: W) {.importc, header: HA.}
 proc gtk_list_box_set_placeholder*(l, w: W) {.importc, header: HA.}
+proc gtk_list_box_set_sort_func*(l: W, fn: pointer, data: pointer, destroy: pointer) {.importc, header: HA.}
+  ## fn: a {.cdecl.} proc (row1, row2: W, data: pointer): cint
+proc gtk_list_box_invalidate_sort*(l: W) {.importc, header: HA.}
 proc gtk_separator_new*(o: cint): W {.importc, header: HA.}
 proc gtk_text_view_new*(): W {.importc, header: HA.}
 proc gtk_text_view_get_buffer*(t: W): W {.importc, header: HA.}

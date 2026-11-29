@@ -26,6 +26,7 @@ type Win* = ref object
   tab*: string              ## "drawings" | "procedures" | "review" | "manage"
   tabButtons*: seq[HWND]
   sheet*: string
+  sheetQuery*: string        ## the sheet list's filter ('sheet-search' switch): kept while the side is made again
   selected*: string
   picking*: bool            ## "Select tags" mode: one photo, place or note for several codes (multi.nim)
   picked*: seq[string]      ## the selected codes, in the order they were picked
