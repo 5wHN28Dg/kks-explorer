@@ -1,5 +1,5 @@
 ## model.nim + views.nim: what the screens show, on synthetic plant data (no plant data in the repository).
-import std/[unittest, tables, strutils]
+import std/[unittest, tables, strutils, sets]
 import kks/[json, model, views, pathstore]
 
 proc j(s: string): JNode = parseStrict(s)
@@ -329,3 +329,68 @@ suite "links between sheets":
     check v[0]["targets"].elems.len == 1
     let n = v[0]["targets"][0]["sheet_name"].s
     check n.len <= MaxTargetName and n.len >= MaxTargetName - 1 and n == "Ä".repeat(n.len div 2)
+
+suite "sheet list filter":
+  # an invented plant: Latin, accented and Arabic names, and tags of two systems
+  proc plant(): Model =
+    result = Model()
+    result.sheets = parseSheets(j("""[
+      {"id":"fw1","name":"Feed water pumps (1/2)","scale":2.0},
+      {"id":"cw","name":"Circulating water","scale":2.0},
+      {"id":"lab","name":"Laboratory sampling","scale":2.0},
+      {"id":"rev","name":"Réchauffeur haute pression","scale":2.0},
+      {"id":"ar1","name":"مضخات المياه","scale":2.0},
+      {"id":"ar2","name":"صِمَامُ الأمان والتغذية","scale":2.0},
+      {"id":"x9","name":"Condensate","scale":2.0}]"""))
+    result.baseTags = parseTags(j("""[
+      {"id":"t1","sheet":"cw","kks":"12LAB51AA301","kind":"equipment","status":"auto","conf":1,"bbox":[0,0,1,1]},
+      {"id":"t2","sheet":"cw","kks":"12PAB51AP301","kind":"equipment","status":"review","conf":0.1,"bbox":[0,0,1,1]},
+      {"id":"t3","sheet":"x9","kks":"12LCB10CP101","suffix":"R","isa":"PI","kind":"instrument","status":"auto","conf":1,"bbox":[0,0,1,1]},
+      {"id":"t4","sheet":"x9","kks":"12LAB5","kind":"equipment","status":"auto","conf":1,"bbox":[0,0,1,1]},
+      {"id":"t5","sheet":"lab","kks":"12LAB61AA302","kind":"equipment","status":"auto","conf":1,"bbox":[0,0,1,1]}]"""))
+    result.merge()
+  let m = plant()
+  proc ids(q: string): seq[string] =
+    for x in sheetsView(m, q).elems: result.add x["id"].s
+  test "no query: every sheet in the plant's order, counts from merge":
+    check ids("") == @["fw1", "cw", "lab", "rev", "ar1", "ar2", "x9"]
+    check ids("   ") == ids("")
+    let v = sheetsView(m)
+    check v[1]["tags"].i == 2 and v[1]["review"].i == 1 and v[1]["via"].elems.len == 0
+    check v[0]["tags"].i == 0
+  test "every word, in the name or the id, any case":
+    check ids("WATER") == @["fw1", "cw"]
+    check ids("water feed") == @["fw1"]
+    check ids("pumps 2") == @["fw1"]
+    check ids("fw1") == @["fw1"]
+    check ids("water nothing").len == 0
+  test "a three-letter system code finds the sheets with its tags, after the name matches":
+    check ids("lab") == @["lab", "cw"]          # "Laboratory" by name first; cw has 12LAB51AA301
+    check sheetsView(m, "LAB")[1]["via"][0].s == "LAB"
+    check sheetsView(m, "LAB")[0]["via"].elems.len == 0
+    check ids("lcb") == @["x9"]                 # an instrument's code counts too
+    check ids("pab water") == @["cw"]
+    check ids("lab circulating") == @["cw"]
+    check ids("ab") == @["lab"]                 # two letters: the name only
+    check ids("lab5").len == 0                  # not a system code, and 12LAB5 doesn't decode
+  test "accents and Arabic forms match their base letters":
+    check ids("rechauffeur") == @["rev"]
+    check ids("RÉCHAUFFEUR") == @["rev"]
+    check ids("Réchauffeur") == @["rev"]   # decomposed
+    check ids("الامان") == @["ar2"]              # أ → ا, harakat dropped
+    check ids("صمام") == @["ar2"]
+    check ids("المياة") == @["ar1"]              # ة → ه
+    check ids("مضخـات") == @["ar1"]              # tatweel
+  test "foldText":
+    check foldText("ÀÉÎÕÜ ç Łódź") == "aeiou c lodz"
+    check foldText("آإأٱ ى ة ٣٤ ۵") == "اااا ي ه 34 5"
+    check foldText("Ж日") == "Ж日"
+  test "the counts follow the tags after a review, without a per-sheet scan":
+    let c = plant()
+    c.state = j("""{"reviews":{"t1":{"status":"rejected"}}}""")
+    c.merge()
+    check c.sheetStats["cw"].tags == 1
+    check "LAB" notin c.sheetStats["cw"].systems
+    var got: seq[string]
+    for x in sheetsView(c, "lab").elems: got.add x["id"].s
+    check got == @["lab"]
