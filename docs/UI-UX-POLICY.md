@@ -22,11 +22,14 @@ This page holds only what is specific to this project:
   `3fce5393247624109e818fb0b2d1a97f554f72cf8a6fec745b03e60e973094c7`** (git blob `ed249b3a`, committed in
   Personal-LLM-prompts as e070444). Agents and reviewers read that file and check its hash; if it differs, the version
   in force here is still 4.14 until a PR updates this line with the new version line. 4.14's only change from 4.13
-  is bounded rechecks after fixes (its 8.4 item 3: the failed rules, the fix diff and the tier, at most two rechecks;
-  and in 9.1, a severity-4 fail no real input can reach never blocks). The rulebook is committed in the user's public
+  is bounded rechecks after fixes (its 8.4 item 3: each run names the commit it reviewed; a recheck covers the failed
+  rules, the fix diff and the tier, at most two; fix commits hold only fixes; findings outside that scope that don't
+  block become tracked items; and in 9.1 and 8.4, a severity-4 fail no real input can reach never blocks, which an
+  adjudicator may also rule). The rulebook is committed in the user's public
   Personal-LLM-prompts repository
-  ([4.14 at e070444](https://github.com/5wHN28Dg/Personal-LLM-prompts/blob/e070444/global/UI-UX-POLICY.md)), so this
-  repository keeps no copy of it, only this pin (#442 items 8 and 11, settled by that commit). Only the user changes
+  ([4.14 at e070444](https://github.com/5wHN28Dg/Personal-LLM-prompts/blob/e070444/global/UI-UX-POLICY.md)), and this
+  repository keeps no copy of it, only this pin and the link (#442 items 8 and 11: the owner committed it there;
+  keeping no copy here is option (b) of item 8). Only the user changes
   the rules (its section 11).
 - **The profiles** (its section 1):
   - [docs/ux-profile/walkdown.md](ux-profile/walkdown.md): Walkdown (web, GNOME, Windows, Android, and the server's

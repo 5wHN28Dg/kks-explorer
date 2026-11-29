@@ -186,11 +186,11 @@ pass or fail against them.
 - **Find-a-tag on the real largest sheet:** the benchmark's tasks 1 and 2, timed (VIEW2's benchmark sheet).
 - **The combined score** (#442 item 4, the owner's): a recall-weighted F-score of the tag readings over the verified
   reference sheets (a missed tag weighs more than a wrong one, since it costs a field walk), with the find-a-tag time
-  on the real largest sheet reported beside it, not folded into the score. The weight is fixed with the first
-  snapshot.
-- **The first snapshot and the held-out part** are the owner's to cut: about 20 % of the verified sheets held out,
-  stored encrypted outside every repository on the owner's machine, the key given only when it runs at release. The
-  held-out tolerance (at least one item, or the bootstrap 90 % interval) is set with that snapshot.
+  on the real largest sheet reported beside it, not folded into the score. How much more recall weighs is not
+  decided yet (an owner item).
+- **The first snapshot and the held-out part** are the owner's to cut: the held-out part is stored encrypted outside
+  every repository on the owner's machine, the key given only when it runs at release. Its size and tolerance are
+  not decided yet (#442 offered "e.g. 20 %" and "at least one item, or the bootstrap 90 % interval").
 
 ## Declarations (1.5)
 
@@ -300,11 +300,10 @@ Decided (the user, 2026-11-22, in the session (the question tool), posted on #44
 the owner-check list in `~/kks-work/INBOX.md` on 2026-11-29 at 10:35: "I apporve on everything in
 walkdown-owner-checks.md" (the course reader's reference was named the same day in the question tool: Khan Academy):
 
-- **Rounds with real users (8.6):** every quarter, 2 colleagues doing the main tasks without help on their own phones
-  with test data (the owner's words: "Walkdown quarterly"). Also the once-a-year assistive-technology round (the
+- **Rounds with real users (8.6):** every quarter, 2 colleagues doing the main tasks without help on their own phones,
+  with synthetic data or privately on real data (the owner's words: "Walkdown quarterly"). Also the once-a-year assistive-technology round (the
   agent drafts the request; posting it outside the repository is the owner's) and a colleague's outside verdict on
   the biggest change of each major release (8.5).
 - **The real-data score (1.5):** "Recall-weighted F-score", as "Real-data evaluations" above says.
 - **The reference products (1.3):** as proposed, plus Khan Academy for the course reader ("Experience intent" above).
-- **The T0 checklist:** "You write it" (2026-11-22): an agent drafts it for the owner to read (section "T0" above);
-  until the owner accepts it, T0 questions stay owner-check items as that section says.
+- **The T0 checklist** (item 5) is not settled here: it is drafted in PR #525 for the owner to read.

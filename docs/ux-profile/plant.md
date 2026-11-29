@@ -246,7 +246,7 @@ Decided (the user, 2026-11-22, in the session (the question tool), posted on #44
 the owner-check list in `~/kks-work/INBOX.md` on 2026-11-29 at 10:35: "I apporve on everything in
 walkdown-owner-checks.md":
 
-- **Rounds with real users (8.6):** twice a year (pre-release), 2 technicians doing the main tasks without help
-  (the owner's words: "Plant 2x/yr"); a player's outside verdict on the biggest change of each major release (8.5).
+- **Rounds with real users (8.6):** twice a year (pre-release), a trainee and an instructor doing the main
+  tasks without help, as #442 proposed (the owner's words: "Plant 2x/yr"); a player's outside verdict on the biggest change of each major release (8.5).
 - **The scenario's reference product (1.3):** Microsoft Flight Simulator ("Experience intent" above).
-- **The T0 checklist:** "You write it": an agent drafts it for the owner to read, as for Walkdown.
+- **The T0 checklist** (item 5) is not settled here: it is drafted in PR #525 for the owner to read.
