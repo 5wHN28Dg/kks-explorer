@@ -181,8 +181,11 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
         busy = (if (action == "approve") "Approving" else "Rejecting") + "…"
         kotlinx.coroutines.MainScope().launch {
             var done = 0; val held = mutableListOf<Long>(); val rivals = mutableListOf<Long>(); val failed = mutableListOf<String>()
+            val locked = mutableListOf<Long>()
             for ((i, sub) in chosen.withIndex()) {
                 val id = sub.optLong("id")
+                // a member's change to a description or valve type (core fieldrules, the switch admin-fields): reject only
+                if (action == "approve" && sub.str("admin_only").isNotEmpty()) { locked.add(id); continue }
                 if (action == "approve" && sub.str("status") == "conflict") { held.add(id); continue }
                 if (action == "approve" && id in competing) { rivals.add(id); continue }
                 busy = (if (action == "approve") "Approving " else "Rejecting ") + "${i + 1} of ${chosen.size}…"
@@ -194,6 +197,7 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
             Picked.said.value = buildString {
                 append(if (action == "approve") "Approved" else "Rejected").append(" $done of ${chosen.size}.")
                 if (held.isNotEmpty()) append(" Not approved: ${held.joinToString { "#$it" }} clash${if (held.size == 1) "es" else ""} with the value as it is now; decide ${if (held.size == 1) "it" else "them"} on ${if (held.size == 1) "its" else "their"} own.")
+                if (locked.isNotEmpty()) append(" Not approved: ${locked.joinToString { "#$it" }}: members can no longer change descriptions and valve types; reject ${if (locked.size == 1) "it" else "them"}.")
                 if (rivals.isNotEmpty()) append(" Not approved: ${rivals.joinToString { "#$it" }}: several photos of one kind compete for ${if (rivals.size == 1) "its" else "their"} code; choose with “Use this one”.")
                 if (failed.isNotEmpty()) append(" Not done: ${failed.joinToString("; ")}.")
             }
@@ -255,8 +259,13 @@ private fun ApprovalItem(sub: JSONObject, admin: Boolean, pick: Boolean, say: (S
         if (sub.str("kind") == "photo") PhotoOf(sub.optJSONObject("payload")?.str("file").orEmpty(), height = 160)
         // #365: Reject and Use this one (which rejects the rivals) are final: asked first, naming what and how many
         var asking by remember(id) { mutableStateOf("") }
+        // a member's change to a description or valve type (core fieldrules, the switch admin-fields): the line says it
+        // can only be rejected, in place of Approve
+        val adminOnly = sub.str("admin_only")
+        if (admin && adminOnly.isNotEmpty()) Text(adminOnly, style = MaterialTheme.typography.bodyMedium)
         if (admin) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (pick) {
+            if (adminOnly.isNotEmpty()) Unit
+            else if (pick) {
                 Button(onClick = { asking = "pick" }) { Text("Use this one") }
                 OutlinedButton(onClick = { act(id, "approve", JSONObject(), "Added", say) }) { Text("Add") }
             } else Button(onClick = { act(id, "approve", JSONObject().put("force", conflict), "Approved", say) }) { Text(if (conflict) "Approve anyway" else "Approve") }

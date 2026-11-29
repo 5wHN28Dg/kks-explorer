@@ -4,7 +4,7 @@
 import std/[tables, os, strutils, base64, times]
 import std/sets
 import kks/[json, crypto, proto, node, api, sync, bundle, extras, util, invites, plantdata, model, views, pathstore, courses, diagnostics, rudp, relaykey, applink,
-            progress]
+            progress, fieldrules]
 import kksl/dbstore
 import kksa/[provider_jni, figops]
 
@@ -124,6 +124,16 @@ proc native(c: Inst, meth, path: string, body: JNode, q: JNode): JNode =
     cfg["admin"] = newBool(ok and me.isAdmin)
     cfg["role"] = newStr(if ok: me.role else: "")
     O(("status", newInt(200)), ("json", cfg))
+  of "/native/ux":
+    # the core's switched rules (fieldrules) the app has turned on: {"on": [name, …]} (ui/Status.kt Ux), at start and
+    # whenever a debug build's switches change; names the core doesn't know are ignored
+    var names: seq[string]
+    if body.get("on") != nil and body["on"].kind == jArr:
+      for x in body["on"].elems:
+        if x.isStr: names.add x.s
+    setCoreUx(names)
+    c.m = nil
+    return view(O(("ok", newBool(true))))
   of "/native/waiting":
     # PROTOCOL-v2 §15c (#372): this phone's own changes no other device has said it holds
     return view(O(("waiting", newInt(c.n.waiting))))
@@ -239,7 +249,10 @@ proc native(c: Inst, meth, path: string, body: JNode, q: JNode): JNode =
       view(O(("kind", newStr("kks")), ("code", newStr(l.code)), ("tag", newStr(if ok: t.id else: ""))))
     of "course": view(O(("kind", newStr("course")), ("course", newStr(l.course)), ("page", newStr(l.page))))
     else: view(O(("kind", newStr(""))))
-  of "/native/tag": view(tagView(c.model, arg("id")))
+  of "/native/tag":
+    # to this phone's owner: their role decides whether the description and valve type may be changed (fieldrules)
+    let (ok, me) = c.api.owner
+    view(tagView(c.model, arg("id"), if ok: me.role else: ""))
   of "/native/review": view(O(("tags", reviewView(c.model))))
   of "/native/procs": view(O(("procs", procsView(c.model))))
   of "/native/proc": view(procView(c.model, arg("id")))
