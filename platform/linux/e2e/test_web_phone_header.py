@@ -326,7 +326,7 @@ class WebPhoneHeader(tws.WebSystems):
         # the counts over 99 are short on screen, whole in the buttons' names
         state(1234, 128, '')
         self.assertEqual(page.text_content('#revCount'), '99+')
-        self.assertEqual(page.get_attribute('#revBtn', 'aria-label'), 'Review, 1234')
+        self.assertEqual(page.get_attribute('#revBtn', 'aria-label'), 'Review 99+ (1234)')
         self.assertEqual(page.text_content('#moreBtn .count'), '99+')
         self.assertEqual(page.get_attribute('#moreBtn', 'aria-label'), 'More, 128 waiting for approval')
         state(99, 99, '')

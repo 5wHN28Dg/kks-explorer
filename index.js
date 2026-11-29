@@ -1374,7 +1374,7 @@ const phoneHeader=(()=>{
     // (on a phone the badge keeps its room, empty and unseen, so that More is as wide with a count as without: #483)
     count.style.display=q||PHONE.matches?'':'none'; count.style.visibility=q?'':'hidden';
     const r=$('#revCount'), rn=+(r.dataset.n??r.textContent)||0, rb=$('#revBtn');
-    if(PHONE.matches&&rn>99){ r.textContent=short(rn); rb.setAttribute('aria-label',`Review, ${rn}`) }
+    if(PHONE.matches&&rn>99){ r.textContent=short(rn); rb.setAttribute('aria-label',`Review 99+ (${rn})`)   // (the visible words first: label in name) }
     else { r.textContent=rn; rb.removeAttribute('aria-label') }
     btn.setAttribute('aria-label',q?`More, ${n} waiting for approval`:'More');
     const f=$('#floorSel'), on=!!f.value; chip.style.display=on?'':'none';
