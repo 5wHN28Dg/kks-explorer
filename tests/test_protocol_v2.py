@@ -104,6 +104,15 @@ class Replay(unittest.TestCase):
             self.assertEqual(R.state_bytes(R.replay(s['entries'], s['root'])), want, s['why'])
             self.assertEqual(R.state_bytes(R.replay(list(reversed(s['entries'])), s['root'])), want, s['why'])
 
+    def test_tag_add_unit(self):
+        """a marked tag's code: the unit two digits, or a letter and a digit (J0, since 2026-11-29); nothing else"""
+        body = lambda k: {'tag': 'a' * 32, 'sheet': 'lp', 'bbox': [0, 0, 10, 10], 'kks': k, 'suffix': '', 'isa': None, 'note': ''}
+        for ok in ('11LAB70AA500', 'J0XYZ90AA901', 'X9XYZ90AA901', None):
+            R._check_data('tag_add', body(ok))
+        for bad in ('JJXYZ90AA901', '0JXYZ90AA901', 'j0XYZ90AA901', 'J0XYZ90AA90', 'J0XYZ90AA901\n', 'J0XYZ90AA9011'):
+            with self.assertRaises(R.Ignore, msg=bad):
+                R._check_data('tag_add', body(bad))
+
     def test_wrong_anchor_gives_empty_plant(self):
         s = self.V['scenarios'][0]
         st = R.replay(s['entries'], P.key_string(P.key_from_seed(b'x' * 32)))
