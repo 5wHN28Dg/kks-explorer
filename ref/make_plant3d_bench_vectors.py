@@ -234,8 +234,22 @@ def transmitter_inputs():
         [290, 'fault', 'loop_open'],
         [300, 'ack', 'loop_dead'],
         [320, 'repair', 'loop_open'],
+        [330, 'fault', 'sensor_failed'],                 # (2026-11-29) NAMUR NE 43: 3.6 mA, the display's PV dark
+        [345, 'repair', 'sensor_failed'],
         [350, 'op', tb, 'stop', None, None],
     ]
+
+
+def part_range(bench_text, lo, hi):
+    """The committed transmitter set to a plant part's own range (lo to hi, bar gauge on the bench: the Workshop's
+    configure, workshop/mirror.gd config, writes the same `lrv` and `gain` into its start; the vector's only change)."""
+    d = json.loads(bench_text)
+    for v in d['values']:
+        if v[0] == 'lrv':
+            v[1]['state'] = lo
+        if v[0] == 'gain':
+            v[1]['state'] = 16.0 / (hi - lo)
+    return text(d)
 
 
 def turbine_inputs():
@@ -464,7 +478,6 @@ REJECTS = [
     ('over 24 faults', 'limit', lambda g: g.update(faults=[dict(g['faults'][2], id=f'f{i}') for i in range(25)])),
     ('over 128 bindings', 'limit', lambda g: g.update(bind=[g['bind'][2]] * 129)),
     ('a value with a clock value\'s name', 'dup_id', _set(['values', 1], ['world_hour', {'state': 1}])),
-    ('two lit values on one face', 'bad_value', lambda g: g['bind'].append({'at': 'gauge', 'show': 'vol', 'lit': 'still'})),
     ('two anims on one component', 'dup_id', lambda g: g['bind'].append({'at': 'rotor', 'anim': 'spin', 'of': 'flow'})),
     ('a mirror of no value', 'bad_ref', _set(['mirror', 0, 'value'], 'nothing')),
     ('a mirror from no binding kind', 'bad_value', _set(['mirror', 0, 'from'], {'bind': 'shake'})),
@@ -517,6 +530,15 @@ def build():
             steps.append({'why': 'the pressure transmitter mirrored: a pressure and the supply\'s else state, then a '
                                  'vacuum', 'components': comps, 'bench': t, 'inputs': transmitter_mirror_inputs(),
                           'states': states, 'events': events})
+            # (2026-11-29) a condenser's transmitter at its own range, 0-120 kPa(a) as gauge bar
+            t3 = part_range(t, 0.0 - 1.01325, 1.2 - 1.01325)
+            ins = [[3, 'op', 'terminal_block', 'start', None, None],
+                   [10, 'op', 'process_flange', 'set', -0.92125, None],     # 9.2 kPa(a)
+                   [60, 'fault', 'sensor_failed']]
+            states, events = run(t3, comps, sounds, ins, 100)
+            steps.append({'why': 'the pressure transmitter at a plant part\'s range (0-120 kPa(a)): the supply on, a '
+                                 'condenser\'s vacuum, then its sensor failed', 'components': comps, 'bench': t3,
+                          'inputs': ins, 'states': states, 'events': events})
         if part == 'steam_turbine':
             ins = turbine_mirror_inputs(part)
             states, events = run(t, comps, sounds, ins, 120)

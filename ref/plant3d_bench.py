@@ -210,7 +210,7 @@ def check(d, comps, where='bench', sounds=None, part=None):
         legends[name] = lg
     need(len(legends) <= LIMIT['legends'], 'limit', f'{where}.legends')
     shows, flows, binds = [], set(), []
-    lit_at, anim_at = {}, set()
+    anim_at = set()
     for i, x in enumerate(d.get('bind', [])):
         bw = f'{where}.bind[{i}]'
         need(isinstance(x, dict), 'bad_type', bw)
@@ -245,10 +245,8 @@ def check(d, comps, where='bench', sounds=None, part=None):
                 m.cond(x['show'], f'{bw}.show')
                 if 'lit' in x:
                     m.cond(x['lit'], f'{bw}.lit')
-                if 'lit' in x:      # (a show with `lit` is on the component's face, one without a tag over it)
-                    need(lit_at.get(x['at'], x['lit']) == x['lit'], 'bad_value',
-                         f'{bw}.lit: {x["at"]}\'s face shows its values under one `lit` value')
-                    lit_at[x['at']] = x['lit']
+                # (a show with `lit` is on the component's face, one without a tag over it; since 2026-11-29 each
+                # line of a face has its own `lit` and the face is lit while any is: WORKSHOP.md §6.5)
                 shows.append({'kks': x['at'], 'show': x['show']})
             elif k == 'sound':
                 keys(x, ('at', 'sound'), ('gain', 'pitch'), bw)

@@ -29,7 +29,7 @@ var labels: Array = []          # [{label: Label3D, at, shows: [value], lit: val
 var anims: Array = []           # [{at, of, scale, axis, kind, travel}]
 var flows: Array = []           # [{flow, of, speed, legend, by}]
 var ramps: Array = []           # [{at, of, legend}]
-var lits := {}                  # component -> its `lit` value (a display's face)
+var lits := {}                  # component -> its lines' `lit` values (a display's face: lit while any is on)
 var sounds: Array = []          # [{gain, pitch, players: [[AudioStreamPlayer, layer]]}]
 var muted := false              # the plant's sounds were muted when the Workshop opened
 var shown_ramps := {}           # component -> the ramp entry it shows now (tests)
@@ -59,12 +59,18 @@ func setup(machine: Node3D) -> void:
 			var on_face: bool = x.has("lit")
 			var table: Dictionary = face if on_face else tag
 			if not table.has(x.at):
-				table[x.at] = {"label": _label(machine, x.at, on_face), "at": x.at, "shows": [],
+				table[x.at] = {"label": _label(machine, x.at, on_face), "at": x.at, "shows": [], "show_lits": [],
 					"lit": x.get("lit", "")}
 				labels.append(table[x.at])
-				if on_face:
-					lits[x.at] = x.lit
+			# (2026-11-29) each line lit by its own value (the transmitter's PV dark with its sensor failed while the
+			# loop current shows); the face is lit while any of its lines is
 			table[x.at].shows.append(x.show)
+			table[x.at].show_lits.append(String(x.get("lit", "")))
+			if on_face:
+				if not lits.has(x.at):
+					lits[x.at] = []
+				if not lits[x.at].has(String(x.lit)):
+					lits[x.at].append(String(x.lit))
 		elif x.has("flow"):
 			flows.append({"flow": x.flow, "of": x.of, "speed": float(x.speed), "legend": x.get("colour", ""),
 				"by": x.get("by", "")})
@@ -128,6 +134,14 @@ func _label(machine: Node3D, at: String, on_face: bool) -> Label3D:
 	return l
 
 
+## Whether any of the values is on (a face's lines' `lit`s).
+func _any_on(names: Array) -> bool:
+	for n in names:
+		if clock.now(String(n)) >= 0.5:
+			return true
+	return false
+
+
 ## Each frame, after the explode and the handling have placed every component: the bindings drawn. `dt`: the bench
 ## seconds this frame advanced (the flow's particles move by it, so a paused bench stands still).
 func draw(dt: float) -> void:
@@ -151,12 +165,14 @@ func draw(dt: float) -> void:
 				t.basis = t.basis * Basis(a.axis, a.angle)
 		n.transform = t
 	for e in labels:
-		var lit_ok: bool = e.lit == "" or clock.now(e.lit) >= 0.5
+		var lit_ok: bool = e.lit == "" or _any_on(lits.get(e.at, [e.lit]))
 		var txt := ""
 		if lit_ok:
 			var lines := PackedStringArray()
-			for s in e.shows:
-				lines.append(clock.shown(s))
+			for i in e.shows.size():
+				var own: String = e.show_lits[i]
+				if own == "" or clock.now(own) >= 0.5:
+					lines.append(clock.shown(e.shows[i]))
 			for al in clock.alarms_at(e.at):   # an active alarm shown where it is (`where`): its words to the colon
 				lines.append(String(al).get_slice(":", 0))
 			txt = "\n".join(lines)
@@ -164,7 +180,7 @@ func draw(dt: float) -> void:
 			e.label.text = txt if txt != "" else " "
 		e.label.visible = not views.cuts(e.label.global_position)   # cut away with its component
 	for at in lits:
-		var on: bool = clock.now(lits[at]) >= 0.5
+		var on: bool = _any_on(lits[at])
 		views.set_ramp(at, LCD_ON if on else LCD_OFF, 1.0)
 	# (asked once a frame: whether it stands assembled works out every part's offset, which on an 84-part machine
 	# took 0.2 ms a call on the laptop, 3.5 ms a frame for 16 flows: the Note 9's slow frames in K5b's first run)

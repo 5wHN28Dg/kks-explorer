@@ -1305,7 +1305,7 @@ def st():
             # keeps the air's pressure until the valve is opened again (the vent test: shut, vent, shut the vent,
             # open, and watch whether the reading goes back to the process's)
             # (2026-11-29) so does the root valve at the tapping shut (`_cut`: either valve; the root valve is the
-            # process isolation for taking the transmitter off, REALISM.md §2.24): with neither ever shut before, every
+            # process isolation for taking the transmitter off, REALISM.md §2.25): with neither ever shut before, every
             # earlier run keeps its values
             m.hold(f'{a}_p_held', f'{a}_p_trap', f'{a}_cut', 'kPa(a)')
             m.AND(f'{a}_vs_set', [f'{a}_cut', f'{a}_drain_vents_open'])
@@ -1627,12 +1627,13 @@ def st():
     m.trip('st_trip_cond_p', '30MAG10CP001', 'Condenser pressure high-high', 'cond_hh', to_trip, 'PAHH', 1, 'st')
     for k in (2, 3):
         # (2026-11-29) the in-situ works' isolation is the channel's, signal side, as on site for a transmitter in a
-        # 2-out-of-3 trip (REALISM.md §2.24 "Isolations"): its vote forced to trip and its screen value held; the
+        # 2-out-of-3 trip (REALISM.md §2.25 "Isolations"): its vote forced to trip and its screen value held; the
         # root valve stays open, and the manifold's and root valves are the technician's to work under the permit
         m.isolation(f'iso_cond_p{k}', f'Condenser pressure transmitter {k}',
                     [(f'30MAG10CP00{k}', 'instrument', None,
-                      f'Channel {k} inhibited in the vacuum trip (it votes tripped) and its screen value held, signed '
-                      'by the shift supervisor; the root valve stays open: the technician isolates at the transmitter')])
+                      f'Channel {k} inhibited in the vacuum trip (it votes tripped), screen value held, signed by the '
+                      'shift supervisor; root valve open for checks in place, shut with the block valve before '
+                      'removal')])
         m.work(f'wo_cond_p{k}_cal', f'30MAG10CP00{k}', f'Condenser pressure transmitter {k}: calibration check',
                'inst', 'general', f'iso_cond_p{k}', f'cond_p{k}_drift')
     m.work(*train_hands.WORK)       # the job with a hidden cause (REALISM.md §2.6, milestone HW2)

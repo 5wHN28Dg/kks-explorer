@@ -34,6 +34,8 @@ var faulted := {}               # fault id -> true while made and not repaired (
 var mirror_live := Callable()   # (the live mirror in a session, WORKSHOP.md §6.5) the plant's values now, as
 								# [values, states] for set_mirror, read before every step; unset, the mirror stands
 var _mir: Array = []            # the mirror set ([values, states]; [] none): set again after a restart
+var _file_tables := {}          # (2026-11-29) legend -> the file's table, before _legends_to_range ...
+var _tables_of := 0             # ... of the model with this instance id (a kind loaded afresh starts again)
 var config := {}                # (2026-11-29) the part's own setting (workshop/mirror.gd config): its states at the
 								# start, the plant's unit its values of the bench's unit are shown in; {} the file's
 
@@ -180,7 +182,35 @@ func unit(name: String) -> String:
 func configure(c: Dictionary) -> void:
 	config = c
 	if m != null:
+		_legends_to_range()
 		restart()
+
+
+## (2026-11-29) A legend in the bench's unit laid over the part's own range when one is set (its colours from the
+## range's bottom to its top, as the file's span them over its own), so a 0–120 kPa(a) part's pressures use the whole
+## ramp instead of a tenth of it; the file's own otherwise. (m is the kind's model, loaded afresh for each part.)
+func _legends_to_range() -> void:
+	if _tables_of != m.get_instance_id():
+		_file_tables = {}
+		_tables_of = m.get_instance_id()
+	for k in m.legends:
+		var lg: Dictionary = m.legends[k]
+		if not lg.has("table") or not lg.has("unit"):
+			continue
+		if not _file_tables.has(k):
+			_file_tables[k] = lg.table.duplicate(true)
+		var t: Array = _file_tables[k]
+		if config.is_empty() or String(lg.unit) != String(config["from"]) or t.size() < 2:
+			lg.table = t.duplicate(true)
+			continue
+		var t0 := float(t[0][0])
+		var t1 := float(t[-1][0])
+		var lo: float = config["range"][0]
+		var hi: float = config["range"][1]
+		var out: Array = []
+		for row in t:
+			out.append([lo + (float(row[0]) - t0) / (t1 - t0) * (hi - lo), row[1]])
+		lg.table = out
 
 
 ## A value of the bench's unit in the unit shown (the part's, when set: the plant's kPa(a) for a vacuum's

@@ -191,9 +191,11 @@ func tick() -> void:
 	state_label.text = "  ".join(st)
 	var al := PackedStringArray()
 	for a in c.alarms():
-		# (2026-11-29) only what stands now: an alarm that has cleared leaves the list, so the bench never shows an
-		# "Over range" past its fault (the display's own words go too, bench_view); ● waits for Acknowledge
+		# (2026-11-29) an alarm that has cleared but waits for Acknowledge says so in words, as the plant's alarm list
+		# keeps it (never as if it still stood: no stale "Over range"; the display's own words go with it, bench_view);
+		# ● active and not acknowledged, ○ active and acknowledged
 		if a[2] == "cleared_unack":
+			al.append("Cleared, not acknowledged: " + String(a[1]).get_slice(":", 0))
 			continue
 		al.append(("● " if a[2] == "active_unack" else "○ ") + String(a[1]))
 	alarm_label.text = "\n".join(al)

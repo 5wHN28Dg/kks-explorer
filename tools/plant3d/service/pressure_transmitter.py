@@ -82,7 +82,7 @@ DATA = {'format': 'walkdown-plant-service',
             ['electronics', 'urv', "The upper range value set in the transmitter, kPa (0: the data sheet's, as "
                                    'commissioned)'],
             # (the root valve, 2026-11-29: the process isolation for taking the transmitter off; the in-situ works'
-            # isolation is the channel's, signal side, with the root valve open: REALISM.md §2.24 "Isolations")
+            # isolation is the channel's, signal side, with the root valve open: REALISM.md §2.25 "Isolations")
             ['manifold', 'root', 'The root valve at the process tapping is shut: the impulse line and the manifold '
                                  'are cut off from the condenser']],
  'values': [['$_wired', {'not': '$_terminal_block_lift'}],
@@ -310,7 +310,10 @@ DATA = {'format': 'walkdown-plant-service',
               'tools': ['spanner_17'],
               'minutes': 15,
               'needs': [['$_shut', "Close the flange's drain/vent valve first: the line is blown through from the "
-                                   'manifold towards the process']],
+                                   'manifold towards the process'],
+                        # (2026-11-29) blown towards the process: through the root valve, which must be open
+                        ['$_root_open', 'Open the root valve first: the line is blown through it towards the '
+                                        'process, and a shut root valve leaves the blockage where it is']],
               'set': {'$_manifold_block': 0},
               'sources': ['liptak']},
              {'action': 'shut_test',

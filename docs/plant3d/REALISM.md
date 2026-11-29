@@ -1542,11 +1542,12 @@ valve allows. The model had no root valve at all; only the words said so.
   the vent test, the blow-through and the final check need ([HSG253]: isolation chosen by the hazard, an instrument
   isolated at its own valves for testing; [R3051] §3.5, the manifold). So `iso_cond_p2` and `iso_cond_p3` (the
   in-situ calibrations, the fault-finding job, the in-place trim) now say that: "Channel N inhibited in the vacuum
-  trip (it votes tripped) and its screen value held, signed by the shift supervisor; the root valve stays open: the
-  technician isolates at the transmitter". The model's effects are those it already had (the held screen value, the
+  trip (it votes tripped), screen value held, signed by the shift supervisor; root valve open for checks in place,
+  shut with the block valve before removal" (the technician isolates at the transmitter; the fault-finding job turns into the replacement under the same permit). The model's effects are those it already had (the held screen value, the
   tripped vote, the suppressed alarms: §15.4), so only the words change. The bench job's isolation
   (`iso_cond_p2_rm`, the transmitter taken to the workshop) keeps the root valve shut, vented and the loop fuse
-  pulled: its steps are abstract work, with no hand action that would need the process.
+  pulled: its steps are abstract work, with no hand action that would need the process. (Its points don't yet move
+  the model's root valve: a trainee who opens the work view during that job sees it open. A follow-up.)
 - **The root valve** (a component state of the service file, `$_manifold_root`, on the manifold: the valve at the
   tapping the manifold's process side starts from) is the process isolation for taking the transmitter off. Shut,
   it cuts the transmitter off from the condenser exactly as the manifold's block valve does (`$_cut`, either valve:
@@ -1554,7 +1555,9 @@ valve allows. The model had no root valve at all; only the words said so.
   through a passing test valve). With it never shut before, every earlier run keeps its values. Hand actions
   `shut_root` and `open_root` (by its handwheel, half a minute each; `open_root` needs the vent shut and the
   transmitter bolted on). `remove_tx` now needs it shut before the manifold's block valve (two valves between the
-  condenser and the open flange: [HSG253]; the manual's own safety section says the same), and the transmitter is
+  condenser and the open flange: [HSG253]; the transmitter's manual says the same in its warning before a fitting
+  is loosened, `tools/plant3d/manual_texts/pressure_transmitter.py`). `blow_line` now needs the root valve open: the
+  line is blown through it towards the process, and the transmitter is
   not sound (`cpt2_sound`) with it left shut. The swap shuts it after lifting the wires; the new transmitter's half
   opens it, then the block valve, before the communicator's range and readings.
 - **What the work view's meters show** (view only; the engine's meters are unchanged): a meter whose `needs` fail
@@ -1564,7 +1567,9 @@ valve allows. The model had no root valve at all; only the words said so.
   status reads "No fault reported" or "Sensor failure", not 0.00) and `invalid` (a value and words: with the sensor
   failed the communicator's PV reads "Invalid: the device reports a sensor failure", not a number that follows the
   process; [HART]: the device status in every reply). `ref/plant3d_service.py` checks both. A reading reported for a
-  task step is the meter's value as before.
+  task step is the meter's value as before, but only one the screen shows: "Report this reading" and the sensor trim
+  are refused, in words, for a meter not on the equipment or a value the device says isn't valid. The "—" is named
+  "Not connected" for a screen reader, and drawn in the panels' dim text colour.
 - **The debrief's tests' words:** "The output the transmitter reports, compared with the low alarm current" and "The
   HART device status, checked for a sensor failure" (they read as if the output was at 3.6 mA when the test ruled the
   failure out).

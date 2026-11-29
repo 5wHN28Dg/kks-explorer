@@ -241,6 +241,9 @@ def bench():
         ['sat_hi', {'and': ['lit', 'over', 'sensor_ok']}],
         ['sat_lo', {'and': ['lit', 'under', 'sensor_ok']}],
         ['failed_lit', {'and': ['lit', 'sensor_fail']}],
+        # (2026-11-29) the display shows no PV with the sensor failed: its sensor failure's words instead (as the
+        # plant's communicator reads the PV as not valid, REALISM.md §2.25)
+        ['pv_lit', {'and': ['lit', 'sensor_ok']}],
         ['no_current', {'and': ['powered', 'loop_open']}],
     ]
     return {
@@ -282,7 +285,7 @@ def bench():
         'start': {'p_applied': 0},
         'bind': [
             {'at': 'isolator', 'anim': 'deflect', 'of': 'x_dia', 'scale': 1},
-            {'at': 'display', 'show': 'pv', 'lit': 'lit'},
+            {'at': 'display', 'show': 'pv', 'lit': 'pv_lit'},
             {'at': 'display', 'show': 'loop_ma', 'lit': 'lit'},
             {'at': 'terminal_block', 'show': 'loop_ma'},
             {'flow': 'impulse', 'of': 'flow_frac', 'speed': 0.06, 'colour': 'pressure', 'by': 'p_line'},

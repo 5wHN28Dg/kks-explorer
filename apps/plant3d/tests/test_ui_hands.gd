@@ -97,6 +97,19 @@ func _meters(tree: SceneTree) -> Array:
 		p.append("a failed sensor's device status shows %s" % t["cpt2_status"])
 	if not t["cpt2_pv"].begins_with("Invalid") or t["cpt2_pv"].contains("kPa"):
 		p.append("a failed sensor's PV shows %s, not invalid" % t["cpt2_pv"])
+	# what the screen doesn't show is never reported or trimmed against: a meter not on ("—"), the invalid PV
+	if w.report("cpt2_clamp1") != -1 or not String(w.last_text).contains("not on the equipment"):
+		p.append("a reading was reported from a clamp not on the loop (%s)" % w.last_text)
+	if w.report("cpt2_pv") != -1 or not String(w.last_text).contains("not valid"):
+		p.append("the failed sensor's invalid PV was reported (%s)" % w.last_text)
+	var trim_op := {}
+	for o in e.m.ops:
+		if o["kks"] == PT2 and o.get("where", []).has("hart") and o.has("input"):
+			trim_op = o
+	if trim_op.is_empty():
+		p.append("the transmitter has no sensor trim op")
+	elif w.trim(trim_op, "9.2") != -1 or not String(w.last_text).contains("no PV to trim against"):
+		p.append("a sensor trim was made against the failed sensor's invalid PV (%s)" % w.last_text)
 	w.close()
 	main.free()
 	return p

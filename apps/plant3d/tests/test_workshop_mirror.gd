@@ -100,6 +100,10 @@ func run(tree: SceneTree) -> Array:
 				"the PV shown in the plant's unit: %s" % bb.shown("pv"))
 		var rt: String = App.texts(ws.panels.run_panel)
 		check(rt.contains("Loop mA") and not rt.contains("Loop Ma"), "the readout is named Loop mA: %s" % rt.left(400))
+		# the pressure legend laid over the part's range: its ends 0 and 120 kPa(a) (in bar on the bench)
+		var lt: Array = bb.m.legends["pressure"]["table"]
+		check(absf(float(lt[0][0]) - (0.0 - 1.01325)) < 1e-9 and absf(float(lt[-1][0]) - (1.2 - 1.01325)) < 1e-9,
+				"the pressure legend spans the part's range: %s" % str(lt))
 		ws.close()
 		await ws.left
 	# (2026-11-29) a removed transmitter whose sensor failed, on the bench from the debrief: at its range, its output at
@@ -114,6 +118,15 @@ func run(tree: SceneTree) -> Array:
 		await _bench_seconds(tree, ws, 2.0)
 		check(absf(fb.now("loop_ma") - 3.6) < 1e-9, "the failed sensor's output on the bench is %s mA, not 3.6" % fb.now("loop_ma"))
 		check(fb.shown("p_applied").ends_with("kPa(a)"), "the removed part's bench in its own unit: %s" % fb.shown("p_applied"))
+		# the device's display: no PV with the sensor failed (the plant's communicator reads it as not valid), the
+		# failure's words and the loop current instead
+		await tree.process_frame
+		var disp := ""
+		for lb in ws.bench_view.labels:
+			if lb.at == "display":
+				disp = String(lb.label.text)
+		check(disp.contains("Sensor failure") and disp.contains("3.60 mA") and not disp.contains("kPa"),
+				"the failed sensor's display shows its failure and the loop current, no PV: %s" % disp.replace("\n", " | "))
 		fb.repair("sensor_failed")
 		fb.fault("over_range")
 		await _bench_seconds(tree, ws, 2.0)
@@ -123,8 +136,14 @@ func run(tree: SceneTree) -> Array:
 		await _bench_seconds(tree, ws, 3.0)
 		ws.panels.run_panel.tick()
 		var al2: String = ws.panels.run_panel.alarm_label.text
-		check(al1.contains("Over range") and not al2.contains("Over range"),
-				"the over-range note stands with its fault and goes with it: %s / %s" % [al1, al2])
+		# (cleared: said so until acknowledged, never as if it still stood; acknowledged, gone)
+		check(al1.contains("● Over range") and not al2.contains("● Over range") and not al2.contains("○ Over range")
+				and al2.contains("Cleared, not acknowledged: Over range"),
+				"the over-range note stands with its fault and is said cleared with it: %s / %s" % [al1, al2])
+		ws.ack_bench_alarms()
+		ws.panels.run_panel.tick()
+		var al3: String = ws.panels.run_panel.alarm_label.text
+		check(not al3.contains("Over range"), "an acknowledged cleared alarm leaves the list: %s" % al3)
 		ws.close()
 		await ws.left
 	ws.failed = {}
