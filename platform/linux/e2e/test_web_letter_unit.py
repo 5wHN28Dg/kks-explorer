@@ -79,7 +79,7 @@ class WebLetterUnit(unittest.TestCase):
             page.evaluate("select(TAGS.find(t => t.id === 'a:1'))")
             page.wait_for_selector('#panelBody .phead .kks')
             self.assertIn('J0XYZ90AA901', page.text_content('#panelBody .phead .kks'))
-            dl = ' '.join(page.locator('#panelBody dl').first.text_content().split())
+            dl = ' '.join(page.locator('#panelBody dl').first.inner_text().split())
             self.assertIn('Plant unit J0 ' + self.kks['blocks']['J0'], dl)
             self.assertIn('Number 901', dl)
             page.screenshot(path=os.path.join(SHOTS, 'letter-unit-panel-' + name + '.png'))
