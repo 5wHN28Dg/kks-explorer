@@ -1821,7 +1821,7 @@ class Phone(unittest.TestCase):
         if not ui.debuggable(PKG):
             self.skipTest('the switch is set by a debug-only broadcast')
         why = ('Only an admin or the manager can change descriptions and valve types. '
-               'To say how to find it, use How to find it under Location; anything else, Notes.')
+               'To say how to find it, use the field How to find it; anything else, Notes.')
         approve_why = 'Members can no longer change descriptions and valve types: reject this proposal.'
         plant = os.path.join(self.dir, 'plant-data')
         cfg_path = os.path.join(self.dir, 'config.json')
