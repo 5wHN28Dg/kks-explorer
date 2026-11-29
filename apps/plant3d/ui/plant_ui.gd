@@ -841,6 +841,9 @@ func open_workshop(kind: String, code := "", mirror := false) -> bool:
 		return false
 	var from_settings: bool = main.hud != null and main.hud.panel.visible
 	if not main.workshop.open(kind, code, mirror):
+		var why: String = main.workshop.why_not(kind)      # (said, never a press that does nothing)
+		if why != "":
+			toast(why)
 		return false
 	if from_settings:
 		main.hud.show_settings(false)

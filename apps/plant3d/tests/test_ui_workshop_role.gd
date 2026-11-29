@@ -1,6 +1,8 @@
 ## The Workshop opens from a played role in the middle of a shift (the trainee video's capture, 2026-11-23: it would
 ## not open there): the I&C technician played on shift_cold for an hour of the shift, then the condenser pressure
-## transmitter's card's Workshop button, and the settings' Workshop row, each open it and leaving goes back.
+## transmitter's card's Workshop button, and the settings' Workshop row, each open it and leaving goes back. The
+## capture's cause: its camera rig held the walker scripted, while which the Workshop doesn't open (a flight would land
+## elsewhere), and the refusal said nothing; now it says why.
 extends RefCounted
 
 const App = preload("res://tests/ui_app.gd")
@@ -24,6 +26,23 @@ func run(tree: SceneTree) -> Array:
 	for i in 3:
 		await tree.process_frame
 	var ws = main.workshop
+	# while the walker is moved by a script (a "Go there" flight; the video's camera rig held it so): the card's
+	# Workshop is refused in words, never a press that does nothing
+	ui.player.scripted = true
+	ui.open_card(KKS)
+	await tree.process_frame
+	var b0 := App.find_button(ui.card, "Workshop")
+	if b0 != null:
+		ui._toast.text = ""
+		b0.pressed.emit()
+		await tree.process_frame
+		if ws.is_open:
+			p.append("the Workshop opened while the walker was moved by a script")
+			await _leave(tree, ws)
+		elif not (ui._toast.visible and String(ui._toast.text).contains("on your way")):
+			p.append("the refused Workshop said nothing (toast %s: %s)" % [str(ui._toast.visible), ui._toast.text])
+	ui.close_card()
+	ui.player.scripted = false
 	# from the card
 	ui.open_card(KKS)
 	await tree.process_frame

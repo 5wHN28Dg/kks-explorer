@@ -183,6 +183,22 @@ func open(p: String, code := "", mirror := false) -> bool:
 		main.hud.refresh()
 	return true
 
+## Why the Workshop won't open now, in words for the trainee (a refusal is never silent: the trainee video's capture,
+## 2026-11-23, pressed the card's Workshop while its camera rig held the walker scripted and nothing happened); ""
+## when it opens.
+func why_not(p: String) -> String:
+	if is_open:
+		return ""
+	if not has_kind(p):
+		return "The Workshop has no model of this kind of equipment yet."
+	if main.player != null and main.player.scripted:
+		return "The Workshop opens once you have arrived: you are still on your way to a place."
+	if main.probing:
+		return "The Workshop opens once the graphics check has finished."
+	if main.map != null and main.map.active:
+		return "Close the map first: the Workshop opens from the plant."
+	return ""
+
 ## Not while the plant can't be left as it stands: a scripted flight ("Go there") would land elsewhere, the tier probe
 ## would measure an empty frame, the map pans with the sticks.
 func can_open() -> bool:
