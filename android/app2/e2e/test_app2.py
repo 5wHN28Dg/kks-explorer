@@ -2989,6 +2989,8 @@ class Phone(unittest.TestCase):
         last = height('Offline')
         for dp in (320, 360):
             ui.sh('wm', 'size', f'{dp * dpi // 160}x{h}')
+            ux('--ei', 'waiting', '0')
+            last = settled('Offline', last)            # (the width on its own first, then each font scale)
             for fs in ('1.0', '1.15', '1.3', '2.0'):
                 with self.subTest(width_dp=dp, font_scale=fs):
                     ui.sh('settings', 'put', 'system', 'font_scale', fs)
@@ -3000,6 +3002,7 @@ class Phone(unittest.TestCase):
                     evidence(f'status-line-{dp}dp-{fs}')
                     ux('--ez', 'looking', 'true')         # (still looking, with changes waiting: no count, the same height)
                     looking = height("Looking for the plant's devices…")
+                    evidence(f'status-line-{dp}dp-{fs}-looking')
                     ux('--ez', 'looking', 'false')
                     height('Offline · 1,834 changes waiting to be sent')
                     self.assertEqual(none, some, f'{dp} dp, font scale {fs}: the line is {none} px high without the count, {some} px with it')

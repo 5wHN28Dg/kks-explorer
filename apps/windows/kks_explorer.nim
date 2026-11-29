@@ -229,9 +229,12 @@ proc syncLine(): string =
     if state != syncSaid:   # read out by Narrator when the state changes (the status line is a live region)
       syncSaid = state
       syncSaidChanged = true
-  if uxOn("offline-state") and state == LookingWord & " · ": return LookingWord   # (not "· Syncing…" or "· Not synced yet" too)
-  if w.a.syncing: return state & "Syncing…"
-  result = state & (if snap["last_ok"].kind == jInt: "Last sync " & fromUnix(snap["last_ok"].i).local.format("HH:mm") else: "Not synced yet")
+  # (still looking: not "· Syncing…" or "· Not synced yet" as well; the last sync and the internet part stay, as GNOME's)
+  let looking = uxOn("offline-state") and state == LookingWord & " · "
+  if w.a.syncing and not looking: return state & "Syncing…"
+  result = if snap["last_ok"].kind == jInt: state & "Last sync " & fromUnix(snap["last_ok"].i).local.format("HH:mm")
+           elif looking: LookingWord
+           else: state & "Not synced yet"
   if snap["relay"].s == "online":
     let n = snap["relay_online"].i
     result.add " · internet: " & (if n == 1: "1 device" else: $n & " devices") & " online"
