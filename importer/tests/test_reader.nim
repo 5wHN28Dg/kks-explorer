@@ -102,7 +102,9 @@ suite "reader steps":
     # (docs/GLYPHLIB.md), so the library must still start with version 1, byte for byte; the classifier is checked
     # against the reference on that part.
     var lib = loadGlyphLib(Glyphs)
-    check lib.n >= 13794
+    # the whole library too: a calibration (docs/GLYPHLIB.md, "Changes since version 1") updates this on purpose
+    check lib.n == 13817
+    check sha256hex(encodeGlyphLib(lib)) == "78d3d9ee9a519ec51a21358c6c8f772790ec9d135fac7fa3b7b5911aa02c054e"
     lib.n = 13794
     lib.x.setLen(13794 * Dim)
     lib.y.setLen(13794)

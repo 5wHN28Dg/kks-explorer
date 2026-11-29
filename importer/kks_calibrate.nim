@@ -1,13 +1,14 @@
 ## kks-calibrate: add glyph samples to the glyph library (docs/GLYPHLIB.md) from tags a person confirmed.
 ##
-##   kks-calibrate --data-dir DIR --sheet ID [--sheet ID ...] [--labels CHARS] [--glyphs IN.kgl] --out OUT.kgl
+##   kks-calibrate --data-dir DIR --sheet ID [--sheet ID ...] --labels CHARS [--glyphs IN.kgl] --out OUT.kgl
 ##
 ## Reads DIR/sheets.json (each sheet's turn and scale), DIR/tags.json and DIR/sheets/<ID>.pdf. For every tag on those
 ## sheets whose status in tags.json is "verified" (set when a person triages an import; confirmations made in the apps
 ## live in the log and are not used) and that sits on a paired box, the box is read again with the
 ## library IN; where the reading has as many characters as the confirmed code, each character read wrong is added to
-## the library as a sample of the confirmed one (calibrate.nim). --labels keeps only samples of those characters
-## (e.g. --labels G). OUT is written deterministically (gzip level 9, mtime 0); a sample the library already holds is
+## the library as a sample of the confirmed one (calibrate.nim). --labels (required) keeps only samples of those
+## characters (e.g. --labels G): a code a person corrected because the drawing itself is wrong would otherwise teach a
+## wrong character. OUT is written deterministically (gzip level 9, mtime 0); a sample the library already holds is
 ## not added again, so running the tool twice changes nothing. The report lists every sample: check it, then run the
 ## reader's regression on every sheet (importer/README "Changing the glyph library") before using OUT.
 
@@ -44,11 +45,11 @@ when isMainModule:
       of "labels": labels = val
       of "glyphs": glyphs = val
       of "out": outPath = val
-      of "help", "h": die "kks-calibrate --data-dir DIR --sheet ID [--sheet ID ...] [--labels CHARS] [--glyphs IN.kgl] --out OUT.kgl"
+      of "help", "h": die "kks-calibrate --data-dir DIR --sheet ID [--sheet ID ...] --labels CHARS [--glyphs IN.kgl] --out OUT.kgl"
       else: die "kks-calibrate: unknown option --" & key
     else: die "kks-calibrate: unexpected argument " & key
-  if dataDir.len == 0 or sheetIds.len == 0 or outPath.len == 0:
-    die "kks-calibrate --data-dir DIR --sheet ID [--sheet ID ...] [--labels CHARS] [--glyphs IN.kgl] --out OUT.kgl"
+  if dataDir.len == 0 or sheetIds.len == 0 or outPath.len == 0 or labels.len == 0:
+    die "kks-calibrate --data-dir DIR --sheet ID [--sheet ID ...] --labels CHARS [--glyphs IN.kgl] --out OUT.kgl"
   for c in labels:
     if c notin {'A' .. 'Z', '0' .. '9'}: die "kks-calibrate: --labels takes letters A-Z and digits only"
   if glyphs.len == 0: glyphs = RepoGlyphs
