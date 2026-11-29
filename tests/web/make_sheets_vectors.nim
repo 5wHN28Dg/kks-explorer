@@ -10,14 +10,14 @@ import kks/[json, model, views]
 var r = initRand(20261129)
 let names = ["Feed water pumps (1/2)", "Feed water pumps (2/2)", "Circulating water", "Laboratory sampling",
   "Réchauffeur haute pression", "Réchauffeur basse pression", "ÆØÅ Ŀlobby Łódź", "مضخات المياه",
-  "صِمَامُ الأمان والتغذية", "خزان المياة الرئيسى", "إمدادات آمنة ٣", "Condensate", "Gland steam (ST10 3/4)",
+  "صِمَامُ الأمان والتغذية", "خزان المياة الرئيسى", "إمدادات آمنة ٣", "Condensate", "Gland steam (TB7 3/4)",
   "Lube oil — بئر الزيت", "", "   ", "Ünit 2 öl"]
 let systems = ["LAB", "LAC", "PAB", "LCB", "MAV", "HAD"]
 var sheets = newArr()
 var tags = newArr()
 var n = 0
 for k, nm in names:
-  var s = newObj(@[("id", newStr(if k mod 5 == 4: "st10-" & $k else: "s" & $k)), ("name", newStr(nm)), ("scale", newFloat(2))])
+  var s = newObj(@[("id", newStr(if k mod 5 == 4: "tb7-" & $k else: "s" & $k)), ("name", newStr(nm)), ("scale", newFloat(2))])
   sheets.elems.add s
   for i in 0 ..< r.rand(6):
     inc n
@@ -39,7 +39,7 @@ m.baseTags = parseTags(tags)
 m.merge()
 var queries = @["", " ", "water", "WATER feed", "feed  2/2", "lab", "LAB", "lab water", "pab", "lcb lab", "mav",
   "xyz", "la", "lab5", "rechauffeur", "RÉCHAUFFEUR", "réchauffeur", "pression basse", "الامان", "صمام",
-  "المياه", "الرئيسي", "امدادات امنه 3", "إمدادات ٣", "الزيت oil", "aeo", "lodz", "LŁÓDŹ", "st10", "st10-4",
+  "المياه", "الرئيسي", "امدادات امنه 3", "إمدادات ٣", "الزيت oil", "aeo", "lodz", "LŁÓDŹ", "tb7", "tb7-4",
   "unit 2 ol", "\t", "(1/2)", "s1", "gone", "had pab", "مضخـات", "Ǎ", "x́", "ً"]
 for i in 0 ..< 40:          # fragments of the names and ids, and system codes, in random case
   var q = ""

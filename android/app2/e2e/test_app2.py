@@ -2994,8 +2994,15 @@ class Phone(unittest.TestCase):
                 break
             time.sleep(0.5)
         self.assertFalse(ui.present('Filter sheets', exact=True), 'Back left the drawer open')
-        # the keyboard's Search key opens the first sheet listed
+        # the keyboard's Search key in the empty field opens nothing: the drawer stays
         ui.tap('Sheets', exact=True)
+        ui.tap('Clear the filter', exact=True)
+        ui.find('2 sheets', exact=True, timeout=10)
+        ui.tap('Filter sheets', exact=True)
+        ui.sh('input', 'keyevent', '66')
+        time.sleep(2)
+        self.assertTrue(ui.present('Filter sheets', exact=True), 'Search in the empty field closed the drawer')
+        # the keyboard's Search key opens the first sheet listed
         ui.type_into('Filter sheets', 'sample', clear=True)
         ui.find('1 of 2 sheets', exact=True, timeout=10)
         ui.sh('input', 'keyevent', '66')

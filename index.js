@@ -1373,15 +1373,19 @@ const sheetList=(()=>{
       :h('div',{class:'sub'},q?`No sheet matches “${q}”. Try part of the name, or a system code like LAB.`:'No sheets yet.'));
   }
   function choose(id){ closeDrawer(D,true); closePanel(); openSheet(id) }
-  function open(){ idx=null; openDrawer('sheetsDrawer'); render(); Q.focus(); Q.select();
+  function open(){ idx=null; openDrawer('sheetsDrawer'); showClr(); render(); Q.focus(); Q.select();
     D.querySelector('.sheetrow[aria-current="true"]')?.scrollIntoView({block:'nearest'}) }
   btn.onclick=()=>D.classList.contains('open')?closeDrawer(D,false):open();
-  Q.oninput=()=>{ clearTimeout(t); t=setTimeout(render,120) };
+  D.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target!==Q){ e.preventDefault(); e.stopPropagation(); closeDrawer(D,true) } });   // (from a row)
+  const clr=$('#sheetsClear'), showClr=()=>{ clr.hidden=!Q.value };
+  clr.onclick=()=>{ Q.value=''; showClr(); render(); Q.focus() };
+  Q.oninput=()=>{ showClr(); clearTimeout(t); t=setTimeout(render,120) };
   Q.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){ e.preventDefault(); render(); if(first) choose(first.id) }
-    else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); if(Q.value){ Q.value=''; render() } else closeDrawer(D,true) } });
-  return {on:true, render, loaded(){ idx=null; if(cur) this.shown() },
-    shown(){ name.textContent=cur?(cur.name||cur.id):''; btn.dir='auto'; if(D.classList.contains('open')) render() }};
+    if(e.key==='Enter'){ e.preventDefault(); render(); if(first&&Q.value.trim()) choose(first.id) }   // (an empty field opens nothing)
+    else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); if(Q.value){ Q.value=''; showClr(); render() } else closeDrawer(D,true) } });
+  return {on:true, render, loaded(){ idx=null; this.shown() },
+    shown(){ name.textContent=cur?(cur.name||cur.id):'Sheets';   // (before any drawing arrives: the list's name)
+    btn.dir='auto'; if(D.classList.contains('open')) render() }};
 })();
 addEventListener('resize',()=>{});
 

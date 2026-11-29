@@ -74,7 +74,7 @@ proc applySheetFilter(w: Win, announce = false) =
   var at = initTable[string, (int, seq[string])]()
   for i, x in found: at[w.m.sheets[x.index].id] = (i, x.via)
   w.sheetRank.clear()
-  w.sheetFirst = if found.len > 0: w.m.sheets[found[0].index].id else: ""
+  w.sheetFirst = if found.len > 0 and q.len > 0: w.m.sheets[found[0].index].id else: ""   # (Enter in an empty field: nothing)
   for i, (id, r, sub) in w.sheetRows:
     if id in at:
       let (k, via) = at[id]
@@ -118,6 +118,9 @@ proc fillSheets(w: Win) =
       gtk_list_box_append(w.sheetList, r)
   if w.sheetFilter != nil:
     w.sheetEmpty = row("No sheet matches", "Try part of the name, or a system code like LAB.")
+    gtk_list_box_row_set_activatable(w.sheetEmpty, 0)     # (a sentence, not a place for the focus to stop)
+    gtk_list_box_row_set_selectable(w.sheetEmpty, 0)
+    gtk_widget_set_focusable(w.sheetEmpty, 0)
     gtk_list_box_append(w.sheetList, w.sheetEmpty)
     w.applySheetFilter()
   w.sheetsKey = key

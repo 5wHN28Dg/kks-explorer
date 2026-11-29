@@ -1,5 +1,5 @@
 """index.html's Sheets drawer (the 'sheet-search' switch until the owner's check) in all three engines, against the Nim
-server with an invented plant of 1,370 sheets (about ten times a real plant's list: Latin, accented and Arabic names, one
+server with a large invented plant of 1,370 sheets (Latin, accented and Arabic names, one
 very long) published through `kks-server publish-data`:
   - switched off (the default), the sheet <select> is main's and there is no drawer;
   - switched on, a button names the sheet shown and opens the drawer: the field "Filter sheets" has the focus, the count
@@ -165,6 +165,9 @@ class WebSheets(unittest.TestCase):
             # Enter opens the first sheet listed
             page.keyboard.press('Enter')
             self.assertEqual(page.evaluate("document.activeElement.id"), 'sheetsQ')
+            page.keyboard.press('Enter')        # in the empty field: nothing opens, the drawer stays
+            self.assertTrue(page.is_visible('#sheetsDrawer'))
+            self.assertEqual(page.evaluate("cur.id"), 'p0000')
             page.keyboard.type('gland 1368')
             page.keyboard.press('Enter')
             page.wait_for_function("() => cur && cur.id === 'p1368'", timeout=5000)
@@ -179,6 +182,13 @@ class WebSheets(unittest.TestCase):
             page.click('.sheetrow[data-sheet="p0500"]')
             page.wait_for_function("() => cur && cur.id === 'p0500'", timeout=5000)
             self.assertFalse(page.is_visible('#sheetsDrawer'))
+            # Escape with the focus on a row closes the drawer too, the focus back on the button
+            page.click('#sheetsBtn')
+            page.focus('.sheetrow[data-sheet="p0003"]')
+            page.keyboard.press('Escape')
+            self.assertFalse(page.is_visible('#sheetsDrawer'))
+            self.assertEqual(page.evaluate("document.activeElement.id"), 'sheetsBtn')
+            self.assertEqual(page.evaluate("cur.id"), 'p0500')
             # the time per keystroke over all the sheets: filter and list (the field's own wait left out)
             ms = page.evaluate("""() => { const Q = document.getElementById('sheetsQ'); document.getElementById('sheetsBtn').click();
               const times = []; for (const q of ['p', 'pu', 'pum', 'pump', 'pumps', '', 'م', 'مي', 'ميا', 'مياه', 'qxb', '']) {
@@ -208,6 +218,14 @@ class WebSheets(unittest.TestCase):
                 page.fill('#sheetsQ', 'train north')
                 page.wait_for_function("() => document.querySelectorAll('.sheetrow').length === 1", timeout=5000)
                 page.screenshot(path=os.path.join(SHOTS, 'sheets-%s-phone-%s-dark.png' % (name, label)))
+                # the page's own clear button (the engine's is hidden: too small to touch): 48 px, empties the field
+                bx = page.evaluate("(() => { const r = document.getElementById('sheetsClear').getBoundingClientRect(); return [r.width, r.height] })()")
+                self.assertGreaterEqual(min(bx), 48, (label, bx))
+                page.get_by_role('button', name='Clear the filter').click()
+                self.assertEqual(page.input_value('#sheetsQ'), '')
+                self.assertFalse(page.is_visible('#sheetsClear'))
+                page.wait_for_function("n => document.getElementById('sheetsCount').textContent === n + ' sheets'", arg=N, timeout=5000)
+                self.assertEqual(page.evaluate("document.activeElement.id"), 'sheetsQ')
                 self.assertEqual(errors, [])
                 ctx.close()
             browser.close()

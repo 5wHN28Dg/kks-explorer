@@ -145,8 +145,8 @@ proc drawingsTab(w: Win, p: Page) =
       countL.setText(w.sheetsCount(shownIds.len))
       kksLiveChanged(countL))                  # read out, the focus staying in the field
     sendText(sheetQ, EM_SETCUEBANNER, 1, "Name or system code, e.g. LAB")
-    onEnter(sheetQ, proc () =                  # Enter: the first sheet listed
-      if shownIds.len > 0: w.showSheet(shownIds[0]))
+    onEnter(sheetQ, proc () =                  # Enter: the first sheet listed (an empty field opens nothing)
+      if w.sheetQuery.strip.len > 0 and shownIds.len > 0: w.showSheet(shownIds[0]))
     onEscapeKey(sheetQ, proc () =              # Escape: the field empties
       if sheetQ.text.len > 0: sheetQ.setText(""))
     countL = p.dim(w.sheetsCount(shownIds.len))

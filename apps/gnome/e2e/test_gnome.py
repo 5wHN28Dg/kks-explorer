@@ -880,6 +880,14 @@ class Gnome(Plant):
         atspi.find(a, 'image', name='Drawing Second sheet', timeout=15)
         # Enter in the field opens the first sheet listed. (The headless session has no keyboard, and the AT-SPI
         # action of GTK 4's entry doesn't reach the "activate" signal Enter emits: KKS_TEST_SHEET_ENTER emits it.)
+        atspi.set_text(f, '')             # in the empty field Enter opens nothing: the sheet shown stays
+        atspi.find(a, 'label', name=word(n), timeout=10)
+        with open(enter, 'w'):
+            pass
+        until('the app did not take Enter', lambda: not os.path.exists(enter))
+        time.sleep(1)
+        atspi.find(a, 'image', name='Drawing Second sheet', timeout=5)
+        self.assertFalse(atspi.find_all(a, 'image', name='Drawing Sample sheet'))
         atspi.set_text(f, 'sample')
         atspi.find(a, 'label', name='1 of ' + word(n), timeout=10)
         with open(enter, 'w'):

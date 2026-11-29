@@ -934,6 +934,8 @@ class Windows(unittest.TestCase):
                                'set\tFilter sheets\txyz', 'wait\t0 of ' + word(n) + '\t10',
                                'wait\t~No sheet matches\t10', 'gone\t~Other drawing  (\t10', 'sleep\t1002',
                                'press\tFilter sheets\t0x1B', 'wait\t' + word(n) + '\t10', 'wait\t~Sample sheet  (\t10',
+                               # Enter in the empty field opens nothing: the sheet shown stays
+                               'press\tFilter sheets\t0x0D', 'sleep\t1500', 'wait\tOther drawing — Walkdown\t5',
                                'set\tFilter sheets\tsample', 'wait\t1 of ' + word(n) + '\t10',
                                'press\tFilter sheets\t0x0D', 'wait\tSample sheet — Walkdown\t15'], env=env,
                    during=[('sleep\t1001', lambda: self.screenshot('win-sheet-search-filtered')),

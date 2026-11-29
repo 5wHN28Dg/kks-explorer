@@ -597,12 +597,12 @@ private fun Drawings(ui: Ui, snack: SnackbarHostState) {
                 val shown = remember(q, rev) { if (q.isEmpty()) list.map { it to emptyList<String>() } else sheetsFound(q) }
                 val open: (SheetInfo) -> Unit = { s -> drawer = false; leavePanel { ui.sheet = s.id; ui.selected = "" } }
                 Column {
-                    Text("Sheets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                     if (filtering) {
+                        Text("Sheets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                         OutlinedTextField(sheetQ, { sheetQ = it }, label = { Text("Filter sheets") }, placeholder = { Text("Name or system code, e.g. LAB") },
                             singleLine = true,
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { shown.firstOrNull()?.let { open(it.first) } }),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (q.isNotEmpty()) shown.firstOrNull()?.let { open(it.first) } }),
                             trailingIcon = if (sheetQ.isNotEmpty()) ({
                                 IconButton(onClick = { sheetQ = "" }) { Icon(Glyphs.CLOSE, contentDescription = "Clear the filter") }
                             }) else null,
@@ -614,7 +614,9 @@ private fun Drawings(ui: Ui, snack: SnackbarHostState) {
                             Text("No sheet matches “$q”. Try part of the name, or a system code like LAB.", Modifier.padding(16.dp))
                     }
                     LazyColumn(Modifier.weight(1f)) {
-                        items(shown, key = { it.first.id }) { (s, via) ->
+                        // (switched off, the title scrolls with the rows, as before; no keys: sheet ids aren't checked unique)
+                        if (!filtering) item { Text("Sheets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp)) }
+                        items(shown) { (s, via) ->
                             ListItem(headlineContent = { Text(s.name) },
                                 supportingContent = { Text((if (s.tags == 1) "1 tag" else "${s.tags} tags") + (if (s.review > 0) ", ${s.review} to review" else "") +
                                     (if (via.isNotEmpty()) " · has ${via.joinToString(" and ")} tags" else "")) },

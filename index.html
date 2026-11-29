@@ -158,6 +158,8 @@ dt{color:var(--muted)} dd{margin:0}
 .sheetrow:hover,.sheetrow:focus-visible{background:var(--chrome3)}
 .sheetrow[aria-current="true"]{border-left-color:var(--accent);font-weight:600}
 .sheetrow .d{color:var(--muted);font-size:12.5px;font-weight:400}
+.sheetrow:hover .d,.sheetrow:focus-visible .d{color:var(--ink)}   /* (muted on the hover colour is under 4.5:1) */
+#sheetsQ::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}   /* (the page's own × instead: 48 px on a phone) */
 #sheetsBody .sub{padding:8px 0}
 /* the photo mark beside a code (search results, equipment by system): the coverage colour AND a shape of its own, so it
    reads without colour: none = an empty ring, equipment only = a half-filled disc, tag plate only = a filled square,
@@ -197,6 +199,7 @@ dialog.multi label.radio input{width:20px;height:20px;margin:0}
   .phead .x,.drawer .head .x,.copy{min-width:48px;min-height:48px}
   .drawer{width:100%}
   #sheetsQ{min-height:48px;font-size:16px}
+  #sheetsClear{min-width:48px;min-height:48px}
 }
 .app .app-hide{display:none}
 /* the phone header (#367; behind the 'phone-header' switch until the owner's check): at phone sizes index.js sets
@@ -278,7 +281,7 @@ dialog.kconfirm button:focus-visible,dialog.kconfirm input:focus-visible,#kundo 
     <div class="sub" id="sysCount" aria-live="polite" style="margin-top:4px"></div><div id="sysOnlyBar"></div></div>
     <div class="body" id="sysBody"></div></aside>
   <aside class="drawer" id="sheetsDrawer" aria-labelledby="sheetsTitle" hidden><div class="head"><h2 id="sheetsTitle">Sheets</h2><button class="x" data-close="sheetsDrawer" aria-label="Close sheets">×</button></div>
-    <div style="padding:8px 10px 0"><input id="sheetsQ" type="search" aria-label="Filter sheets" aria-describedby="sheetsCount" placeholder="Name or system code, e.g. LAB" autocomplete="off" spellcheck="false" style="width:100%;padding:7px 8px;border-radius:5px;border:1px solid var(--line);background:var(--chrome)">
+    <div style="padding:8px 10px 0"><div style="display:flex;gap:4px"><input id="sheetsQ" type="search" aria-label="Filter sheets" aria-describedby="sheetsCount" placeholder="Name or system code, e.g. LAB" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;padding:7px 8px;border-radius:5px;border:1px solid var(--line);background:var(--chrome)"><button type="button" class="x" id="sheetsClear" aria-label="Clear the filter" hidden>×</button></div>
     <div class="sub" id="sheetsCount" role="status" aria-live="polite" style="margin-top:4px"></div></div>
     <div class="body" id="sheetsBody"></div></aside>
   <aside class="drawer" id="covDrawer" aria-labelledby="covTitle"><div class="head"><h2 id="covTitle" tabindex="-1">Coverage</h2><button class="x" data-close="covDrawer" aria-label="Close coverage">×</button></div>
