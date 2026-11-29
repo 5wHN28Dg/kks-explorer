@@ -6,9 +6,10 @@
 ## decision 0041), never for a measurement started from the command line (walk=, shot=, mp= …: SCRIPTED), never without a display
 ## unless a test asks for it.
 ##
-## Switched off until the owner's check (the user's UI and UX policy 8.5: a tier-2 change merges behind a switch that
-## is off): the project setting `walkdown/min_gpu_message` (project.godot), turned on for the check by an override.cfg
-## beside the exe ([walkdown] min_gpu_message=true), and by the owner's OK in project.godot.
+## Behind a switch (the user's UI and UX policy 8.5: a tier-2 change merges behind a switch that is off), on since the
+## owner's OK of 2026-11-23 (#455): the project setting `walkdown/min_gpu_message` (project.godot). The switch goes in
+## the first release after that OK; until then an override.cfg beside a raw export's exe ([walkdown]
+## min_gpu_message=false) turns the message off.
 ##
 ## Keys: Tab and the arrows move between the box and the buttons, Enter or Space presses; Escape and gamepad B mean
 ## Continue anyway (they close the message, as they close any layer: the rulebook's N2; quitting is always a press).
@@ -43,7 +44,7 @@ var _done := false
 ## The switch (see above); `switch_override` for the tests (-1: the project setting).
 static var switch_override := -1
 static func switched_on() -> bool:
-	return switch_override == 1 if switch_override >= 0 else bool(ProjectSettings.get_setting("walkdown/min_gpu_message", false))
+	return switch_override == 1 if switch_override >= 0 else bool(ProjectSettings.get_setting("walkdown/min_gpu_message", true))
 
 
 static func renderer() -> String:

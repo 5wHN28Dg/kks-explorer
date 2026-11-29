@@ -57,7 +57,8 @@ class WebPhoneHeader(tws.WebSystems):
     def check_size(self, page, label, w, h):
         """the phone header at this size: what stays, its sizes, nothing overlapping or wider than the window"""
         order = page.evaluate(ORDER)
-        self.assertEqual(order, ['brand', 'search', 'sheetSel', 'revBtn', 'floorChip', 'moreBtn', 'syncStatus', 'moreMenu']
+        # (the menu right after More, so Tab from More goes into it; the floor button after the menu, #483)
+        self.assertEqual(order, ['brand', 'search', 'sheetSel', 'revBtn', 'moreBtn', 'moreMenu', 'floorChip', 'syncStatus']
                          + ['menu:' + i for i in MENU], label)
         self.assertTrue(page.evaluate("document.querySelector('header').classList.contains('phonehead')"), label)
         self.assertFalse(page.is_visible('.brand'), label)
@@ -246,18 +247,7 @@ class WebPhoneHeader(tws.WebSystems):
         page.wait_for_function("() => typeof cur !== 'undefined' && !!cur", timeout=30000)
         self.assertFalse((page.evaluate("history.state") or {}).get('kksMenu'), label + ': Back landed on the menu\'s entry')
         self.assertFalse(page.is_visible('#moreMenu'))
-        # a reload with the menu open: the page steps off the menu's entry, so one Back leaves (none does nothing)
-        page.evaluate("history.pushState({mark: 1}, '')")   # (an entry of this page to come back from)
-        page.click('#moreBtn')
-        page.reload()
-        page.wait_for_function("() => typeof cur !== 'undefined' && !!cur && !(history.state && history.state.kksMenu)", timeout=30000)
-        self.assertEqual(page.evaluate("history.state"), {'mark': 1}, label + ': not back on the page\'s own entry')
-        page.evaluate("history.back()")
-        page.wait_for_function("() => !(history.state && history.state.mark)", timeout=10000)   # one Back leaves it
-        # ... and the menu's Back works as before after such a start
-        page.click('#moreBtn')
-        page.go_back()
-        page.wait_for_function("() => document.getElementById('moreMenu').hidden")
+        self.reload_open(page, label)
         # Shift+Tab to More and Tab again goes back into the menu, also with the floor button showing
         page.evaluate("document.getElementById('floorSel').append(Object.assign(document.createElement('option'), {value: '3', textContent: 'Floor 3'}))")
         page.click('#moreBtn')
@@ -277,6 +267,83 @@ class WebPhoneHeader(tws.WebSystems):
         page.click('#moreBtn')
         self.assertTrue(page.evaluate("K.back()"))
         self.assertFalse(page.is_visible('#moreMenu'), label)
+
+    def reload_open(self, page, label):
+        """#486: a reload with the menu open opens it again on its own history entry: Back closes it, Forward opens it
+        again, and no press of Back or Forward changes nothing"""
+        page.evaluate("history.pushState({mark: 1}, '')")   # (an entry of this page to come back from)
+        page.click('#moreBtn')
+        page.reload()
+        page.wait_for_function("() => typeof cur !== 'undefined' && !!cur", timeout=30000)
+        page.wait_for_timeout(1200)   # (past any step the page might take at start)
+        self.assertTrue(page.is_visible('#moreMenu'), label + ': the reload closed the menu')
+        self.assertEqual(page.get_attribute('#moreBtn', 'aria-expanded'), 'true', label)
+        self.assertTrue((page.evaluate("history.state") or {}).get('kksMenu'), label + ': not on the menu\'s entry')
+        # Back closes it and stays on the page
+        page.evaluate("history.back()")
+        page.wait_for_function("() => document.getElementById('moreMenu').hidden", timeout=10000)
+        self.assertEqual(page.evaluate("history.state"), {'mark': 1}, label + ': not back on the page\'s own entry')
+        self.assertEqual(page.get_attribute('#moreBtn', 'aria-expanded'), 'false', label)
+        # Forward into the menu's entry opens the menu again (not a page that looks the same), and Back closes it
+        page.evaluate("history.forward()")
+        page.wait_for_function("() => !document.getElementById('moreMenu').hidden", timeout=10000)
+        self.assertTrue((page.evaluate("history.state") or {}).get('kksMenu'), label)
+        page.evaluate("history.back()")
+        page.wait_for_function("() => document.getElementById('moreMenu').hidden", timeout=10000)
+        # ... and the next Back leaves the page's entry
+        page.evaluate("history.back()")
+        page.wait_for_function("() => !(history.state && history.state.mark)", timeout=10000)
+        # the menu's Back works as before after such a start
+        page.click('#moreBtn')
+        page.go_back()
+        page.wait_for_function("() => document.getElementById('moreMenu').hidden")
+        self.assertFalse((page.evaluate("history.state") or {}).get('kksMenu'), label)
+
+    def more_place(self, page, label, w):
+        """#483: More's place in the header is the same with or without long counts and the floor button"""
+        page.evaluate("""for (const [v, t] of [['8', 'Floor 8'], ['9', 'Floor 9: the north pipe rack, upper walkway beside the drum']])
+            document.getElementById('floorSel').append(Object.assign(document.createElement('option'), {value: v, textContent: t}))""")
+        def state(rev, queue, floor):
+            page.evaluate("""([rev, queue, floor]) => { const r = document.getElementById('revCount'); r.dataset.n = rev; r.textContent = rev; STATE.queue = queue;
+                updateQueueBadge(); const f = document.getElementById('floorSel'); f.value = floor;
+                f.dispatchEvent(new Event('change')) }""", [rev, queue, floor])
+            return [round(v) for v in page.evaluate(BOX, 'moreBtn')]
+        plain = state(0, 0, '')
+        for rev, queue, floor in ((1234, 0, ''), (0, 128, ''), (1234, 128, ''), (99999, 99999, ''), (0, 0, '8'),
+                                  (0, 0, '9'), (1234, 128, '8'), (1234, 128, '9')):
+            got = state(rev, queue, floor)
+            self.assertEqual(got[:2], plain[:2], f'{label}: More moved with Review {rev}, {queue} waiting, floor {floor!r}')
+            for i in ('sheetSel', 'revBtn', 'moreBtn'):
+                x, y, bw, bh = page.evaluate(BOX, i)
+                self.assertGreaterEqual(min(bw, bh), 48, f'{label}: {i} {bw}x{bh} with Review {rev}, floor {floor!r}')
+                self.assertLessEqual(x + bw, w + 0.5, f'{label}: {i} with Review {rev}, floor {floor!r}')
+            if floor:
+                x, y, bw, bh = page.evaluate(BOX, 'floorChip')
+                self.assertGreaterEqual(min(bw, bh), 48, f'{label}: the floor button with floor {floor!r}')
+                self.assertLessEqual(x + bw, w + 0.5, f'{label}: the floor button with floor {floor!r}')
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), w, label)
+            page.screenshot(path=os.path.join(SHOTS, f'phone-header-{label}-place-{rev}-{queue}-{floor or "all"}.png'))
+        # the counts over 99 are short on screen, whole in the buttons' names
+        state(1234, 128, '')
+        self.assertEqual(page.text_content('#revCount'), '99+')
+        self.assertEqual(page.get_attribute('#revBtn', 'aria-label'), 'Review 99+ (1234)')
+        self.assertEqual(page.text_content('#moreBtn .count'), '99+')
+        self.assertEqual(page.get_attribute('#moreBtn', 'aria-label'), 'More, 99+ (128 waiting for approval)')
+        state(99, 99, '')
+        self.assertEqual(page.text_content('#revCount'), '99')
+        self.assertIsNone(page.get_attribute('#revBtn', 'aria-label'))
+        self.assertEqual(page.text_content('#moreBtn .count'), '99')
+        # on a wide window the desktop's header shows the whole count again
+        state(1234, 0, '')
+        vw, vh = page.viewport_size['width'], page.viewport_size['height']
+        page.set_viewport_size({'width': 1200, 'height': 800})
+        page.wait_for_function("() => !document.querySelector('header').classList.contains('phonehead')")
+        self.assertEqual(page.text_content('#revCount'), '1234')
+        self.assertIsNone(page.get_attribute('#revBtn', 'aria-label'))
+        page.set_viewport_size({'width': vw, 'height': vh})
+        page.wait_for_function("() => document.querySelector('header').classList.contains('phonehead')")
+        self.assertEqual(page.text_content('#revCount'), '99+')
+        state(0, 0, '')
 
     def queue_count(self, page, label):
         """the approvals waiting (Account's count) show on More while Account is in its menu"""
@@ -311,7 +378,7 @@ class WebPhoneHeader(tws.WebSystems):
         page.evaluate("""(() => {
             document.querySelector('#sheetSel option:checked').textContent = 'Feedwater and condensate, train north, pumps 1 to 4, discharge to 14.5 m (sheet 3 of 7)';
             document.getElementById('who').replaceChildren(K.userText('تالا المهندسة 11LAB70AA500 <b>x</b>\u202e reversed\u202c 🙂 ' + 'W'.repeat(40)));
-            document.getElementById('revCount').textContent = '1234';
+            Object.assign(document.getElementById('revCount'), {textContent: '1234'}).dataset.n = '1234';
             STATE.queue = 128; updateQueueBadge() })()""")
         for i in ('q', 'sheetSel', 'revBtn', 'moreBtn'):
             x, y, bw, bh = page.evaluate(BOX, i)
@@ -343,6 +410,8 @@ class WebPhoneHeader(tws.WebSystems):
             for label, w, h, scale in SIZES:
                 ctx, page, errors = self.page_at(browser, w, h, scale, True)
                 self.check_size(page, f'{label}-{name}', w, h)
+                if label in ('320', '412-200'):
+                    self.more_place(page, f'{label}-{name}', w)
                 if label in ('320', 'landscape'):
                     self.evidence(page, f'{label}-{name}', w)
                 if label == '412':
