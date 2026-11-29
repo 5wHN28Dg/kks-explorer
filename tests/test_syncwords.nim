@@ -22,3 +22,4 @@ suite "the sync state in the same words on every client":
     check stateLine(OfflineWord, waitingWords(1834)) == "Offline · 1,834 changes waiting to be sent"
     check stateLine(LookingWord, waitingWords(0)) == "Looking for the plant's devices…"
     check stateLine(OnlineWord, "") == "Online"
+    check stateLine(LookingWord, waitingWords(3)) == "Looking for the plant's devices…"   # (no count while looking)

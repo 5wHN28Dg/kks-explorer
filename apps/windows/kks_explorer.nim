@@ -224,10 +224,12 @@ proc syncLine(): string =
     let offline = isOffline(snap, int64(epochTime()))
     let wt = waitingWords(shownWaiting(snap, offline, waitingSince, nowMs()))
     # the same words as the other clients (#487): "Online", "Looking for the plant's devices…" or "Offline", then the count
-    state = stateLine(stateWord(snap, int64(epochTime())), wt) & " · "
+    let st = stateWord(snap, int64(epochTime()))
+    state = stateLine(st, wt) & " · "
     if state != syncSaid:   # read out by Narrator when the state changes (the status line is a live region)
       syncSaid = state
       syncSaidChanged = true
+  if uxOn("offline-state") and state == LookingWord & " · ": return LookingWord   # (not "· Syncing…" or "· Not synced yet" too)
   if w.a.syncing: return state & "Syncing…"
   result = state & (if snap["last_ok"].kind == jInt: "Last sync " & fromUnix(snap["last_ok"].i).local.format("HH:mm") else: "Not synced yet")
   if snap["relay"].s == "online":

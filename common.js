@@ -818,7 +818,7 @@ K.renderStatus = () => {
   const dl = R ? ` · saving for offline ${R.of ? Math.floor(100 * R.n / R.of) : 0} %` : '';
   // (in the apps' words the count comes right after the state, as they say it: "Offline · 3 changes waiting to be sent")
   el.replaceChildren(K.h('span', {style: `color:${K.online ? 'var(--ok)' : 'var(--review)'}`}, '●'),
-    ` ${K.online ? 'Online' : 'Offline'}${W ? q + left : left + q}${cv}${dl}`);
+    ` ${K.syncWords[K.online ? 'online' : 'offline']}${W ? q + left : left + q}${cv}${dl}`);
   el.title = K.online ? 'Connected to the server' : 'Working from the copy on this device; ' +
     (W ? 'changes are kept on this device and sent when it reaches the server' : 'changes are queued')
     + (K.lease ? `. Offline access lasts until ${new Date(K.lease).toLocaleString()}.` : '');

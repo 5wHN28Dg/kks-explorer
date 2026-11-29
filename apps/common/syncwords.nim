@@ -48,8 +48,9 @@ proc stateWord*(snap: JNode, nowS: int64): string =
   else: OnlineWord
 
 proc stateLine*(state, waiting: string): string =
-  ## "Offline · 3 changes waiting to be sent", or the state alone when nothing is shown waiting
-  if waiting.len == 0: state else: state & " · " & waiting
+  ## "Offline · 3 changes waiting to be sent", or the state alone when nothing is shown waiting; while still looking,
+  ## no count (as on Android, whose line keeps one height: the count follows within the first round)
+  if waiting.len == 0 or state == LookingWord: state else: state & " · " & waiting
 
 proc shownWaiting*(snap: JNode, offline: bool, since: var int64, nowMs: int64): int64 =
   ## the changes to show: all of them offline; online only once they have waited WaitingShownAfter (so an edit sent

@@ -40,23 +40,23 @@ object SyncWords {
     fun waiting(n: Int): String = if (n <= 0) "" else if (n == 1) "1 change waiting to be sent" else "${"%,d".format(java.util.Locale.ENGLISH, n)} changes waiting to be sent"
     /** null before the first round has finished (still looking). Offline: the last finished round reached no device,
      *  and none synced with this one for 5 minutes (after a pause the state waits for a round that fails) */
+    @Volatile var lookingForTest = false   // (debug builds' DEBUG_UX --ez looking true: still looking, #489's e2e)
     fun offline(nowMs: Long = System.currentTimeMillis()): Boolean? {
-        if (Sync.lastRound == 0L) return null
+        if (Sync.lastRound == 0L || lookingForTest) return null
         if (Sync.lastRoundReached) return false
         val last = Sync.peers.values.maxOfOrNull { it.lastOk } ?: 0L
         val after = if (offlineAfterForTest > 0) offlineAfterForTest else OFFLINE_AFTER
         return last == 0L || nowMs - last >= after * 1000
     }
-    /** the longest the line can say in this state (a count of 99,999: more never waits on one device): online and
-     *  offline together (one can turn into the other at any time); while still looking, that too (it ends once, after
-     *  the first round) */
-    fun longest(looking: Boolean): List<String> =
-        listOf(line(99_999, true), line(99_999, false)) + (if (looking) listOf(line(99_999, null)) else emptyList())
+    /** the longest the line can say (a count of 99,999: more never waits on one device): online and offline with a
+     *  count, and "Looking…" (shown without one), so no change of state or count changes its height */
+    val longest = listOf(line(99_999, true), line(99_999, false), LOOKING)
     @Volatile var waitingForTest = -1   // (debug builds' DEBUG_UX --ei waiting N: the count the line shows; -1 = the core's)
+    /** (while still looking, no count: the line keeps one height, and the count follows within the first round) */
     fun line(waiting: Int, offline: Boolean?): String {
         val w = waiting(waiting)
         val state = when { offline == null -> LOOKING; offline -> OFFLINE; else -> ONLINE }
-        return if (w.isEmpty()) state else "$state · $w"
+        return if (w.isEmpty() || offline == null) state else "$state · $w"
     }
 }
 
@@ -88,11 +88,10 @@ fun SyncStateLine(modifier: Modifier = Modifier, indent: androidx.compose.ui.uni
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = indent, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
         // as many lines as the longest the line can say at this width and text size (#489): the count coming or going,
-        // or online turning offline, never moves the drawing under the finger, on a narrow phone too (only the end of
-        // "Looking…", once after the start, can)
+        // or the state changing, never moves the drawing under the finger, on a narrow phone too
         val width = constraints.maxWidth
-        val lines = remember(width, style, LocalDensity.current.fontScale, LocalDensity.current.density, offline == null) {
-            SyncWords.longest(offline == null).maxOf { measurer.measure(it, style, constraints = Constraints(maxWidth = width)).lineCount }
+        val lines = remember(width, style, LocalDensity.current.fontScale, LocalDensity.current.density) {
+            SyncWords.longest.maxOf { measurer.measure(it, style, constraints = Constraints(maxWidth = width)).lineCount }
         }
         Text(text, minLines = lines, style = style,
             color = if (offline == true) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -2946,7 +2946,7 @@ class Phone(unittest.TestCase):
     def test_status_line_height(self):
         """#489: on a 320 and a 360 dp wide phone at font scale 1.0, 1.15, 1.3 and 2.0, the line under the top bar keeps its
         height when the count of changes waiting to be sent comes and goes (offline, "Offline" and "Offline · 1,834
-        changes waiting to be sent"): the drawing under it never moves"""
+        changes waiting to be sent", and still looking for the plant's devices): the drawing under it never moves"""
         if not ui.debuggable(PKG):
             self.skipTest('the switch and the count are set by a debug-only broadcast')
         ux = lambda *a: ui.sh('am', 'broadcast', '-f', '32', '-a', 'kks.explorer.DEBUG_UX', '-p', PKG, *a)
@@ -2961,6 +2961,7 @@ class Phone(unittest.TestCase):
         self.addCleanup(ui.sh, 'settings', 'put', 'system', 'font_scale', scale)
         self.addCleanup(ui.sh, 'wm', 'size', 'reset')
         self.addCleanup(ux, '--ei', 'waiting', '-1')
+        self.addCleanup(ux, '--ez', 'looking', 'false')
         ui.sh('wm', 'size', 'reset')
         w, h = map(int, re.findall(r'(\d+)x(\d+)', ui.sh('wm', 'size'))[-1])
         dpi = int(re.findall(r'(\d+)', ui.sh('wm', 'density'))[-1])
@@ -2978,11 +2979,12 @@ class Phone(unittest.TestCase):
                 if height(text) != before:
                     break
                 time.sleep(2)
-            while True:
+            for _ in range(15):
                 a = height(text)
                 time.sleep(2)
                 if height(text) == a:
                     return a
+            self.fail(f'the line\'s height never settled ({text!r})')
         ux('--ei', 'waiting', '0')
         last = height('Offline')
         for dp in (320, 360):
@@ -2990,12 +2992,18 @@ class Phone(unittest.TestCase):
             for fs in ('1.0', '1.15', '1.3', '2.0'):
                 with self.subTest(width_dp=dp, font_scale=fs):
                     ui.sh('settings', 'put', 'system', 'font_scale', fs)
+                    self.assertEqual(float(ui.sh('settings', 'get', 'system', 'font_scale').strip()), float(fs))
                     ux('--ei', 'waiting', '0')
                     none = last = settled('Offline', last)
                     ux('--ei', 'waiting', '1834')
                     some = height('Offline · 1,834 changes waiting to be sent')
                     evidence(f'status-line-{dp}dp-{fs}')
+                    ux('--ez', 'looking', 'true')         # (still looking, with changes waiting: no count, the same height)
+                    looking = height("Looking for the plant's devices…")
+                    ux('--ez', 'looking', 'false')
+                    height('Offline · 1,834 changes waiting to be sent')
                     self.assertEqual(none, some, f'{dp} dp, font scale {fs}: the line is {none} px high without the count, {some} px with it')
+                    self.assertEqual(none, looking, f'{dp} dp, font scale {fs}: the line is {looking} px high while looking, {none} px after')
 
     def test_member_pages(self):
         """requests 6, 9 and 10 as a member: the leaderboard; Updates on Manage's top level (not in Account); My
