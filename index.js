@@ -1383,7 +1383,8 @@ const sheetList=(()=>{
   clr.onclick=()=>{ Q.value=''; showClr(); render(); Q.focus() };
   Q.oninput=()=>{ showClr(); clearTimeout(t); t=setTimeout(render,120) };
   Q.addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); render(); if(first&&Q.value.trim()) choose(first.id) }   // (an empty field opens nothing)
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){   // (229: Safari's Enter that ends a composition)
+      e.preventDefault(); render(); if(first&&Q.value.trim()) choose(first.id) }   // (an empty field opens nothing)
     else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); if(Q.value){ Q.value=''; showClr(); render() } else closeDrawer(D,true) } });
   return {on:true, render, loaded(){ idx=null; this.shown() },
     shown(){ name.textContent=cur?(cur.name||cur.id):'Sheets';   // (before any drawing arrives: the list's name)

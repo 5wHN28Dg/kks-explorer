@@ -156,6 +156,7 @@ proc drawingsTab(w: Win, p: Page) =
   sl = p.list(rows, 26 * min(10, max(1, max(rows.len, w.m.sheets.len))) + 6, onSelect = proc (i: int) =
     if i < shownIds.len: w.showSheet(shownIds[i]))
   selectShown()
+  if w.sheetQuery.strip.len > 0: SendMessageW(sl, 0x0197'u32, 0, 0)   # LB_SETTOPINDEX: the first match in view
   # floors in use (R5)
   let floors = w.floorsInUse
   if floors.len > 0:
