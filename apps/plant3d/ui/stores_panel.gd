@@ -11,6 +11,7 @@
 ## person] (ui/inputs.gd) and its refusal comes back in words. Touch, keyboard and gamepad: every control is a button,
 ## a field or a list that takes the focus.
 extends PanelContainer
+const Names = preload("res://ui/names.gd")
 
 const W = preload("res://ui/widgets.gd")
 const Permits = preload("res://ui/permits.gd")
@@ -212,7 +213,7 @@ static func role_words(e, auth: String) -> String:
 	var out := PackedStringArray()
 	for rid in sm.roles:
 		if sm.auth[rid].has(auth):
-			out.append(String(sm.roles[rid].get("title", rid)).to_lower())
+			out.append(Names.lower_first(String(sm.roles[rid].get("title", rid))))
 	return " or ".join(out) if not out.is_empty() else "nobody in this plant"
 
 
@@ -776,7 +777,7 @@ func _order_form(e) -> void:
 		_draft_orders.erase(pid)
 		order(pid, q.to_int()))
 	b.name = "order_send"
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # (the roles' names must not widen the panel: UI-UX-POLICY L2)
+	W.wrap_text(b)      # (the roles' names must not widen the panel: UI-UX-POLICY L2)
 	b.disabled = not may_order(e, ui.me())
 	body.add_child(b)
 

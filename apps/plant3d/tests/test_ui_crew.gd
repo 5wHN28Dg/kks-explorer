@@ -288,7 +288,7 @@ func _ccr_operator(tree: SceneTree, ui, p: Array) -> void:
 	ui.open_crew()
 	ui.crew._sig = ""
 	ui.crew.refresh()
-	var req := App.find_button(ui.crew, "Call field op: Put the closed cooling water cooler in service")
+	var req := App.find_button(ui.crew, "Call the field operator: Put the closed cooling water cooler in service")
 	if req == null:
 		p.append("the radio panel offers no request to a field operator: %s" % App.texts(ui.crew).right(500))
 		return

@@ -32,6 +32,13 @@ var tier_opt: OptionButton
 var touch_opt: OptionButton
 var pace_opt: OptionButton
 var run_toggle_cb: CheckBox
+var status_cb: CheckBox          # the settings' "Show the status line" (status_line_on)
+## The status line at the top left (where you are, how you move, the position and the quality) shown: the settings'
+## choice (settings.cfg [hud] status_line, default on), the project setting walkdown/status_line (override.cfg, for
+## captures) over it, the command line's --status-line=0|1 over both. Off, a failing save's note still shows there
+## (essential: ui/autosave.gd, #473), and so does the gamepad's line (UI-UX-POLICY GM4.2: each HUD element's
+## visibility can be set; the map still says where you are).
+var status_line_on := true
 var tier_note: Label
 var extra: VBoxContainer       # rows the interaction layer adds (ui/plant_ui.gd: instructor mode, motion, sound)
 var settings_box: VBoxContainer
@@ -161,6 +168,7 @@ func setup(m) -> void:
 	input.changed.connect(_on_input_changed)
 	_place_input.call_deferred()
 	apply_gait()
+	status_line_on = status_line_start(main.opts, main.cf)
 	refresh()
 
 ## The input mode goes last under the window's root (app/input_mode.gd: it sees every event first); it goes with the HUD.
@@ -472,6 +480,13 @@ func _settings(_hud_root: Control) -> void:
 	run_toggle_cb.focus_mode = Control.FOCUS_ALL
 	run_toggle_cb.toggled.connect(_on_run_toggle)
 	row_g.add_child(run_toggle_cb)
+	status_cb = CheckBox.new()
+	status_cb.name = "status_line"
+	status_cb.text = "Show the status line: where you are, how you move, your position and the quality"
+	W.wrap_text(status_cb)
+	status_cb.focus_mode = Control.FOCUS_ALL
+	status_cb.toggled.connect(_on_status_line)
+	body.add_child(status_cb)
 	extra = VBoxContainer.new()
 	body.add_child(extra)
 	# the keyboard's and gamepad's controls, folded: opened, the body scrolls to show them
@@ -630,7 +645,7 @@ func show_settings(on: bool) -> void:
 		controls_btn.custom_minimum_size = Vector2(0, 52 * W.scale)
 		controls_btn.add_theme_font_size_override("font_size", int(20 * W.scale))
 		# the lists and the check box as tall as the layer's buttons (48 dp on a phone: UI-UX-POLICY T1)
-		for c in [tier_opt, ui_size_opt, touch_opt, pace_opt, run_toggle_cb]:
+		for c in [tier_opt, ui_size_opt, touch_opt, pace_opt, run_toggle_cb, status_cb]:
 			c.custom_minimum_size.y = 52 * W.scale
 		if not was_on:                       # each opening as the first: the help folded, the body at its top
 			controls_btn.set_pressed_no_signal(false)
@@ -662,6 +677,7 @@ func show_settings(on: bool) -> void:
 		var pi: int = Player.PACES.keys().find(main.cf.get_value("controls", "pace", "normal"))
 		pace_opt.selected = pi if pi >= 0 else Player.PACES.keys().find("normal")     # as apply_gait: unknown is normal
 		run_toggle_cb.set_pressed_no_signal(main.cf.get_value("controls", "run_toggle", false))
+		status_cb.set_pressed_no_signal(status_line_on)
 		tier_note.text = "Now: %s (%s), %s renderer." % [main.tier, main.tier_why, Quality.renderer()]
 
 func _on_tier(i: int) -> void:
@@ -700,6 +716,21 @@ func _on_pace(i: int) -> void:
 	main.cf.set_value("controls", "pace", Player.PACES.keys()[i])
 	Quality.save(main.cf)
 	apply_gait()
+
+func _on_status_line(on: bool) -> void:
+	main.cf.set_value("hud", "status_line", on)
+	Quality.save(main.cf)
+	status_line_on = on
+	_status_reset()
+
+## Whether the status line shows at the start: the command line (`status-line=0|1`, main.opts), else the project
+## setting walkdown/status_line (an override.cfg beside the app sets it), else the settings' choice (default on).
+static func status_line_start(opts: Dictionary, cf: ConfigFile) -> bool:
+	if opts.has("status-line"):
+		return String(opts["status-line"]) not in ["0", "false", "off", "no"]
+	if ProjectSettings.has_setting("walkdown/status_line"):
+		return bool(ProjectSettings.get_setting("walkdown/status_line"))
+	return cf.get_value("hud", "status_line", true) == true
 
 func _on_run_toggle(on: bool) -> void:
 	main.cf.set_value("controls", "run_toggle", on)
@@ -822,14 +853,20 @@ func _each_frame(_d: float) -> void:
 	var mode: String = ["walking", "flying", "on a ladder"][main.player.mode]
 	if main.player.mode == Player.Mode.WALK and Vector2(main.player.velocity.x, main.player.velocity.z).length() > Player.JOG_SPEED + 0.2:
 		mode = "running"
-	status.text = "%s · %s · x %.0f  y %.0f  +%.1f m · %s" % [main.area_at(p), mode, p.x, -p.z, p.y, main.tier]
-	# a save that fails, for as long as it does (ui/autosave.gd, issue #473): first, so a narrow line never hides it
+	var line := "%s · %s · x %.0f  y %.0f  +%.1f m · %s" % [main.area_at(p), mode, p.x, -p.z, p.y, main.tier]
+	# a save that fails, for as long as it does (ui/autosave.gd, issue #473): first, so a narrow line never hides it,
+	# and shown with the status line switched off too
 	var note: String = main.ui.autosave.save_note() if main.ui != null and main.ui.get("autosave") != null else ""
-	if note != "":
-		status.text = note + " · " + status.text
+	var want: bool = status_line_on or note != ""
+	if not status_line_on:
+		line = note
+	elif note != "":
+		line = note + " · " + line
+	if status.text != line:
+		status.text = line
 	_measure_status()
-	if not _status_low and not status.visible:
-		status.visible = true            # (it was hidden over a view in the compact layout, which has ended)
+	if not _status_low and status.visible != want:
+		status.visible = want            # (it was hidden over a view in the compact layout, which has ended; or switched)
 		_status_reset()
 	if _status_low:
 		var covered: bool = panel.visible or (main.ui != null and main.ui.has_method("covers_bottom") and main.ui.covers_bottom())
@@ -837,8 +874,8 @@ func _each_frame(_d: float) -> void:
 		# backing: the status line hides
 		var pad_only: bool = covered and not panel.visible and pad_hint.visible and main.ui != null and main.ui.views_open()
 		var show: bool = not covered or pad_only
-		if status.visible == pad_only or top_box.visible != show:
-			status.visible = not pad_only
+		if status.visible != (want and not pad_only) or top_box.visible != show:
+			status.visible = want and not pad_only
 			top_box.visible = show
 			top_box.size = Vector2(hud_root.size.x - 2.0 * _stick_side(), 0)   # (shown again at its width)
 			_status_reset()

@@ -203,7 +203,7 @@ func _show_diagnosis(e) -> void:
 		var ls: PackedStringArray = texts[k]
 		for i in ls.size():
 			var l := W.label(ls[i], 17, W.OK_COLOUR if i == 1 and Diagnosis.shown(r, over) else Color.WHITE)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(l)
 			box.add_child(l)
 		if Diagnosis.shown(r, over) and r.component != "" and ui.workshop_has(String(r.kind)):
 			var rr: Dictionary = r
@@ -249,7 +249,7 @@ func _row(e: Dictionary) -> Button:
 	var b := W.button(t, func(): _press(e))
 	b.flat = e.dev == "" and e.kind not in ["trip", "step", "start"]
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	W.wrap_text(b)
 	b.custom_minimum_size = Vector2(0, W.tap_h(40))
 	b.add_theme_font_size_override("font_size", int(17 * W.scale))
 	var c := Color.WHITE

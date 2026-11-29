@@ -784,7 +784,7 @@ func add_settings(box: VBoxContainer) -> void:
 		var cb := CheckBox.new()
 		cb.text = row[1]
 		cb.focus_mode = Control.FOCUS_ALL
-		cb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # wraps in the settings panel's width
+		W.wrap_text(cb)   # wraps in the settings panel's width
 		cb.custom_minimum_size.y = 52 * W.scale            # as tall as the layer's buttons (48 dp on a phone, T1)
 		var on := _flag(cf, row[0], row[2])
 		cb.button_pressed = on

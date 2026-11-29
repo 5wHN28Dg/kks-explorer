@@ -267,7 +267,7 @@ func setup(w) -> void:
 	# the next step's words, in step_slot's place, on a backing of their own over the 3D view (#390)
 	step_label = W.label("", FONT, Color.WHITE)
 	step_label.name = "step"
-	step_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	W.wrap_text(step_label)
 	step_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	step_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	step_label.add_theme_stylebox_override("normal", backing())

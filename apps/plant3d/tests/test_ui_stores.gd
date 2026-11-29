@@ -378,7 +378,7 @@ func _panel(tree: SceneTree) -> Array:
 			or ui.crew.task_copy(e, [{"go": "x"}]) != null \
 			or ui.crew.describe(e, e._sm, {"work": null}, {"wait": {"until": "cpt2_spare_shelf"}}) != "Wait for the spare to be on the store's shelf (a delivery)" \
 			or ui.crew.describe(e, e._sm, {"work": null}, {"wait": {"until": "cpt2_wo_open"}}) != "Wait for the work order to be open (planned, not closed)" \
-			or ui.crew.describe(e, e._sm, {"work": null}, {"wait": {"until": "some_value"}}) != "Wait: some_value":
+			or ui.crew.describe(e, e._sm, {"work": null}, {"wait": {"until": "some_value"}}) != "Wait for the plant to be ready":
 		p.append("the crew panel's wait for a part: %s" % ui.crew.describe(e, e._sm, {"work": null}, wst))
 	if ui.crew.describe(e, e._sm, {"work": null}, {"wo": {"work": "$", "action": "notify"}, "else": 2}) != "Notify the work order":
 		p.append("the crew panel's work order step: %s" % ui.crew.describe(e, e._sm, {"work": null}, {"wo": {"work": "$", "action": "notify"}, "else": 2}))

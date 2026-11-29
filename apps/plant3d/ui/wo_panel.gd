@@ -11,6 +11,7 @@
 ## Every action goes to the engine as the input [n, "wo", work, action, person, data] (ui/inputs.gd) and its refusal
 ## comes back in words. Touch, keyboard and gamepad: every control is a button that takes the focus.
 extends PanelContainer
+const Names = preload("res://ui/names.gd")
 
 const W = preload("res://ui/widgets.gd")
 const Permits = preload("res://ui/permits.gd")
@@ -191,7 +192,7 @@ static func role_words(e, action: String, w: Dictionary) -> String:
 	for rid in sm.roles:
 		var r: Dictionary = sm.roles[rid]
 		if sm.auth[rid].has(need) and (action != "complete" or r.get("discipline", "") == w.get("discipline", "")):
-			out.append(String(r.get("title", rid)).to_lower())
+			out.append(Names.lower_first(String(r.get("title", rid))))
 	return " or ".join(out) if not out.is_empty() else "nobody in this plant"
 
 
@@ -380,7 +381,7 @@ func _row(e, wd: Dictionary) -> void:
 	var b := W.button("%s  %s" % [rec[0] if not rec.is_empty() else "", wd["title"]], open.bind(wd["id"]))
 	b.name = "open_" + wd["id"]
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	W.wrap_text(b)
 	body.add_child(b)
 	var words := "%s · %s" % [wd["kks"], STATE_WORDS[st]]
 	if rec.size() > 4 and int(rec[4]) > 0:
@@ -501,7 +502,7 @@ func _form(e, w: Dictionary) -> void:
 				_completion(e, w, who)
 			"close", "cancel":
 				var b := W.button("%s the work order (as the %s)" % [ACTION_WORDS[a], who], send.bind(wid, a, []))
-				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     # (the roles' names must not widen the panel past the screen)
+				W.wrap_text(b)     # (the roles' names must not widen the panel past the screen)
 				b.name = a
 				body.add_child(b)
 

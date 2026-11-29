@@ -107,7 +107,9 @@ func locker_words() -> String:
 		return ""
 	var p: Dictionary = sm.places[k]
 	var room := Debrief.room_words(String(p.get("room", "")))
-	return String(p["id"]).replace("_", " ") + (" in the " + room if room != "" else "")
+	# "locker 3 in the locker room" (the place locker_3; a WTP one's wtp_locker_1 is locker 1 in the WTP locker room)
+	var n: String = String(p["id"]).get_slice("_", String(p["id"]).get_slice_count("_") - 1)
+	return ("locker " + n if n.is_valid_int() else "a locker") + (" in the " + room if room != "" else "")
 
 
 ## Whether the player stands at the locker holding their phone (the only place it is taken again).

@@ -4,6 +4,8 @@
 ## Options, after `--` on the command line (desktop) or one per line in walk.txt in the app's external files folder
 ## (Android: phone/frames.sh pushes it):
 ##   quality=full|lean+vis   this tier, whatever the settings say
+##   status-line=0|1         the HUD's status line hidden or shown, whatever the settings say (captures; an
+##                           override.cfg beside the app does the same with [walkdown] status_line=false: app/hud.gd)
 ##   walk=frames|camp|wtp|climb|lift|gate|screens walk a scripted route (app/routes.gd) and log frame times; `frames` and
 ##                           `camp` (through the site and the camp, milestone C1) loop; `wtp` loops the frames walk's
 ##                           part in the water treatment plant (its views' cost, without the nine minutes to get there)

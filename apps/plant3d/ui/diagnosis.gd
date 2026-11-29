@@ -5,6 +5,7 @@
 ## first right fix), and whether it was put right. Read from the run's events and inputs and the kind's service file
 ## (`causes`, `tests`, `fixes`, `parts`), so it is a view only: nothing here is in the engine.
 extends RefCounted
+const Names = preload("res://ui/names.gd")
 
 ## [{fault, text, kks, kind, cause, cause_title, found, component, bench, made, repaired, found_at, rows, parts,
 ## removed}]
@@ -82,7 +83,7 @@ static func _one(engine, job: Dictionary, f: Dictionary, cause: String, at: int,
 			break                   # made again (a trainer's fault after a repair): its own review follows
 		elif ev[1] == "hand" and ev[2] == kks and ev[6] == "done":
 			var act: String = ev[3]
-			var who = ev[5]
+			var who = Names.person(engine.get("_sm"), ev[5]) if ev[5] != null else null   # (a call name, never an id)
 			if act == "crack_vent":
 				vented = true
 			var vent_test := act == "open_block"   # the vent test's result: only after a vent since the valve shut
@@ -117,7 +118,7 @@ static func _test(r: Dictionary, n: int, who, t: Dictionary, cause: String, titl
 	var shows: Array = t["shows"]
 	var names := PackedStringArray()
 	for x in shows:
-		names.append(String(titles.get(x, x)).to_lower())
+		names.append(Names.lower_first(String(titles.get(x, x))))
 	var v := ""
 	if cause in shows:
 		v = ("pointed to the cause: " if shows.size() == 1 else "pointed to ") + " or ".join(names)

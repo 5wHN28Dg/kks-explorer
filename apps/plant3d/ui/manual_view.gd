@@ -266,7 +266,7 @@ func _show(id: String, sec: String) -> void:
 			b.name = "sec_" + sid
 			b.toggle_mode = true
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(b)
 			contents.add_child(b)
 	_mark_contents()
 	_page_t0 = t0
@@ -562,7 +562,7 @@ func _cell(run) -> Control:
 		_frame_chars += l.text.length()
 		l.add_theme_color_override("font_color", INK)
 		l.add_theme_font_size_override("font_size", int(20 * W.scale))
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(l)
 		return l
 	return _rich(_bb(run))
 

@@ -153,8 +153,17 @@ static func label(text: String, size := 20, colour := Color.WHITE, wrap := true)
 	l.add_theme_font_size_override("font_size", int(size * scale))
 	l.add_theme_color_override("font_color", colour)
 	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wrap_text(l)
 	return l
+
+
+## Wrapped text that takes its row's width. A wrapping Label or Button has no width of its own to ask for (its
+## minimum width is about one letter), so in a row (an HBoxContainer) beside a button it got that and stacked its
+## text one letter per line (the trainee video's review, 2026-11-23: the permit form's points, the Crew panel's
+## "Seen" and "You are there." rows): it expands to fill what the row leaves. In a column it fills as before.
+static func wrap_text(c: Control) -> void:
+	c.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 ## A target's height: `h` at UI scale 1 on a desktop (where a compact row may be under the buttons' 52), and the
@@ -192,7 +201,7 @@ static func destructive(b: Button) -> void:
 ## line (UI-UX-POLICY S3), instead of the button making its row wider than the panel.
 static func copy_button(code: String, f: Callable) -> Button:
 	var b := button("Copy " + code, f)
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wrap_text(b)
 	var cw: float = ThemeDB.fallback_font.get_string_size(code, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * scale)).x
 	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, ceilf(cw) + 2.0 * 12.0 * scale + 2.0)
 	return b
@@ -204,7 +213,7 @@ static func rich() -> RichTextLabel:
 	r.fit_content = true
 	r.scroll_active = false
 	r.selection_enabled = false
-	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wrap_text(r)
 	return r
 
 

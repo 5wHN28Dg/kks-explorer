@@ -12,7 +12,13 @@ class FakeModel:
 	var scenarios := {"s": {"faults": [{"id": "cond_p2_low", "kks": "30MAG10CP002", "text": "Transmitter 2 reads apart"}]}}
 
 
+class FakeStaff:
+	var person_ix := {"ic1": 0}
+	var people := [{"id": "ic1", "call": "I&C technician"}]
+
+
 class FakeEngine:
+	var _sm = FakeStaff.new()       # (who made a test is named by their call, never their id: "(ic1)" was on screen)
 	var events: Array = []
 	var inputs: Array = []
 	var m = FakeModel.new()
@@ -56,8 +62,10 @@ func run(_tree: SceneTree) -> Array:
 		p.append("after the vent test and the repair: repaired %d, found %d (70, 90 wanted)" % [r.repaired, r.found_at])
 	ls = Diagnosis.lines(r, func(n): return str(n), 100.0)
 	var t := "\n".join(ls)
-	for want in ["The cause: A blocked impulse line. Sludge", "The vent test (ic1): pointed to the cause",
-			"Blow it through (ic1): the cause's fix", "Found 1 min after", "Put right."]:
+	for want in ["The cause: A blocked impulse line. Sludge", "The vent test (I&C technician): pointed to the cause",
+			"Blow it through (I&C technician): the cause's fix", "Found 1 min after", "Put right."]:
 		if not t.contains(want):
 			p.append("the lines lack \"%s\": %s" % [want, t])
+	if t.contains("(ic1)"):
+		p.append("a person's id in the lines, not their call name: %s" % t)
 	return p

@@ -73,7 +73,7 @@ func machine_shown() -> void:
 		box.add_child(fl)
 		var lb := W.button("Leave the mirror: the bench is yours", func(): ws.leave_mirror())
 		lb.name = "run_leave_mirror"
-		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (alone on its row: its words wrap in a narrow panel)
+		W.wrap_text(lb)   # (alone on its row: its words wrap in a narrow panel)
 		box.add_child(lb)
 	var row := HFlowContainer.new()   # (the machine's commands and the bench's other ops: as many as the file has)
 	box.add_child(row)
@@ -160,7 +160,7 @@ func machine_shown() -> void:
 		var b := W.button(String(f.text), ws.toggle_fault.bind(String(f.id)))
 		b.name = "fault_" + String(f.id)
 		b.toggle_mode = true
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (a fault's words wrap in a narrow panel)
+		W.wrap_text(b)   # (a fault's words wrap in a narrow panel)
 		box.add_child(b)
 		fault_btns[f.id] = b
 	note = W.label("", FONT, Color(1.0, 0.75, 0.35))
@@ -245,7 +245,7 @@ static func _wrapping(b: Button) -> Button:
 	var fs := int(FONT * W.scale)
 	var w: float = ThemeDB.fallback_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0 * W.scale
 	if w > BUTTON_MAX * W.scale:
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(b)
 		b.custom_minimum_size.x = BUTTON_MAX * W.scale
 	return b
 
@@ -255,7 +255,7 @@ static func _wrapping(b: Button) -> Button:
 static func _wrapping_label(l: Label) -> Label:
 	var fs := int(FONT * W.scale)
 	if ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > BUTTON_MAX * W.scale:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(l)
 		l.custom_minimum_size.x = BUTTON_MAX * W.scale
 	return l
 

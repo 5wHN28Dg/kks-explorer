@@ -12,6 +12,7 @@
 ## Everything goes to the engine as an input; nothing here changes the plant itself. Touch, keyboard and gamepad:
 ## every control is a button or a line edit that takes the focus (Esc or B closes, as the other panels).
 extends PanelContainer
+const Names = preload("res://ui/names.gd")
 
 const RADIO_LINES := 10         # the radio's last lines shown
 ## The unsafe acts' kinds in the engine's order (PLANT3D §16.7; with staff.json's `audio` the last two, REALISM.md
@@ -286,7 +287,7 @@ func refresh(spread := false) -> void:
 			if ui.model.scenarios[sid].has("staff"):
 				var s := sid as String
 				var sb := W.button("Start: " + ui.model.scenarios[s].get("title", s), func(): ui.start_shift(s))
-				sb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     # (UI-UX-POLICY L2)
+				W.wrap_text(sb)     # (UI-UX-POLICY L2)
 				body.add_child(sb)
 		ui.phone.build(body)
 		return
@@ -581,9 +582,9 @@ func describe(e, sm, cur: Dictionary, s: Dictionary) -> String:
 	if s.has("hand"):            # (REALISM.md §2.4)
 		return "At %s: %s" % [s["kks"], _hand_title(s["kks"], s["hand"])]
 	if s.has("say"):
-		return "Radio to %s: \"%s\"" % [s["to"], sm.messages[s["say"]]]
+		return "Radio to %s: \"%s\"" % [Names.to(sm, s["to"]), sm.messages[s["say"]]]
 	if s.has("call"):
-		return "Call %s: %s" % [s["call"]["role"], sm.tasks[s["call"]["task"]]["title"]]
+		return "Call the %s: %s" % [Names.role(sm, s["call"]["role"]), sm.tasks[s["call"]["task"]]["title"]]
 	if s.has("jsa") or s.has("talk"):           # (REALISM.md §8.6)
 		var w = cur["work"] if s.get("jsa", s.get("talk")) == "$" else s.get("jsa", s.get("talk"))
 		var title: String = e.m.works[e.m.work_ix[w]]["title"] if w != null and e.m.work_ix.has(w) else str(w)
@@ -591,13 +592,16 @@ func describe(e, sm, cur: Dictionary, s: Dictionary) -> String:
 	if s.has("op") and s["op"].get("where") == "hart":
 		return "Through the HART communicator at %s: %s" % [s["op"]["kks"], s["op"]["do"].replace("_", " ")]
 	if s.has("op"):
-		return "%s %s (%s)" % [s["op"]["do"].replace("_", " "), s["op"]["kks"], s["op"]["where"]]
+		return "%s %s (%s)" % [String(s["op"]["do"]).replace("_", " ").capitalize(), s["op"]["kks"],
+				{"local": "at the equipment", "screen": "from a screen"}.get(s["op"]["where"], "anywhere")]
 	if s.has("permit"):
 		var w = cur["work"] if s["permit"]["work"] == "$" else s["permit"]["work"]
-		return "Permit: %s %s" % [s["permit"]["action"], str(w)]
+		return "Permit: %s, %s" % [Permits.ACTION_WORDS.get(s["permit"]["action"], s["permit"]["action"]), Names.work(e, w)]
 	if s.has("lock") or s.has("unlock"):
 		var k := "lock" if s.has("lock") else "unlock"
-		return "%s point %s of %s" % [k.capitalize(), str(s[k]["point"]), str(cur["work"] if s[k]["work"] == "$" else s[k]["work"])]
+		var pt = s[k]["point"]
+		return "%s %s of %s" % [k.capitalize(), "every point" if typeof(pt) == TYPE_STRING else "point %d" % (int(pt) + 1),
+				Names.work(e, cur["work"] if s[k]["work"] == "$" else s[k]["work"])]
 	if s.has("wait"):
 		if s["wait"].has("issued"):     # (REALISM.md §2.24)
 			var sp := StoresPanel.part_of(e, String(s["wait"]["issued"][0]))
@@ -605,12 +609,17 @@ func describe(e, sm, cur: Dictionary, s: Dictionary) -> String:
 		var ww := wait_words(String(s["wait"].get("until", "")))
 		if ww != "":
 			return ww
-		return "Wait: " + (str(s["wait"].get("until")) if s["wait"].has("until") else "permit %s" % str(s["wait"]["permit"]))
+		if s["wait"].has("until"):
+			var wv := Names.wait(String(s["wait"]["until"]))
+			return "Wait for " + (wv if wv != "" else "the plant to be ready")
+		var wp: Array = s["wait"]["permit"]
+		var pw = cur["work"] if wp[0] == "$" else wp[0]
+		return "Wait for the permit of %s to be %s" % [Names.work(e, pw), "de-isolated" if wp[1] == "deisolated" else str(wp[1])]
 	if s.has("meet"):
-		return "Meet in the %s" % String(s["meet"]["room"]).replace("_", " ")
+		return "Meet in the %s" % Names.room(String(s["meet"]["room"]))
 	if s.has("discuss") and sm.discuss != null:     # (REALISM.md §6.3.1)
 		var dd: Dictionary = sm.discuss["list"][sm.discuss["ix"][s["discuss"]]]
-		return "Discuss in the %s: %s" % [String(dd["room"]).replace("_", " "), dd["title"]]
+		return "Discuss in the %s: %s" % [Names.room(String(dd["room"])), dd["title"]]
 	if s.has("ride"):
 		return "The bus from %s to %s (or walk)" % [_place_name(sm, s["ride"]["from"]), _place_name(sm, s["ride"]["to"])]
 	if s.has("sleep"):
@@ -619,7 +628,8 @@ func describe(e, sm, cur: Dictionary, s: Dictionary) -> String:
 	if s.has("choose"):
 		return "Choose what next"
 	if s.has("ack"):
-		return "Acknowledge the alarm %s" % str(cur["alarm"])
+		var al = cur.get("alarm")
+		return "Acknowledge the alarm" + ((": " + String(e.m.alarms[e._al_ix[al]].get("text", ""))) if al != null and e._al_ix.has(al) else "")
 	if s.has("ppe"):
 		if typeof(s["ppe"]) == TYPE_STRING and s["ppe"] == "off":
 			return "Take the PPE off at the locker"
@@ -632,7 +642,7 @@ func describe(e, sm, cur: Dictionary, s: Dictionary) -> String:
 	if s.has("handover") or s.has("remove_locks"):
 		var what: String = {"take": "Take over the locks of your post", "give": "Hand over your locks (remove each "
 				+ "once the incoming person's lock is on)"}.get(s.get("handover"), "Remove by authority the locks "
-				+ "of %s" % str(cur.get("owner")))
+				+ "of %s" % Names.person(sm, cur.get("owner")))
 		if k_is_cur(cur, s, sm) and ui.my_person() != -1:
 			var left: Array = sm.points_left(e, ui.my_person(), cur, s)
 			var names := []
@@ -662,16 +672,16 @@ func _go_text(sm, cur: Dictionary, x) -> String:
 	if x.has("kks"):
 		var code = cur["code"] if x["kks"] == "$" else x["kks"]
 		return "w_" + str(code).to_lower()
-	return "%s in the %s" % [x["kind"], x["room"]]
+	return "%s in the %s" % [Names.KIND_WORDS.get(x["kind"], "a place"), Names.room(String(x["room"]))]
 
 
+## A place's words (ui/names.gd); text that is already words (_go_text's "a table in the …") as it is.
 static func _place_name(sm, pid: String) -> String:
-	if not sm.pix.has(pid):
-		return pid.replace("_", " ")
-	var pl: Dictionary = sm.places[sm.pix[pid]]
-	if pl["kind"] == "work":
-		return pl["kks"]
-	return pid.replace("_", " ")
+	if pid == "home":
+		return "home"
+	if pid.contains(" "):
+		return pid
+	return Names.place(sm, pid)
 
 
 func _controls(e, sm, cur: Dictionary, s: Dictionary) -> void:
@@ -752,7 +762,7 @@ func _controls(e, sm, cur: Dictionary, s: Dictionary) -> void:
 			var kk: int = k
 			# (a whole line each, wrapped: a long title must not widen the panel, UI-UX-POLICY L2)
 			var cb := W.button(sm.tasks[s["choose"][k][1]]["title"], func(): ui.inputs.pick(kk))
-			cb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(cb)
 			body.add_child(cb)
 	if s.has("ack") and cur["alarm"] != null:
 		var a: String = cur["alarm"]
@@ -824,7 +834,7 @@ static func act_text(sm, kind: int, a) -> String:
 	match kind:
 		0:
 			var z: int = sm.zone_ix.get(det, -1)
-			return "in the %s without all its PPE" % (String(sm.d["zones"][z].get("title", det)).to_lower() if z >= 0 else str(det))
+			return "in the %s without all its PPE" % (Names.lower_first(String(sm.d["zones"][z].get("title", det))) if z >= 0 else Names.room(str(det)))
 		1:
 			return "working before the permit of %s is accepted" % str(det)
 		3:
@@ -838,7 +848,7 @@ static func act_text(sm, kind: int, a) -> String:
 static func _zone_title(sm, det) -> String:
 	var z: int = sm.zone_ix.get(det, -1) if sm != null else -1
 	# (not a zone: a room where music is banned, REALISM.md §8.5: "control_room" is "control room")
-	return String(sm.d["zones"][z].get("title", det)).to_lower() if z >= 0 else Debrief.room_words(str(det))
+	return Names.lower_first(String(sm.d["zones"][z].get("title", det))) if z >= 0 else Debrief.room_words(str(det))
 
 
 ## What the trainee wears, what their zones need, their own unsafe acts, and (with stop_work) the acts they can see.
@@ -919,7 +929,7 @@ func _radio_log(e, sm) -> void:
 			continue
 		var role := parts[1]
 		var task := parts[2]
-		row.add_child(W.button("Call %s: %s" % [role.replace("_", " "), sm.tasks[task]["title"]],
+		row.add_child(W.button("Call the %s: %s" % [Names.role(sm, role), sm.tasks[task]["title"]],
 				func(): ui.inputs.radio_call(role, task, null)))
 	if ui.stores != null and ui.stores.available() and ui.stores.at_counter():     # (REALISM.md §2.23)
 		var sb := W.button("At the store counter: draw parts", func(): ui.open_stores("issue"))

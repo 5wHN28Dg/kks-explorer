@@ -495,7 +495,7 @@ func _list(e) -> void:
 		var b := W.button(wd["title"], open.bind(wd["id"]))
 		b.name = "open_" + wd["id"]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(b)
 		row.add_child(b)
 		var words := "%s · %s" % [wd["kks"], Permits.STATE_WORDS[st]]
 		if num != "" and st != 0:
@@ -534,7 +534,7 @@ func _form(e, w: Dictionary, hist: Array) -> void:
 	for a in next:
 		var b := W.button("%s (as the %s)" % [Permits.ACTION_WORDS[a], Permits.role_of(a, w)], send.bind(a))
 		b.name = "do_" + a
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(b)
 		var r: Dictionary = results.get(str([wid, a]), {})
 		b.disabled = r.get("state", "") == "sent"
 		body.add_child(b)
@@ -639,7 +639,7 @@ func _check(node_name: String, text: String, group: String, id: String) -> Check
 	var c := CheckBox.new()
 	c.name = node_name
 	c.text = text
-	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	W.wrap_text(c)
 	c.custom_minimum_size = Vector2(0, 52 * W.scale)   # (the layer's buttons' height: 48 dp on the Note 9)
 	c.add_theme_font_size_override("font_size", int(20 * W.scale))
 	c.button_pressed = pick[group].has(id)
@@ -735,7 +735,7 @@ func _isolation(e, w: Dictionary, st: int) -> void:
 					ask_lock.bind(p))
 			b.name = "lock_%d" % p
 			b.disabled = not (can_lock and held and reach) or _sent_now(str([w["id"], "lock", p])) or not check.is_empty()
-			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(b)
 			row.add_child(b)
 		elif mine and other != null:
 			# a lock handed over (§17.9): another lock stays on the point, so theirs may come off at any state
@@ -743,7 +743,7 @@ func _isolation(e, w: Dictionary, st: int) -> void:
 					send_lock.bind("unlock", p))
 			b.name = "unlock_%d" % p
 			b.disabled = not (held and reach) or _sent_now(str([w["id"], "unlock", p]))
-			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(b)
 			row.add_child(b)
 			if _may_remove(e):
 				_removal(box, w["id"], p, held and reach, other)
@@ -751,7 +751,7 @@ func _isolation(e, w: Dictionary, st: int) -> void:
 			var b := W.button("Remove the lock (as the %s)" % who, send_lock.bind("unlock", p))
 			b.name = "unlock_%d" % p
 			b.disabled = not (can_unlock and held and reach) or _sent_now(str([w["id"], "unlock", p]))
-			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(b)
 			row.add_child(b)
 			if st in [4, 5, 6]:
 				box.add_child(W.label("Your lock stays on while the work is open: at a handover the incoming person "
@@ -762,7 +762,7 @@ func _isolation(e, w: Dictionary, st: int) -> void:
 				var b := W.button("Take over the lock (as the %s)" % who, send_lock.bind("lock", p))
 				b.name = "takeover_%d" % p
 				b.disabled = not (held and reach and _may_lock(e, pt["kind"])) or _sent_now(str([w["id"], "lock", p]))
-				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				W.wrap_text(b)
 				row.add_child(b)
 			# a personal lock: only whoever placed it removes it; a supervisor may, by authority, with a reason
 			box.add_child(W.label("Only %s removes this lock." % Permits.person_words(e, other), 15, W.DIM))
@@ -820,13 +820,13 @@ func _removal(box: VBoxContainer, wid: String, p: int, can: bool, owner) -> void
 	reason.text_changed.connect(func(t: String):
 		_reasons[str([wid, p])] = t
 		go.disabled = not can or sent or t.strip_edges() == "")
-	go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	W.wrap_text(go)
 	box.add_child(go)
 	for i in REASONS.size():
 		var b := W.button("Remove by authority: %s" % REASONS[i].to_lower(), send_remove.bind(p, REASONS[i], owner))
 		b.name = "remove_%d_%d" % [p, i]
 		b.disabled = not can or sent
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(b)
 		box.add_child(b)
 
 

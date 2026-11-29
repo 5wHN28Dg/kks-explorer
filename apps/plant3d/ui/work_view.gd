@@ -14,6 +14,7 @@
 extends Control
 
 const W = preload("res://ui/widgets.gd")
+const Names = preload("res://ui/names.gd")
 const JsonStrict = preload("res://sim/json_strict.gd")
 const Hands = preload("res://sim/hands.gd")
 const StoresPanel = preload("res://ui/stores_panel.gd")    # a fitting's part (REALISM.md §2.23)
@@ -315,7 +316,7 @@ func _place(ps: PackedScene) -> void:
 	_say.outline_size = 8
 	_say.modulate = Color(1, 0.55, 0.5)
 	_say.width = 900
-	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	W.wrap_text(_say)
 	_say.no_depth_test = true
 	_say.visible = false
 	scene.add_child(_say)
@@ -467,14 +468,14 @@ func _build_actions(e) -> void:
 			row.add_child(le)
 			var vb := W.button(String(a["title"]), func(): do_action(act, le.text))
 			vb.name = "send"
-			vb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(vb)
 			vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(vb)
 			actions.add_child(row)
 			continue
 		var b := W.button(String(a["title"]), func(): do_action(act))
 		b.name = "act_" + act
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(b)
 		actions.add_child(b)
 		if a.has("part") and e._sr != null:     # the part a fitting needs (REALISM.md §2.23)
 			var pl := W.label(StoresPanel.fitting_words(e, {"part": a["part"]}), 15, W.DIM)
@@ -942,7 +943,7 @@ func _refresh_tools() -> void:
 		if k == -1:
 			continue
 		if not any:
-			tools_body.add_child(W.label("Kept here (%s)" % place.replace("_", " "), 20))
+			tools_body.add_child(W.label("Kept here: %s" % Names.place(e._sm, place), 20))
 			any = true
 		var row := HBoxContainer.new()
 		row.name = "row_" + String(t["id"])

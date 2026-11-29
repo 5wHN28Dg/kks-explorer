@@ -6,6 +6,7 @@
 ## as a deviation with the step it was made in and the one it belongs to. The run is the procedure's (from when it
 ## began) or, with none, the plant's since it (re)started. Pure data: ui/debrief_panel.gd shows it.
 extends RefCounted
+const Names = preload("res://ui/names.gd")
 
 const W = preload("res://ui/widgets.gd")
 const Permits = preload("res://ui/permits.gd")
@@ -580,7 +581,7 @@ const ROOM_WORDS := {"lockers": "locker room", "wtp_lockers": "WTP locker room",
 
 
 static func room_words(room: String) -> String:
-	return ROOM_WORDS.get(room, room.replace("_", " "))
+	return Names.room(room)
 
 
 ## An unsafe act's start or end, or work stopped (PLANT3D §16.7, §17.11), in words.

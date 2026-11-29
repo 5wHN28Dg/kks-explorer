@@ -131,7 +131,7 @@ func open(c: String, note := "") -> void:
 	for wd in Permits.works_at(ui.clock.engine, c):
 		var wb := W.button("", func(): ui.open_permits(String(wd["id"])))
 		wb.name = "permit_" + String(wd["id"])
-		wb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		W.wrap_text(wb)
 		body.add_child(wb)
 		_works.append([wd, wb])
 	# (an op made through the HART communicator is the work view's: REALISM.md §2.16)
@@ -205,7 +205,7 @@ func open(c: String, note := "") -> void:
 			var rb := W.button(("Repair under the permit: " if v2 else "Repair: ") + String(f.get("text", f["id"])),
 					_repair.bind(String(f["id"]), String(w.get("id", ""))), 140)
 			rb.name = "repair_" + String(f["id"])
-			rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			W.wrap_text(rb)
 			box.add_child(rb)
 			var rn := W.label("", 16, W.DIM)
 			box.add_child(rn)
