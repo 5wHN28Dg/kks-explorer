@@ -223,8 +223,8 @@ proc syncLine(): string =
   if uxOn("offline-state"):    # #372: offline and the changes waiting, first in the line (also while a round tries)
     let offline = isOffline(snap, int64(epochTime()))
     let wt = waitingWords(shownWaiting(snap, offline, waitingSince, nowMs()))
-    if offline: state = OfflineWord & (if wt.len > 0: " · " & wt else: "") & " · "
-    elif wt.len > 0: state = wt & " · "
+    # the same words as the other clients (#487): "Online", "Looking for the plant's devices…" or "Offline", then the count
+    state = stateLine(stateWord(snap, int64(epochTime())), wt) & " · "
     if state != syncSaid:   # read out by Narrator when the state changes (the status line is a live region)
       syncSaid = state
       syncSaidChanged = true

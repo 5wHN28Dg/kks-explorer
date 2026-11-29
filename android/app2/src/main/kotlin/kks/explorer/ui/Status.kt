@@ -7,7 +7,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kks.explorer.v2.BuildConfig
 import kks.explorer.core.Core
@@ -44,6 +47,9 @@ object SyncWords {
         val after = if (offlineAfterForTest > 0) offlineAfterForTest else OFFLINE_AFTER
         return last == 0L || nowMs - last >= after * 1000
     }
+    /** the longest the line says online and offline (a count of 99,999: more never waits on one device) */
+    val longest = listOf(line(99_999, true), line(99_999, false))
+    @Volatile var waitingForTest = -1   // (debug builds' DEBUG_UX --ei waiting N: the count the line shows; -1 = the core's)
     fun line(waiting: Int, offline: Boolean?): String {
         val w = waiting(waiting)
         val state = when { offline == null -> LOOKING; offline -> OFFLINE; else -> ONLINE }
@@ -61,7 +67,7 @@ fun SyncStateLine(modifier: Modifier = Modifier, indent: androidx.compose.ui.uni
     LaunchedEffect(Unit) {
         while (true) {
             if (Sync.onScreen) {       // (no polling while the app is in the background: MainActivity stopped)
-                waiting = withContext(Dispatchers.IO) {
+                waiting = SyncWords.waitingForTest.takeIf { it >= 0 } ?: withContext(Dispatchers.IO) {
                     try { Core.api("GET", "/native/waiting").json.optInt("waiting", 0) } catch (e: Exception) { 0 }
                 }
                 tick++
@@ -75,10 +81,16 @@ fun SyncStateLine(modifier: Modifier = Modifier, indent: androidx.compose.ui.uni
     if (waiting <= 0) since = 0L else if (since == 0L) since = now
     val shown = if (offline == true || (waiting > 0 && now - since >= SyncWords.WAITING_SHOWN_AFTER)) waiting else 0
     val text = SyncWords.line(shown, offline)   // (not "Syncing…": the line is read out when it changes)
-    // two lines kept at a large font size: the count coming or going never moves the drawing under the finger
-    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
-    Row(modifier.fillMaxWidth().padding(horizontal = indent, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-        Text(text, minLines = if (big) 2 else 1, style = MaterialTheme.typography.bodyMedium,
+    val style = MaterialTheme.typography.bodyMedium
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = indent, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        // as many lines as the longest the line can say online or offline at this width and text size (#489): the count
+        // coming or going, or online turning offline, never moves the drawing under the finger, on a narrow phone too
+        val width = constraints.maxWidth
+        val lines = remember(width, style, LocalDensity.current.fontScale, LocalDensity.current.density) {
+            SyncWords.longest.maxOf { measurer.measure(it, style, constraints = Constraints(maxWidth = width)).lineCount }
+        }
+        Text(text, minLines = lines, style = style,
             color = if (offline == true) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -221,6 +221,31 @@ class Sinks(unittest.TestCase):
             self.assertIn(f'(finding devices: {EVIL}).', pg.text_content('#kov .list p'))
         self.each(run)
 
+    def test_sync_words(self):
+        """#487: switched on (offline-state, the apps' switch), the status line says the apps' words, the count right
+        after the state ("Offline · 3 changes waiting to be sent"; a refused change waits for the person, not to be
+        sent); ?ux=offline-state switches it on; switched off, the line is as before"""
+        def run(pg):
+            js = """(ux) => { localStorage.setItem('kks-ux', ux); K.cfg = {}; K.converting = null;
+              const q = n => Array.from({length: n}, () => ({kind: 'equipment'}));
+              const say = (online, outbox, o = {}) => { K.online = online; K.outbox = outbox; K.reauth = !!o.reauth;
+                K.lease = o.days ? Date.now() + o.days * 864e5 : null; K.renderStatus(); return document.getElementById('syncStatus').textContent };
+              return [say(false, q(3)), say(false, [...q(2), {kind: 'photo', refused: 'x'}]), say(true, q(1)), say(true, []),
+                      say(true, q(1834), {reauth: true}), say(false, []), say(false, q(1), {days: 2.5})] }"""
+            self.assertEqual(pg.evaluate(js, 'offline-state'), [
+                '● Offline · 3 changes waiting to be sent', '● Offline · 2 changes waiting to be sent · 1 refused',
+                '● Online · 1 change waiting to be sent', '● Online', '● Sign in again · 1,834 changes waiting to be sent',
+                '● Offline', '● Offline · 1 change waiting to be sent · 2 days left'])
+            self.assertEqual(pg.evaluate(js, ''), [
+                '● Offline · 3 queued', '● Offline · 3 queued · 1 refused', '● Online · 1 queued', '● Online',
+                '● Sign in again · 1834 queued', '● Offline', '● Offline · 2 days left · 1 queued'])
+            pg.evaluate("localStorage.removeItem('kks-ux')")
+            pg.goto(ORIGIN + '/page?ux=offline-state')
+            pg.add_script_tag(path=os.path.join(REPO, 'common.js'))
+            self.assertTrue(pg.evaluate("K.ux('offline-state')"), 'a link switches it on, as the apps\' KKS_UX does')
+            pg.evaluate("localStorage.removeItem('kks-ux')")
+        self.each(run)
+
     def test_status_progress_ask(self):
         """the status line (peer, signed out, online), the progress bar, the question box and the Undo bar"""
         def run(pg):

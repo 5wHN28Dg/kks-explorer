@@ -2943,6 +2943,45 @@ class Phone(unittest.TestCase):
         ui.find('Online', exact=True, timeout=60)
         evidence('offline-state-back')
 
+    def test_status_line_height(self):
+        """#489: on a 320 and a 360 dp wide phone at font scale 1.0, 1.15 and 1.3, the line under the top bar keeps its
+        height when the count of changes waiting to be sent comes and goes (offline, "Offline" and "Offline · 1,834
+        changes waiting to be sent"): the drawing under it never moves"""
+        if not ui.debuggable(PKG):
+            self.skipTest('the switch and the count are set by a debug-only broadcast')
+        ux = lambda *a: ui.sh('am', 'broadcast', '-f', '32', '-a', 'kks.explorer.DEBUG_UX', '-p', PKG, *a)
+        ux('--es', 'on', 'offline-state')
+        self.join()
+        ux('--el', 'offline_after', '6')
+        ui.find('Online', exact=True, timeout=60)
+        self.server.send_signal(signal.SIGSTOP)
+        self.addCleanup(self.server.send_signal, signal.SIGCONT)
+        ui.find('Offline', exact=True, timeout=60)
+        scale = ui.sh('settings', 'get', 'system', 'font_scale').strip() or '1.0'
+        self.addCleanup(ui.sh, 'settings', 'put', 'system', 'font_scale', scale)
+        self.addCleanup(ui.sh, 'wm', 'size', 'reset')
+        self.addCleanup(ux, '--ei', 'waiting', '-1')
+        ui.sh('wm', 'size', 'reset')
+        w, h = map(int, re.findall(r'(\d+)x(\d+)', ui.sh('wm', 'size'))[-1])
+        dpi = int(re.findall(r'(\d+)', ui.sh('wm', 'density'))[-1])
+
+        def height(text):
+            n = ui.find(text, exact=True, timeout=20)
+            a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+            return d - b
+        for dp in (320, 360):
+            ui.sh('wm', 'size', f'{dp * dpi // 160}x{h}')
+            for fs in ('1.0', '1.15', '1.3'):
+                with self.subTest(width_dp=dp, font_scale=fs):
+                    ui.sh('settings', 'put', 'system', 'font_scale', fs)
+                    ux('--ei', 'waiting', '0')
+                    time.sleep(3)
+                    none = height('Offline')
+                    ux('--ei', 'waiting', '1834')
+                    some = height('Offline · 1,834 changes waiting to be sent')
+                    evidence(f'status-line-{dp}dp-{fs}')
+                    self.assertEqual(none, some, f'{dp} dp, font scale {fs}: the line is {none} px high without the count, {some} px with it')
+
     def test_member_pages(self):
         """requests 6, 9 and 10 as a member: the leaderboard; Updates on Manage's top level (not in Account); My
         proposals filtered by status and grouped by code"""
@@ -2998,7 +3037,8 @@ PARTS = (('member_pages', 'coverage', 'multi_across', 'multi', 'floor_kept_when_
          ('systems', 'diagnostics', 'dark', 'photo_queue', 'photos', 'courses', 'about', 'description_and_credit', 'app_links'),
          ('hide_removed', 'position_required', 'approvals_grouped', 'floor_first', 'links_and_valve',
           'flow', 'course_figures', 'photo_marks'),
-         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state'))
+         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state',
+          'status_line_height'))
 
 if __name__ == '__main__':
     tests = sorted(n[5:] for n in dir(Phone) if n.startswith('test_'))

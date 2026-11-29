@@ -140,8 +140,12 @@ proc statusText(w: Win): string =
       last = max(last, d["last_ok"].i)
       if now - d["last_ok"].i < 300 and d["error"].isNull: inc reachable
   result = w.a.plantName
-  # (offline, the banner says so: the line keeps the plant and when it last synced, #372)
-  if not (uxOn("offline-state") and isOffline(snap, now)):
+  if uxOn("offline-state"):
+    # #372, #487: the state in the words every client uses ("Online", "Looking for the plant's devices…"); offline, the
+    # banner says so, and the line keeps the plant and when it last synced
+    let state = stateWord(snap, now)
+    if state != OfflineWord: result.add " · " & state
+  else:
     result.add " · " & (if reachable == 0: "no device reachable" elif reachable == 1: "1 device reachable" else: $reachable & " devices reachable")
   if last > 0: result.add " · synced " & fromUnix(last).local.format("HH:mm")
   if snap["relay"].s == "online":
@@ -161,7 +165,9 @@ proc showSyncState(w: Win) =
   let snap = w.a.snapshot
   let offline = isOffline(snap, nowMs() div 1000)
   let wt = waitingWords(shownWaiting(snap, offline, w.waitingSince, nowMs()))
-  let say = if offline: OfflineWord & (if wt.len > 0: " · " & wt else: "") else: wt
+  # the same line as the other clients' ("Offline · 3 changes waiting to be sent", "Online · 3 changes …", #487);
+  # online with nothing shown waiting, no banner
+  let say = if offline or wt.len > 0: stateLine(stateWord(snap, nowMs() div 1000), wt) else: ""
   # the drawing's banner always; the sheets' only when the window is too narrow to show both pages (one says it)
   let narrow = w.split != nil and adw_navigation_split_view_get_collapsed(w.split) != 0
   for i, b in w.offlineBanners:
