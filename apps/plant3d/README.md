@@ -316,9 +316,9 @@ minutes and more). `ui/autosave.gd` saves the whole run to `user://run.save`:
   (`walk`, `shot`, `scenario`, `procedure`, `speed`) offers nothing and saves to `user://run-options.save`, never
   over a trainee's run. New run keeps the run it replaces as `run.save.prev` (one step back, by hand), and the offer
   says so.
-- **After an update** (issue #447; **switched off until the owner's check**, the UI and UX policy's tier 2, 8.5: the
-  project setting `walkdown/carry_saves_over`, which an `override.cfg` beside the exe with `[walkdown]` and
-  `carry_saves_over=true` turns on for the check; off, the offer is plant-v0.3.0's, which refuses a save of another
+- **After an update** (issue #447; a tier-2 change of the UI and UX policy, 8.5, **on since the owner's OK** of
+  2026-11-23 on #474: the project setting `walkdown/carry_saves_over`, removed in the first release after that OK;
+  until then an `override.cfg` beside the exe with `[walkdown]` and `carry_saves_over=false` turns it off; off, the offer is plant-v0.3.0's, which refuses a save of another
   build and replaces it at New run; `tests/save_offer_shots.gd` makes the screenshots of both): a save of another build (another app version or other content) is offered too,
   and says which version saved it. Continue makes the run again in this build (`ui/run_migrate.gd`): the engine is
   deterministic and every change a run makes to the plant is an input in its log, so a fresh engine of this build is
@@ -444,9 +444,10 @@ instance when the app already runs.
   no tier is tuned for it: an Intel HD Graphics 4400 walked it at about 12 frames a second (#432). At such a start a
   message comes before the plant loads (`app/min_gpu.gd`): what the computer lacks, that it will be slow, Continue
   anyway or Quit, and "Don't show this again" (`[graphics] min_gpu_notice_off` in `user://settings.cfg`). Escape and
-  gamepad B mean Continue anyway. Not on phones, and not for a scripted start (`walk=`, `shot=`, `mp=`, `probe=` and the like: `SCRIPTED` in the script). **Off
-  until the owner's check** (the UI and UX policy's tier 2, 8.5): the project setting `walkdown/min_gpu_message`;
-  an `override.cfg` beside the exe with `[walkdown]` and `min_gpu_message=true` turns it on for the check.
+  gamepad B mean Continue anyway. Not on phones, and not for a scripted start (`walk=`, `shot=`, `mp=`, `probe=` and the like: `SCRIPTED` in the script). **On
+  since the owner's OK** of 2026-11-23 on #455 (the UI and UX policy's tier 2, 8.5): the project setting
+  `walkdown/min_gpu_message`, removed in the first release after that OK; until then an `override.cfg` beside the
+  exe with `[walkdown]` and `min_gpu_message=false` turns it off.
 
 ## Quality tiers (R9)
 
@@ -603,8 +604,9 @@ End, the D-pad and either stick; Esc, B, Start or Back returns to the settings.
 
 ## Report a problem (#446)
 
-Settings → About → **Report a problem** (`app/report.gd`), switched off until the owner's check: the project setting
-`walkdown/report_problem` (off by default; `Report.switch_override` in tests). It shows the whole report first: the
+Settings → About → **Report a problem** (`app/report.gd`), on since the owner's OK of 2026-11-23 on #505: the
+project setting `walkdown/report_problem` (on by default, removed in the first release after that OK;
+`Report.switch_override` in tests). It shows the whole report first: the
 app's version and commit, platform, device, processor and memory, the renderer and adapter, window and UI size, the
 scenario and plant time, and the last 100 log lines (kept in memory by a `Logger` from the start, in UTC); the run's
 inputs only when ticked. Player names and session codes (registered by `net/session.gd` as it sees them), addresses,

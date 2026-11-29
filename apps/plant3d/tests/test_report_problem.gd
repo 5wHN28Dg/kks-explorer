@@ -8,6 +8,7 @@
 ##   be written is said;
 ## - an issue's link carries the report, or, when too long, says it was copied;
 ## - a script error says once where to report it;
+## - on by default (the project setting, since the owner's OK on #505);
 ## - switched off: no button, no view, no log kept (the app as before).
 extends RefCounted
 
@@ -20,6 +21,10 @@ const CODE := "QX7-K2M"
 
 func run(tree: SceneTree) -> Array:
 	var p: Array = []
+	# on by default since the owner's OK (#505, 2026-11-23)
+	Report.switch_override = -1
+	if not bool(ProjectSettings.get_setting("walkdown/report_problem", false)) or not Report.switched_on():
+		p.append("Report a problem is not switched on in project.godot after the owner's OK")
 	# switched off: nothing
 	Report.switch_override = 0
 	var main := App.start(tree)

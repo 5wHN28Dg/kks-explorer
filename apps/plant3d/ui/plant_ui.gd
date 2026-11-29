@@ -802,7 +802,7 @@ func add_settings(box: VBoxContainer) -> void:
 		box.add_child(cb)
 	_flashes_row(rows["no_flashes"], cf)
 	_workshop_settings(box)
-	if Autosave.carries():          # (with the saves kept aside: the switch of issue #447, off until the owner's check)
+	if Autosave.carries():          # (with the saves kept aside: the switch of issue #447, on since the owner's OK)
 		_kept_saves(box)
 
 
