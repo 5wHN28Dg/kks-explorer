@@ -328,7 +328,7 @@ class WebPhoneHeader(tws.WebSystems):
         self.assertEqual(page.text_content('#revCount'), '99+')
         self.assertEqual(page.get_attribute('#revBtn', 'aria-label'), 'Review 99+ (1234)')
         self.assertEqual(page.text_content('#moreBtn .count'), '99+')
-        self.assertEqual(page.get_attribute('#moreBtn', 'aria-label'), 'More, 128 waiting for approval')
+        self.assertEqual(page.get_attribute('#moreBtn', 'aria-label'), 'More, 99+ (128 waiting for approval)')
         state(99, 99, '')
         self.assertEqual(page.text_content('#revCount'), '99')
         self.assertIsNone(page.get_attribute('#revBtn', 'aria-label'))

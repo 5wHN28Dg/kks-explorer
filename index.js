@@ -1377,7 +1377,8 @@ const phoneHeader=(()=>{
     // (Review's name over 99: the visible words first, label in name, then the whole count)
     if(PHONE.matches&&rn>99){ r.textContent=short(rn); rb.setAttribute('aria-label',`Review 99+ (${rn})`) }
     else { r.textContent=rn; rb.removeAttribute('aria-label') }
-    btn.setAttribute('aria-label',q?`More, ${n} waiting for approval`:'More');
+    // (its name starts with what it shows, label in name: "More, 99+ (128 waiting for approval)" over 99)
+    btn.setAttribute('aria-label',!q?'More':PHONE.matches&&n>99?`More, 99+ (${n} waiting for approval)`:`More, ${n} waiting for approval`);
     const f=$('#floorSel'), on=!!f.value; chip.style.display=on?'':'none';
     chipText.textContent=on?f.selectedOptions[0]?.textContent||f.value:''; chip.setAttribute('aria-label',on?`Showing ${chipText.textContent}: choose another floor`:'') }
   // the browser's Back closes the menu (an entry of its own while it is open; taken away again when the menu closes
