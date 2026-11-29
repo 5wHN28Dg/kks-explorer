@@ -488,7 +488,7 @@ private fun ValveSection(vt: JSONObject, rev: Int, snack: SnackbarHostState, why
             } else {
                 Dim("Read from the valve symbol drawn next to the tag (outlined on the drawing)" +
                     (if (vt.opt("conf") is Number) ", " + Math.round(vt.getDouble("conf") * 100) + " % sure" else "") +
-                    ". Confirm it, or correct it if the symbol says otherwise.")
+                    "." + (if (editable) " Confirm it, or correct it if the symbol says otherwise." else ""))
                 // your own proposal of a type, not live yet (a member's waits for approval): said, and no second one offered
                 if (mine.isNotEmpty()) Dim("Your valve type “$mine” is waiting for approval.")
                 // (a form already open stays, with what is typed in it, if the person is made a member meanwhile: its

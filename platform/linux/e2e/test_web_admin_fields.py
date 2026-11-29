@@ -116,6 +116,23 @@ class WebAdminFields(unittest.TestCase):
         sec = page.locator('#descSec')
         # Tom's own proposal from before the switch still says it waits; the other description has the line
         self.assertIn('awaiting approval', sec.text_content())
+        # another custom field on that code: a proposal, not refused (the form shows Tom's own pending description;
+        # it goes as it is live, so it is neither put back nor counted as his change)
+        page.get_by_role('button', name='Edit custom fields').click()
+        page.click('#cfAdd')
+        row = page.locator('#cfs .cf').last
+        row.locator('input').nth(0).fill('Size')
+        row.locator('input').nth(1).fill('DN50')
+        page.locator('#eqSave').get_by_role('button', name='Save').click()
+        for _ in range(100):
+            mine = [x for x in self.tom.req('GET', '/api/submissions?mine=1&status=open')['submissions']
+                    if x['payload']['kks'] == CODE and x['id'] != self.pending]
+            if mine: break
+            time.sleep(0.1)
+        self.assertEqual(len(mine), 1, page.locator('#cfErr').text_content())
+        self.assertEqual(mine[0]['payload']['changes']['custom'], [{'k': 'Size', 'v': 'DN50'}])
+        self.assertEqual(page.locator('#cfErr').text_content(), '')
+        self.tom.req('POST', f"/api/submissions/{mine[0]['id']}/withdraw", {})
         page.goto(self.base + '/?tag=sample:v1')
         page.wait_for_function("() => typeof selTag !== 'undefined' && selTag && selTag.id === 'sample:v1'", timeout=30000)
         vs = page.locator('#valveSec')

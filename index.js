@@ -696,9 +696,9 @@ function valveSec(t,vt){
   if(vt.status==='confirmed'){
     if(vt.drawn_differs) sec.append(h('div',{class:'sub'},'The drawing\'s symbol reads: '+vt.drawn));
     return sec }
-  sec.append(h('div',{class:'sub'},'Read from the valve symbol drawn next to the tag (outlined on the drawing)'+
-    (vt.conf!=null?', '+Math.round(vt.conf*100)+' % sure':'')+'. Confirm it, or correct it if the symbol says otherwise.'));
   const may=mayEditKey(KSys.VALVE_KEY);
+  sec.append(h('div',{class:'sub'},'Read from the valve symbol drawn next to the tag (outlined on the drawing)'+
+    (vt.conf!=null?', '+Math.round(vt.conf*100)+' % sure':'')+'.'+(may?' Confirm it, or correct it if the symbol says otherwise.':'')));
   if(!vt.confirm&&may){ sec.append(h('div',{class:'warn'},'This equipment already has 100 custom fields: remove one to save the valve type.')); return sec }
   // your own proposal of a type, not live yet (a member's waits for approval): said, and no second one offered
   const mine=(myPendingEq(k).custom||[]).find(x=>x&&x.k===KSys.VALVE_KEY&&x.v);
@@ -794,6 +794,12 @@ async function saveEq(k){
   const err=$('#cfErr');
   if(changes.custom&&lockedCustom(k,now.custom).length){ if(err){ err.className='warn'; err.textContent=LOCKED_WHY } return }
   if(err){ err.className=''; err.textContent='' }
+  // the fields this person may not change go as they are live (what the form shows can be their own earlier proposal,
+  // or an older value an admin has changed since): unchanged by them, they are not put back, nor refused
+  if(changes.custom) for(const key of lockedKeys()){
+    const c=changes.custom, i=c.findIndex(x=>x.k===key), rest=c.filter(x=>x.k!==key), ins=(P.live.custom||[]).filter(x=>x.k===key);
+    changes.custom=i<0?[...rest,...ins]:[...rest.slice(0,i),...ins,...rest.slice(i)];
+  }
   const note=document.getElementById('f_rnote');
   const r=await send('equipment',{kks:k,changes,base:was},k,note?.value.trim());
   if(r){ panelEq={k,live:r.status==='approved'?{...P.live,...changes}:P.live,shown:{...P.shown,...changes}}; if(note) note.value='' }   // (the note went with it)

@@ -300,13 +300,13 @@ proc valveSection(w: Win, t: Tag, vt: JNode): W =
     adw_preferences_group_add(result, line)
     return
   let conf = vt.get("conf")
+  let may = mayEditAdminFields(w.role)
   result = group("Valve type", "Read from the valve symbol drawn next to the tag (outlined on the drawing)" &
                  (if conf != nil and conf.isNum: ", " & $int(round(conf.num * 100)) & " % sure" else: "") &
-                 ". Confirm it, or correct it if the symbol says otherwise.")
+                 "." & (if may: " Confirm it, or correct it if the symbol says otherwise." else: ""))
   let g = result
   adw_preferences_group_add(g, line)
   let c = vt.get("confirm")
-  let may = mayEditAdminFields(w.role)
   if may and (c == nil or c.kind != jObj):
     adw_preferences_group_add(g, label("This equipment already has 100 custom fields: remove one to save the valve type.",
                                        "warning"))
