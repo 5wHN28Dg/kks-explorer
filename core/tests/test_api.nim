@@ -29,6 +29,12 @@ proc call(api: Api, me: Actor, meth, path: string, body: JNode = nil, q = initTa
 
 proc j(s: string): JNode = parseStrict(s)
 
+type CountingNotes = ref object of MemStore
+  reads: ref int        ## how often the History notes were read (each read is every row, on a real store)
+method notes*(s: CountingNotes): seq[(string, string)] =
+  inc s.reads[]
+  procCall notes(MemStore(s))
+
 suite "plant API":
   let rootKey = P.p256Generate()
   var mgrNode = newNode(P, newMemStore(), P.p256Generate())
@@ -585,6 +591,55 @@ suite "screens' requests (who, leaderboard, approvals, position, hiding, floor)"
     discard a.n.append("equipment", j("""{"kks":"11LAB70AA500","changes":{"notes":"new"},"base":{}}"""), now())
     discard a.call(me, "GET", "/api/leaderboard")
     check a.walks == walks + 1
+
+  test "a 2,000-entry log: the badge's count (/api/queue) after an approval walks nothing; a listing reads the notes once":
+    # (the Android app froze for seconds on every approval: the badge fetched the whole /api/state, 1 MB at 5,000
+    # entries, and every decided proposal without a note read all the History notes again)
+    let notesRead = new int
+    let st = CountingNotes(reads: notesRead)
+    let bigNode = newNode(P, st, P.p256Generate())
+    let bigRoot = P.p256Generate()
+    discard bigNode.append("genesis", P.genesisBody(bigRoot, "Big plant", bigNode.device, P.newPersonId(), "boss", "The Manager"), now())
+    bigNode.adopt(keyString(bigRoot.pub))
+    for i in 1 .. 2000:
+      let code = "11LAB" & align($(i mod 90 + 10), 2, '0') & "AA" & align($(i mod 900 + 100), 3, '0')
+      discard bigNode.append("equipment", newObj(@[("kks", newStr(code)), ("changes", newObj(@[("notes", newStr("n" & $i))]))]), now())
+    let big = newApi(bigNode)
+    let (_, boss) = big.owner
+    var memberNode = newNode(P, newMemStore(), P.p256Generate())
+    let member = newApi(memberNode)
+    check big.call(boss, "POST", "/api/devices/import-request", newObj(@[("request",
+      P.joinRequest(memberNode.key, "sami", "Sami Member", newStr("Technician"), "phone", now() div 1000))])).status == 200
+    sync(memberNode, bigNode, adopt = bigNode.root)
+    let (_, sami) = member.owner
+    for i in 1 .. 12:
+      check member.call(sami, "POST", "/api/submit", j("""{"kind":"equipment","payload":{"kks":"11LAB70AA5""" &
+        align($i, 2, '0') & """","changes":{"notes":"seen"}},"client_id":"queue-item-""" & $i & """"}""")).json["status"].s == "pending"
+    sync(memberNode, bigNode)
+    # one held on the manager's own device (a stale base: never written to the log)
+    check big.call(boss, "POST", "/api/submit", j("""{"kind":"equipment","payload":{"kks":"11LAB10AA101","changes":{"notes":"x"},"base":{"notes":"stale"}}}""")).json["status"].s == "conflict"
+    proc queue(): JNode = big.call(boss, "GET", "/api/queue").json
+    check queue()["queue"].i == 13
+    let open = big.call(boss, "GET", "/api/submissions", q = {"status": "open", "limit": "500"}.toTable).json["submissions"]
+    var ids: seq[int64]
+    for x in open.elems:
+      if x["kind"].s == "equipment" and x["by"].s == "sami": ids.add x["id"].i
+    check ids.len == 12
+    for k in 0 ..< 8: check big.call(boss, "POST", "/api/submissions/" & $ids[k] & "/approve").status == 200
+    check big.call(boss, "POST", "/api/submissions/" & $ids[8] & "/reject").status == 200
+    let walks = big.walks
+    let calls = big.tagIndexCalls
+    let reads = notesRead[]
+    let q = queue()
+    check big.walks == walks and big.tagIndexCalls == calls and notesRead[] == reads
+    check q["queue"].i == 4 and q["queue"].i == big.call(boss, "GET", "/api/state").json["queue"].i
+    check ($q).len < 1024
+    # a member who isn't an admin has no queue
+    check member.call(sami, "GET", "/api/queue").json["queue"].i == 0
+    # nine decided rows without a note of their own: the listing reads the notes once, not once per row
+    let before = notesRead[]
+    let all = big.call(boss, "GET", "/api/submissions", q = {"status": "all", "limit": "500"}.toTable).json["submissions"]
+    check all.len == 13 and notesRead[] - before <= 1
 
   test "a later photo's floor never competes with the person's own open floor proposal":
     # (a photo queued offline with floor 3, then the Floor field set to 4 by hand, then the photo sent: one proposal)

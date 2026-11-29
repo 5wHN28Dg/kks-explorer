@@ -413,6 +413,18 @@ proc personOf(a: Api, dev: string): string =
 proc notesTable(a: Api): Table[string, string] =
   for (k, v) in a.n.store.notes(): result[k] = v
 
+type LazyNotes = object
+  ## the History notes, read from the store at most once per listing (the store reads every row): subStatus needs
+  ## one only for a decided proposal without a note of its own
+  loaded: bool
+  t: Table[string, string]
+
+proc get(l: var LazyNotes, a: Api, eid: string): string =
+  if not l.loaded:
+    l.t = a.notesTable
+    l.loaded = true
+  l.t.getOrDefault(eid)
+
 proc kindBody(a: Api, r: JNode): (string, JNode) =
   if r["entry"].isNull:
     let h = parseStrict(r["held"].s)
@@ -425,7 +437,7 @@ type SubStatus = object
   decidedAt: JNode
   conflicts: seq[JNode]
 
-proc subStatus(a: Api, r: JNode): SubStatus =
+proc subStatus(a: Api, r: JNode, notes: var LazyNotes): SubStatus =
   let (kind, body) = a.kindBody(r)
   if r["entry"].isNull:
     let open = r["status"].isStr and r["status"].s in Open
@@ -439,9 +451,19 @@ proc subStatus(a: Api, r: JNode): SubStatus =
     c = a.plan(kind, body)[1]
     if c.len > 0: status = "conflict"
   let decider = if dec.len > 0: a.personOf(a.n.entries[dec]["peer"].s) else: ""
-  if note.len == 0 and dec.len > 0: note = a.notesTable.getOrDefault(dec)
+  if note.len == 0 and dec.len > 0: note = notes.get(a, dec)
   SubStatus(status: status, note: note, decider: decider, conflicts: c,
             decidedAt: (if dec.len > 0: a.ts(dec) elif status == "approved": a.ts(eid) else: newNull()))
+
+proc subStatus(a: Api, r: JNode): SubStatus =
+  var notes: LazyNotes
+  a.subStatus(r, notes)
+
+proc isOpen(a: Api, r: JNode): bool =
+  ## whether a proposal still waits for a decision: subStatus's answer without the clash check (a clash only
+  ## turns "pending" into "conflict", both open) and without the note
+  if r["entry"].isNull: r["status"].isStr and r["status"].s in Open
+  else: a.statusOf(r["entry"].s)[0] in Open
 
 proc names(a: Api, person: string): (string, string) =
   if person in a.n.run.persons: (a.n.run.persons[person]["username"].s, a.n.run.persons[person]["full_name"].s)
@@ -532,9 +554,8 @@ proc fieldsOf(kind: string, body: JNode): seq[string] =
       if k notin seen and ("custom:" & k) notin named: named.add "custom:" & k
     if named.len == 0: result.add "custom" else: result.add named
 
-proc subOut(a: Api, r: JNode, me: Actor, live: bool, idx: Table[string, string]): JNode =
+proc subOut(a: Api, r: JNode, me: Actor, live: bool, idx: Table[string, string], s: SubStatus): JNode =
   let (kind, body) = a.kindBody(r)
-  let s = a.subStatus(r)
   let (user, full) = a.names(if r["person"].isStr: r["person"].s else: "")
   result = O(("id", r["id"]), ("client_id", r["client_id"]), ("kind", S(kind)), ("target", S(target(kind, body))),
              ("status", S(s.status)), ("created", r["created"]), ("decided_at", s.decidedAt), ("note", S(s.note)),
@@ -582,8 +603,10 @@ const Statuses = ["open", "decided", "all", "pending", "conflict", "approved", "
 proc listSubs(a: Api, me: Actor, filter: string, limit: int, f = SubFilter()): seq[JNode] =
   var idx: Table[string, string]
   var haveIdx = false
+  var notes: LazyNotes
   for r in a.n.store.subs():
-    let st = a.subStatus(r).status
+    let ss = a.subStatus(r, notes)
+    let st = ss.status
     if filter == "open" and st notin Open: continue
     if filter == "decided" and st in Open: continue
     if filter notin ["open", "decided", "all"] and st != filter: continue
@@ -601,7 +624,7 @@ proc listSubs(a: Api, me: Actor, filter: string, limit: int, f = SubFilter()): s
     if not haveIdx:
       idx = a.tagIndex
       haveIdx = true
-    result.add a.subOut(r, me, live = true, idx)
+    result.add a.subOut(r, me, live = true, idx, ss)
     if result.len >= limit: break
 
 const GroupLabels = [("equipment_photo", "Equipment photo"), ("plate_photo", "Tag plate photo"),
@@ -1622,6 +1645,12 @@ proc whoWalk(a: Api): JNode =
   a.whoKey = k
   a.whoCache
 
+proc queueCount(a: Api, me: Actor): int =
+  ## how many proposals wait for an admin's decision: the count /api/state's "queue" gives (listSubs "open")
+  if not me.isAdmin: return 0
+  for r in a.n.store.subs():
+    if a.isOpen(r): inc result
+
 proc stateOut(a: Api, me: Actor): JNode =
   let r = a.n.run
   let ww = a.whoWalk
@@ -1768,6 +1797,10 @@ proc route*(a: Api, me: Actor, meth, path: string, q: Table[string, string], d: 
     of "/api/me": return ok(O(("user", publicUser(me)), ("offline_days", I(3650)), ("transfer_offer", B(false)),
                                ("transfer_pending", newNull())))
     of "/api/state": return ok(a.stateOut(me))
+    of "/api/queue":
+      # the proposals waiting for a decision (the Manage tab's badge): /api/state's "queue" without building the
+      # state, the proposals' JSON or the who-and-when walk; 0 for someone who isn't an admin
+      return ok(O(("queue", I(a.queueCount(me)))))
     of "/api/submissions":
       # ?status=open|decided|all|pending|conflict|approved|rejected|withdrawn &kind=photo,equipment_photo,…
       # &field=floor,custom:Description &mine=1 &group=code (adds "groups": per code, per kind)
