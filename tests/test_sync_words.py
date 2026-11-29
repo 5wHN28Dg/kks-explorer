@@ -26,8 +26,11 @@ class SyncWords(unittest.TestCase):
 
     def test_web_words(self):
         # #487: the web's status line says the apps' sentences, behind the same switch name
-        js = read('common.js')
-        for s in ("'1 change waiting to be sent'", " changes waiting to be sent`", "online: 'Online'", "offline: 'Offline'"):
+        js, nim = read('common.js'), read('apps', 'common', 'syncwords.nim')
+        word = lambda name: re.search(name + r'\* = "([^"]*)"', nim).group(1)
+        one = re.search(r'n == 1: "([^"]*)"', nim).group(1)
+        many = re.search(r'grouped\(n\) & "([^"]*)"', nim).group(1)
+        for s in (f"'{one}'", f"{many}`", f"online: '{word('OnlineWord')}'", f"offline: '{word('OfflineWord')}'"):
             self.assertIn(s, js, s)
         self.assertIn("'offline-state'", re.search(r'K\.UX_KNOWN = \[([^\]]*)\]', js).group(1))
 

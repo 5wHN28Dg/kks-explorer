@@ -2944,7 +2944,7 @@ class Phone(unittest.TestCase):
         evidence('offline-state-back')
 
     def test_status_line_height(self):
-        """#489: on a 320 and a 360 dp wide phone at font scale 1.0, 1.15 and 1.3, the line under the top bar keeps its
+        """#489: on a 320 and a 360 dp wide phone at font scale 1.0, 1.15, 1.3 and 2.0, the line under the top bar keeps its
         height when the count of changes waiting to be sent comes and goes (offline, "Offline" and "Offline · 1,834
         changes waiting to be sent"): the drawing under it never moves"""
         if not ui.debuggable(PKG):
@@ -2969,14 +2969,29 @@ class Phone(unittest.TestCase):
             n = ui.find(text, exact=True, timeout=20)
             a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
             return d - b
+
+        def settled(text, before):
+            # the new size or font scale has reached the screen: the line's height moved from the one measured before
+            # (a larger font scale always makes it higher), or, at a new width, stayed for 30 s; then two readings agree
+            time.sleep(2)
+            for _ in range(15):
+                if height(text) != before:
+                    break
+                time.sleep(2)
+            while True:
+                a = height(text)
+                time.sleep(2)
+                if height(text) == a:
+                    return a
+        ux('--ei', 'waiting', '0')
+        last = height('Offline')
         for dp in (320, 360):
             ui.sh('wm', 'size', f'{dp * dpi // 160}x{h}')
-            for fs in ('1.0', '1.15', '1.3'):
+            for fs in ('1.0', '1.15', '1.3', '2.0'):
                 with self.subTest(width_dp=dp, font_scale=fs):
                     ui.sh('settings', 'put', 'system', 'font_scale', fs)
                     ux('--ei', 'waiting', '0')
-                    time.sleep(3)
-                    none = height('Offline')
+                    none = last = settled('Offline', last)
                     ux('--ei', 'waiting', '1834')
                     some = height('Offline · 1,834 changes waiting to be sent')
                     evidence(f'status-line-{dp}dp-{fs}')
