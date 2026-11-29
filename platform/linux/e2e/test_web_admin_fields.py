@@ -1,7 +1,7 @@
 """Only an admin or the manager changes descriptions and valve types (core fieldrules, the switch admin-fields), in
 Chromium, Firefox and WebKit against the Nim server with the synthetic sample sheet:
-  - switched off, a member's description proposal is sent as before;
-  - the server restarted with KKS_UX=admin-fields: the member's panel shows, in place of Confirm and Edit (description)
+  - switched off (KKS_UX=-admin-fields: the earlier behaviour), a member's description proposal is sent as before;
+  - the server restarted as released (the switch on): the member's panel shows, in place of Confirm and Edit (description)
     and Confirm type / Correct type (valve type), the line that says who can and where the rest goes; the custom-field
     editor keeps those fields as they are and refuses a new one of that name at the field, without moving the focus;
     the server refuses the change when it is sent anyway;
@@ -36,7 +36,8 @@ class WebAdminFields(unittest.TestCase):
                    'backup_dir': os.path.join(cls.dir, 'backups'), 'importer': IMPORTER,
                    'glyphs': os.path.join(REPO, 'importer', 'fontlib.kgl')}
         env = {k: v for k, v in os.environ.items() if k != 'KKS_UX'}
-        cls.server, setup = start_server(SERVER, cls.dir, cls.cfg, popen=functools.partial(subprocess.Popen, env=env))
+        cls.server, setup = start_server(SERVER, cls.dir, cls.cfg,
+                                         popen=functools.partial(subprocess.Popen, env=env | {'KKS_UX': '-admin-fields'}))
         cls.base = 'http://127.0.0.1:%d' % cls.cfg['port']
         boss = cls.boss = Client(cls.base)
         assert boss.req('POST', '/api/setup', {'token': setup, 'username': 'boss', 'password': PW, 'full_name': 'The Boss',
@@ -61,10 +62,9 @@ class WebAdminFields(unittest.TestCase):
         assert r['status'] == 'pending', r
         cls.pending = r['id']
         assert tom.req('GET', '/api/me')['locked_fields'] == []
-        # the same server again, switched on (the same ports: the sign-ins stay)
+        # the same server again, as released: switched on with no KKS_UX (the same ports: the sign-ins stay)
         cls.server.terminate(); cls.server.wait(10)
-        cls.server, _ = start_server(SERVER, cls.dir, cls.cfg, fixed=True,
-                                     popen=functools.partial(subprocess.Popen, env=env | {'KKS_UX': 'admin-fields'}))
+        cls.server, _ = start_server(SERVER, cls.dir, cls.cfg, fixed=True, popen=functools.partial(subprocess.Popen, env=env))
 
     @classmethod
     def tearDownClass(cls):

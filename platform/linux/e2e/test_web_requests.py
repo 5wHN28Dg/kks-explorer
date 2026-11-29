@@ -13,7 +13,7 @@ with the synthetic sample sheet:
  10. updates in their own tab, not in Account.
   /path/to/venv-with-playwright/bin/python platform/linux/e2e/test_web_requests.py [unittest arguments]
 $KKS_SERVER and $KKS_IMPORTER name the builds (default /tmp/kkslinux, /tmp/kksimp)."""
-import json, os, re, shutil, struct, subprocess, sys, tempfile, time, unittest, urllib.parse, zlib
+import functools, json, os, re, shutil, struct, subprocess, sys, tempfile, time, unittest, urllib.parse, zlib
 from playwright.sync_api import sync_playwright
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -42,7 +42,10 @@ class WebRequests(unittest.TestCase):
                'storage_key_file': os.path.join(cls.dir, 'storage.key'), 'plant_dir': os.path.join(cls.dir, 'plant-data'),
                'backup_dir': os.path.join(cls.dir, 'backups'), 'importer': IMPORTER,
                'glyphs': os.path.join(REPO, 'importer', 'fontlib.kgl')}
-        cls.server, setup = start_server(SERVER, cls.dir, cfg)
+        # switched off (KKS_UX=-admin-fields): a member here still confirms descriptions and valve types, the earlier
+        # behaviour this test covers; test_web_admin_fields covers the released one (only an admin or the manager)
+        cls.server, setup = start_server(SERVER, cls.dir, cfg, popen=functools.partial(
+            subprocess.Popen, env={k: v for k, v in os.environ.items() if k != 'KKS_UX'} | {'KKS_UX': '-admin-fields'}))
         cls.port = cfg['port']
         cls.base = 'http://127.0.0.1:%d' % cls.port
         boss = cls.boss = Client(cls.base)

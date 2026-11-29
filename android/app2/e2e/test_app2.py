@@ -1815,11 +1815,11 @@ class Phone(unittest.TestCase):
 
     def test_admin_fields(self):
         """only an admin or the manager sets descriptions and valve types (switch admin-fields; the core's rule, handed
-        to it by the debug DEBUG_UX broadcast, and the server's KKS_UX): a member's panel says so in one line in place
+        on in the release; the server started first with KKS_UX=-admin-fields for the earlier proposal): a member's panel
+        says so in one line in place
         of Confirm and Edit description, and of Confirm type and Correct type; the manager's Approvals marks a member's
         earlier proposal of a description as one to reject, with no Approve, and Approve selected leaves it and says why"""
-        if not ui.debuggable(PKG):
-            self.skipTest('the switch is set by a debug-only broadcast')
+        debuggable = ui.debuggable(PKG)
         why = ('Only an admin or the manager can change descriptions and valve types. '
                'To say how to find it, use the field How to find it; anything else, Notes.')
         approve_why = 'Members can no longer change descriptions and valve types: reject this proposal.'
@@ -1836,23 +1836,28 @@ class Phone(unittest.TestCase):
             json.dump(tags, f)
         r = subprocess.run([SERVER, 'publish-data', plant, '--config', cfg_path], cwd=self.dir, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        # switched off still: a member's proposal of a description waits for approval, as before
+        import functools
+        with open(cfg_path) as f:
+            cfg = json.load(f)
+        # switched off (KKS_UX=-admin-fields, the earlier behaviour): a member's proposal of a description waits for
+        # approval, as before (the same ports: the phone and the sign-ins stay)
+        self.stop_server()
+        self.server, _ = start_server(SERVER, self.dir, cfg, sync=True, fixed=True,
+                                      popen=functools.partial(subprocess.Popen, env=dict(os.environ, KKS_UX='-admin-fields')))
         nura = self.member('nura', 'Nura Member', 'nura password 1')
         r = nura.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': '11LAB70AA500', 'base': {'custom': []},
                      'changes': {'custom': [{'k': 'Description', 'v': 'Behind the pump, ask the shift'}]}}})
         self.assertEqual(r.get('status'), 'pending', r)
         proposal = [x for x in self.boss.req('GET', '/api/submissions')['submissions'] if x['by'] == 'nura'][0]['id']
-        # the same server again, switched on (the same ports: the phone and the sign-ins stay)
+        # the same server again, as released: switched on with no KKS_UX
         self.stop_server()
-        with open(cfg_path) as f:
-            cfg = json.load(f)
-        import functools
         self.server, _ = start_server(SERVER, self.dir, cfg, sync=True, fixed=True,
-                                      popen=functools.partial(subprocess.Popen, env=dict(os.environ, KKS_UX='admin-fields')))
+                                      popen=functools.partial(subprocess.Popen, env={k: v for k, v in os.environ.items() if k != 'KKS_UX'}))
         self.assertEqual(nura.req('GET', '/api/me')['locked_fields'], ['Description', 'Valve type'])
 
         def switch_on():
-            ui.sh('am', 'broadcast', '-f', '32', '-a', 'kks.explorer.DEBUG_UX', '-p', PKG, '--es', 'on', 'admin-fields')
+            if debuggable:     # (no switch named: as released; clears any left from before)
+                ui.sh('am', 'broadcast', '-f', '32', '-a', 'kks.explorer.DEBUG_UX', '-p', PKG, '--es', 'on', '')
         switch_on()
         self.join('nura', 'nura password 1')
         # the member's panel: the line in place of Confirm and Edit description
@@ -2019,8 +2024,12 @@ class Phone(unittest.TestCase):
         ui.find("The drawing's symbol reads: gate valve, motor-operated", exact=True)
         self.assertFalse(ui.present('Confirm type', exact=True))
         self.leave()
-        # a member: Confirm type is a proposal; the panel says it waits and offers no second one
+        # a member, with the switch admin-fields turned off again (the earlier behaviour; test_admin_fields covers the
+        # released one): Confirm type is a proposal; the panel says it waits and offers no second one
+        if not ui.debuggable(PKG):
+            return       # (the switch is set by a debug-only broadcast)
         self.member('vera', 'Vera Valve', 'vera password 1')
+        ui.sh('am', 'broadcast', '-f', '32', '-a', 'kks.explorer.DEBUG_UX', '-p', PKG, '--es', 'on', '-admin-fields')
         self.join('vera', 'vera password 1')
         self.open_tag('11LAB70AA602')
         ui.scroll_to('Valve type: globe valve (from the drawing, unchecked)', exact=True)

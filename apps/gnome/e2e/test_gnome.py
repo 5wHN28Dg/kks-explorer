@@ -15,6 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VENV_PY = os.path.join(HERE, '..', '..', '..', '.venv', 'bin', 'python')   # OpenCV, for the QR video
 INVITE = '{"kks_invite":1,"root":"TEST-ROOT","peer":"TESTPEER","addrs":["192.0.2.1:8421"],"token":"camera-test","plant":"Camera test"}'
 SERVER = sys.argv[2] if len(sys.argv) > 2 else '/tmp/kkslinux/kks_server'
+# The switch admin-fields is on as released (only an admin or the manager sets descriptions and valve types, core
+# fieldrules). The rest of this suite drives members through the earlier behaviour, so its server and apps run with it
+# turned off again (KKS_UX=-admin-fields); the admin-fields test turns it on in the apps (KKS_UX='', as released).
+os.environ.setdefault('KKS_UX', '-admin-fields')
 IMPORTER = sys.argv[3] if len(sys.argv) > 3 else '/tmp/kksimp/kks_import'
 SHOTS = os.environ.get('KKS_SHOTS', '/tmp/kks-gnome-shots')
 del sys.argv[1:]
@@ -2947,7 +2951,7 @@ class Coverage(Plant):
 
 class AdminFields(Plant):
     """Only an admin or the manager changes descriptions and valve types (core fieldrules, the switch admin-fields,
-    KKS_UX=admin-fields in the app; the server's switch stays off): on a server of its own. Switched off, a member's
+    on as released in the app, KKS_UX=''; the suite's server has it off): on a server of its own. Switched off, a member's
     panel offers Confirm and Edit as before. Switched on, the member's panel has, in place of Confirm and Edit
     (description) and Confirm type / Correct type (valve type), the line that says who can and where the rest goes;
     the Edit form keeps the Valve type field as it is and refuses a new Valve type field at the fields; the manager's
@@ -3011,7 +3015,7 @@ class AdminFields(Plant):
 
     def test_member(self):
         # switched off: the member's panel as before
-        off = self.start_app('adminf-off', KKS_UX='')
+        off = self.start_app('adminf-off', KKS_UX='-admin-fields')
         self.join(off, 'tom', 'tom password 1')
         self.open_tag(off, self.DRAFT)
         atspi.find(off, 'button', name='Confirm description', timeout=15)
@@ -3019,8 +3023,8 @@ class AdminFields(Plant):
         self.assertEqual(atspi.find_all(off, 'label', name=self.WHY), [])
         self.apps[-1].terminate()
         self.apps[-1].wait(5)
-        # switched on
-        a = self.start_app('adminf-member', KKS_UX='admin-fields', KKS_SYNC_EVERY='2000')
+        # switched on (as released)
+        a = self.start_app('adminf-member', KKS_UX='', KKS_SYNC_EVERY='2000')
         self.join(a, 'tom', 'tom password 1')
         self.open_tag(a, self.DRAFT)
         atspi.find(a, 'label', name='Draft description (unchecked)', timeout=15)
@@ -3070,7 +3074,7 @@ class AdminFields(Plant):
         self.assertEqual(self.criticals('adminf-member'), [])
 
     def test_zmanager(self):
-        a = self.start_app('adminf-boss', KKS_UX='admin-fields', KKS_SYNC_EVERY='2000')
+        a = self.start_app('adminf-boss', KKS_UX='', KKS_SYNC_EVERY='2000')
         self.join(a)
         # the manager's own panel: Confirm and Edit as before
         self.open_tag(a, self.DRAFT)

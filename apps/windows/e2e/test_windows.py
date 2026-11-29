@@ -13,6 +13,10 @@ VM = sys.argv[1] if len(sys.argv) > 1 else '192.168.122.181'
 APP = sys.argv[2] if len(sys.argv) > 2 else '/tmp/kkswin/Walkdown.exe'
 DRIVER = sys.argv[3] if len(sys.argv) > 3 else '/tmp/kkswin/uiadrive.exe'
 SERVER = sys.argv[4] if len(sys.argv) > 4 else '/tmp/kkslinux/kks_server'
+# The switch admin-fields is on as released (only an admin or the manager sets descriptions and valve types, core
+# fieldrules). The rest of this suite drives members through the earlier behaviour, so its server (here) runs with it
+# turned off again (KKS_UX=-admin-fields); the admin-fields test turns it on in the app (no KKS_UX, as released).
+os.environ.setdefault('KKS_UX', '-admin-fields')
 IMPORTER = sys.argv[5] if len(sys.argv) > 5 else '/tmp/kksimp/kks_import'
 # KKS_LAPTOP=1: a real Windows machine on the LAN (apps/windows/README.md, "A real (borrowed) Windows laptop"): this
 # machine's ports stay closed to the LAN, so the server's sync port reaches it through an SSH reverse tunnel (the app
@@ -1518,7 +1522,7 @@ class Windows(unittest.TestCase):
 
     def test_description_admin_fields(self):
         """only an admin or the manager changes descriptions and valve types (core fieldrules, the switch admin-fields:
-        KKS_UX=admin-fields in the app; the server's own switch stays off). A member's panel has, in place of Confirm
+        on as released in the app; the suite's server has it off, KKS_UX=-admin-fields). A member's panel has, in place of Confirm
         and Edit (description) and Confirm valve type, the line that says who can and where the rest goes; the Edit
         form keeps the Valve type field as it is and refuses a new Valve type field at the fields, sending nothing.
         The manager's Approvals marks the member's earlier description proposal (its reason, no Approve, Reject still
@@ -1557,7 +1561,7 @@ class Windows(unittest.TestCase):
             {'k': 'Description', 'v': 'Behind pump B, ask the shift'}]}, 'base': {'custom': []}}})
         self.assertEqual(r.get('status'), 'pending', r)
         pid = r['id']
-        on = {'KKS_UX': 'admin-fields'}
+        on = {}       # (as released: switched on)
         # the member
         self.check('afjoin.uia', ['click\tJoin through a server', 'set\tServer address\t%s:%d' % (HOST, self.sport),
                                   'set\tUsername\ttara', 'set\tPassword\ttara password 1', 'click\tJoin',

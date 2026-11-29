@@ -6,7 +6,7 @@ person's value instead; then the panel shows the confirmed type (and what the dr
 engine works on codes of its own (the server is shared).
   /path/to/venv-with-playwright/bin/python platform/linux/e2e/test_web_valve.py [unittest arguments]
 $KKS_SERVER names the build (default /tmp/kkslinux/kks_server); screenshots go to $KKS_SHOTS (default /tmp/kks-web-shots)."""
-import json, os, re, shutil, subprocess, sys, tempfile, unittest
+import functools, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -67,7 +67,10 @@ class WebValve(unittest.TestCase):
                'storage_key_file': os.path.join(cls.dir, 'storage.key'), 'plant_dir': os.path.join(cls.dir, 'plant-data'),
                'backup_dir': os.path.join(cls.dir, 'backups')}
         cls.cfg = os.path.join(cls.dir, 'config.json')
-        cls.server, setup = start_server(SERVER, cls.dir, cfg)
+        # switched off (KKS_UX=-admin-fields): a member here still confirms descriptions and valve types, the earlier
+        # behaviour this test covers; test_web_admin_fields covers the released one (only an admin or the manager)
+        cls.server, setup = start_server(SERVER, cls.dir, cfg, popen=functools.partial(
+            subprocess.Popen, env={k: v for k, v in os.environ.items() if k != 'KKS_UX'} | {'KKS_UX': '-admin-fields'}))
         cls.port = cfg['port']
         cls.addClassCleanup(cls.stop)   # runs even when setUpClass fails below (tearDownClass doesn't)
         cls.base = 'http://127.0.0.1:%d' % cls.port

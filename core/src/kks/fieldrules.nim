@@ -12,7 +12,10 @@ from model import DescriptionKey, ValveTypeKey
 
 const
   AdminFieldsSwitch* = "admin-fields"
-  CoreUxOn*: seq[string] = @[]      ## the core's switched changes a release has turned on
+  CoreUxOn*: seq[string] = @["admin-fields"]
+    ## the core's switched changes a release has turned on (admin-fields: the owner's standing pre-approval of owner
+    ## checks, 2026-11-29); "-name" in the platform's switches turns one off again (tests of the earlier behaviour, or
+    ## going back without a release)
   AdminFieldKeys* = [DescriptionKey, ValveTypeKey]
     ## the equipment custom fields only an admin or the manager sets while the switch is on
   AdminFieldsWhy* = "Only an admin or the manager can change descriptions and valve types. " &
@@ -21,15 +24,18 @@ const
   AdminFieldsApproveWhy* = "Members can no longer change descriptions and valve types: reject this proposal."
     ## an approve of such a proposal, refused
 
-var adminFieldsSwitched = false
+var adminFieldsSwitched = AdminFieldsSwitch in CoreUxOn
 
 proc setCoreUx*(names: openArray[string]) =
-  ## the switches the platform has turned on (KKS_UX=name[,name…], Android's Ux): names the core doesn't know are ignored
-  adminFieldsSwitched = false
+  ## the switches the platform has turned on (KKS_UX=name[,name…], Android's Ux) on top of CoreUxOn; "-name" turns one
+  ## off. Names the core doesn't know are ignored
+  adminFieldsSwitched = AdminFieldsSwitch in CoreUxOn
   for n in names:
     if n == AdminFieldsSwitch: adminFieldsSwitched = true
+  for n in names:
+    if n == "-" & AdminFieldsSwitch: adminFieldsSwitched = false
 
-proc adminFieldsOn*(): bool = AdminFieldsSwitch in CoreUxOn or adminFieldsSwitched
+proc adminFieldsOn*(): bool = adminFieldsSwitched
 
 proc staffRole*(role: string): bool = role in ["admin", "manager"]
 

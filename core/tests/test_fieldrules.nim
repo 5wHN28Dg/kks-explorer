@@ -72,7 +72,7 @@ suite "descriptions and valve types: only an admin or the manager (switch admin-
     check subs.len == 1
     subs[0]
 
-  setup: setCoreUx([])
+  setup: setCoreUx(["-admin-fields"])        # (off: the earlier behaviour; "-name" turns a released switch off)
   teardown: setCoreUx([])
 
   test "off: a member's description change is a proposal, as before; /api/me locks nothing":
@@ -221,7 +221,7 @@ suite "descriptions and valve types: the panel's view says who may edit":
     result.state = j("""{"equipment":{}}""")
     result.merge()
   let m = plant()
-  setup: setCoreUx([])
+  setup: setCoreUx(["-admin-fields"])        # (off: the earlier behaviour; "-name" turns a released switch off)
   teardown: setCoreUx([])
 
   test "off: every role may edit, nothing is locked":
@@ -240,5 +240,14 @@ suite "descriptions and valve types: the panel's view says who may edit":
     for role in ["admin", "manager"]:
       let v = tagView(m, "a:1", role)
       check v["description"]["editable"].b and v["valve_type"]["editable"].b and v["locked_fields"].len == 0
-    setCoreUx(["something-else"])
+    setCoreUx(["-admin-fields", "something-else"])
     check tagView(m, "a:1", "user")["description"]["editable"].b
+
+  test "released: on with no switches named, off only by -admin-fields":
+    setCoreUx([])
+    check adminFieldsOn() and not mayEditAdminFields("user") and mayEditAdminFields("admin")
+    check not tagView(m, "a:1", "user")["description"]["editable"].b
+    setCoreUx(["something-else"])
+    check adminFieldsOn()
+    setCoreUx(["admin-fields", "-admin-fields"])
+    check not adminFieldsOn()

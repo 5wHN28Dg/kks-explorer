@@ -24,7 +24,10 @@ object Ux {
         name in (ctx.getSharedPreferences("ux", Context.MODE_PRIVATE).getString("on", "") ?: "").split(',')
     /** the switches the core reads itself (core fieldrules): handed to it at start (Core.open, /native/ux) */
     val CORE = listOf("admin-fields")
-    fun coreOn(ctx: Context): List<String> = CORE.filter { on(ctx, it) }
+    /** the core's own switches as the core reads them: on ones by name, and "-name" for one turned off again (a debug
+     *  build's DEBUG_UX `on` or -PkksUx listing "-name": tests of the earlier behaviour); the core turns on what its
+     *  release lists (CoreUxOn) by itself */
+    fun coreOn(ctx: Context): List<String> = CORE.filter { on(ctx, it) } + CORE.filter { on(ctx, "-$it") }.map { "-$it" }
 }
 
 /** The offline state and the changes waiting to be sent (#372, PROTOCOL-v2 §15c): the same words as the desktop apps
