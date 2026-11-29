@@ -1,7 +1,7 @@
-"""index.html's phone header (#367; the 'phone-header' switch until the owner's check) in all three engines, against the
+"""index.html's phone header (#367; on by default since the owner's check, #485) in all three engines, against the
 Nim server with test_web_systems.py's synthetic plant:
-  - switched off (the default), the header is exactly main's: the same controls in the same order, no More;
-  - switched on, at every phone size (320 and 412 px wide, a phone turned sideways, 200 % zoom of a laptop and of a
+  - on by default: a fresh browser at a phone's width gets it without any ?ux=, and ?ux= can't turn it off;
+  - at every phone size (320 and 412 px wide, a phone turned sideways, 200 % zoom of a laptop and of a
     phone) search, the sheet, Review and More are at least 48 x 48 CSS px, don't overlap, nothing is wider than the
     window, and the sync state shows; every other control is in More's menu, each 48 px tall, reachable in the window
     (the menu scrolls); on a wide window the header is the desktop's again;
@@ -37,7 +37,7 @@ FOCUSED = "document.activeElement && (document.activeElement.id || document.acti
 class WebPhoneHeader(tws.WebSystems):
     """the server and plant of test_web_systems (its setUpClass), these tests instead of its own"""
 
-    def page_at(self, browser, w, h, scale, switch, cls=False):
+    def page_at(self, browser, w, h, scale, cls=False):
         ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=scale)
         ctx.add_init_script(CSP_WATCH)
         if cls:
@@ -50,8 +50,9 @@ class WebPhoneHeader(tws.WebSystems):
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(self.base + ('/?ux=phone-header' if switch else '/'))
+        page.goto(self.base + '/')   # (no ?ux=: the phone header is the default)
         page.wait_for_function("() => typeof TAGS !== 'undefined' && TAGS.length === 8 && typeof cur !== 'undefined' && cur", timeout=30000)
+        self.assertIsNone(page.evaluate("localStorage.getItem('kks-ux')"))
         return ctx, page, errors
 
     def check_size(self, page, label, w, h):
@@ -397,18 +398,9 @@ class WebPhoneHeader(tws.WebSystems):
     def run_engine(self, name):
         with sync_playwright() as p:
             browser = getattr(p, name).launch()
-            # switched off: main's header at a phone's size and on a desktop
-            for w, h in ((412, 846), (1200, 800)):
-                ctx, page, errors = self.page_at(browser, w, h, 1, False)
-                self.assertEqual(page.evaluate(ORDER), DESKTOP, f'{name} off {w}')
-                self.assertEqual(page.locator('#moreBtn').count(), 0)
-                self.assertFalse(page.evaluate("document.querySelector('header').classList.contains('phonehead')"))
-                page.screenshot(path=os.path.join(SHOTS, f'phone-header-off-{w}-{name}.png'))
-                ctx.close()
-                self.assertEqual(errors, [], name)
-            # switched on: every phone size
+            # every phone size, by default
             for label, w, h, scale in SIZES:
-                ctx, page, errors = self.page_at(browser, w, h, scale, True)
+                ctx, page, errors = self.page_at(browser, w, h, scale)
                 self.check_size(page, f'{label}-{name}', w, h)
                 if label in ('320', '412-200'):
                     self.more_place(page, f'{label}-{name}', w)
@@ -437,35 +429,29 @@ class WebPhoneHeader(tws.WebSystems):
                     page.set_viewport_size({'width': 412, 'height': 846})
                     page.wait_for_function("() => document.querySelector('header').classList.contains('phonehead')")
                     self.check_size(page, f'{label}-again-{name}', 412, 846)
-                    # the switch stays on in this browser after a reload without ?ux=, and goes with ?ux=
-                    page.goto(self.base + '/')
-                    page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
-                    self.assertEqual(page.locator('#moreBtn').count(), 1, name)
-                    self.assertEqual(page.evaluate("location.search"), '')
-                    page.goto(self.base + '/?ux=phone-header,something-else')
-                    page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
-                    self.assertEqual(page.evaluate("localStorage.getItem('kks-ux')"), 'phone-header', 'only known switches are kept')
-                    page.goto(self.base + '/?ux=')
-                    page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
-                    self.assertEqual(page.locator('#moreBtn').count(), 0, name)
+                    # ?ux= (for trying switched changes) can't turn the released phone header off, and keeps only
+                    # the names of switches still waiting (none now); the page's address loses it
+                    for q in ('?ux=', '?ux=phone-header,something-else'):
+                        page.goto(self.base + '/' + q)
+                        page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
+                        self.assertEqual(page.locator('#moreBtn').count(), 1, f'{name} {q}')
+                        self.assertEqual(page.evaluate("location.search"), '', q)
+                        self.assertEqual(page.evaluate("localStorage.getItem('kks-ux')"), '', 'only known switches are kept')
                 ctx.close()
                 self.assertEqual(errors, [], f'{label}-{name}')
-            # layout shift while the page loads (Chromium measures it): main's phone page already shifts by about
-            # 0.3 (the header filling in after the scripts run, a pre-existing fail with its own issue); switched on it
-            # must not shift more than switched off
+            # layout shift while the page loads (Chromium measures it): the old phone page shifted by 0.2980 (the
+            # header filling in after the scripts run, a pre-existing fail with its own issue; measured with the switch
+            # off in #481's evidence, refs/ux-evidence/pr-481 phone-header-cls.txt); the phone header must not shift more
             if name == 'chromium':
-                got = {}
-                for sw in (False, True):
-                    ctx, page, errors = self.page_at(browser, 412, 846, 2.625, sw, cls=True)
-                    page.wait_for_timeout(1500)
-                    got[sw] = (page.evaluate("window.__cls"), page.evaluate("JSON.stringify(window.__shifts || [])"))
-                    ctx.close()
+                ctx, page, errors = self.page_at(browser, 412, 846, 2.625, cls=True)
+                page.wait_for_timeout(1500)
+                v, shifts = page.evaluate("window.__cls"), page.evaluate("JSON.stringify(window.__shifts || [])")
+                ctx.close()
                 with open(os.path.join(SHOTS, 'phone-header-cls.txt'), 'w') as f:
-                    for sw, (v, shifts) in got.items():
-                        f.write(f'412 x 846, Chromium, switch {"on" if sw else "off"}: CLS {v:.4f}; shifts {shifts}\n')
-                self.assertLessEqual(got[True][0], got[False][0] + 0.001, 'the phone header shifts more than main')
-            # switched on, a desktop window: main's header
-            ctx, page, errors = self.page_at(browser, 1200, 800, 1, True)
+                    f.write(f'412 x 846, Chromium: CLS {v:.4f}; shifts {shifts}\n')
+                self.assertLessEqual(v, 0.2980 + 0.001, 'the phone header shifts more than the old phone page')
+            # a desktop window: the desktop's header
+            ctx, page, errors = self.page_at(browser, 1200, 800, 1)
             self.assertEqual(page.evaluate(ORDER), DESKTOP, name)
             self.assertEqual(page.locator('#moreBtn').count(), 0)
             ctx.close()
