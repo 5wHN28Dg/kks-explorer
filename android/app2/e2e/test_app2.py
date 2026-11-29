@@ -2943,6 +2943,69 @@ class Phone(unittest.TestCase):
         ui.find('Online', exact=True, timeout=60)
         evidence('offline-state-back')
 
+    def test_sheet_search(self):
+        """the sheet list's filter (switch sheet-search, the debug DEBUG_UX broadcast; core views.sheetsView through
+        /native/sheets?q=): "Filter sheets" at the top of the drawer with its count, the words in any case, a
+        three-letter system code finding the sheets with its tags (the row says so), a sentence when nothing matches,
+        Clear, a row opening its sheet, the keyboard's Search key opening the first one, Back closing the drawer with
+        the filter kept for the next time"""
+        if not ui.debuggable(PKG):
+            self.skipTest('the switch is set by a debug-only broadcast')
+        ui.sh('am', 'broadcast', '-f', '32', '-a', 'kks.explorer.DEBUG_UX', '-p', PKG, '--es', 'on', 'sheet-search')
+        self.import_sheet('second', 'Second sheet')
+        self.join()
+        # (the drawing's own title says the sheet shown too: rows are counted against it)
+        count = lambda t: sum(1 for n in ui.nodes() if ui.label(n) == t)
+        ui.tap('Sheets', exact=True)
+        ui.find('2 sheets', exact=True, timeout=15)
+        ui.find('Filter sheets', exact=True)
+        samples, seconds = count('Sample sheet'), count('Second sheet')
+        self.assertGreaterEqual(seconds, 1)
+        evidence('sheet-search-all')
+        ui.type_into('Filter sheets', 'SECOND', clear=True)
+        ui.find('1 of 2 sheets', exact=True, timeout=10)
+        self.assertEqual((count('Sample sheet'), count('Second sheet')), (samples - 1, seconds), 'the rows do not follow the filter')
+        evidence('sheet-search-filtered')
+        ui.type_into('Filter sheets', 'lab', clear=True)          # 11LAB70AA500 is on the sample sheet only
+        ui.find('1 tag · has LAB tags', exact=True, timeout=10)
+        self.assertEqual((count('Sample sheet'), count('Second sheet')), (samples, seconds - 1))
+        ui.type_into('Filter sheets', 'xyz', clear=True)
+        ui.find('No sheet matches “xyz”. Try part of the name, or a system code like LAB.', exact=True, timeout=10)
+        ui.find('0 of 2 sheets', exact=True)
+        evidence('sheet-search-empty')
+        ui.tap('Clear the filter', exact=True)
+        ui.find('2 sheets', exact=True, timeout=10)
+        # a row opens its sheet and the drawer closes
+        ui.type_into('Filter sheets', 'second', clear=True)
+        ui.find('1 of 2 sheets', exact=True, timeout=10)
+        ui.tap('Second sheet', exact=True)
+        for _ in range(20):
+            if not ui.present('Filter sheets', exact=True):
+                break
+            time.sleep(0.5)
+        self.assertFalse(ui.present('Filter sheets', exact=True), 'the drawer stayed open')
+        ui.find('Second sheet', exact=True, timeout=15)
+        # Back closes the drawer; the filter is kept for the next time
+        ui.tap('Sheets', exact=True)
+        ui.find('1 of 2 sheets', exact=True, timeout=10)
+        ui.sh('input', 'keyevent', '4')
+        for _ in range(20):
+            if not ui.present('Filter sheets', exact=True):
+                break
+            time.sleep(0.5)
+        self.assertFalse(ui.present('Filter sheets', exact=True), 'Back left the drawer open')
+        # the keyboard's Search key opens the first sheet listed
+        ui.tap('Sheets', exact=True)
+        ui.type_into('Filter sheets', 'sample', clear=True)
+        ui.find('1 of 2 sheets', exact=True, timeout=10)
+        ui.sh('input', 'keyevent', '66')
+        for _ in range(20):
+            if not ui.present('Filter sheets', exact=True):
+                break
+            time.sleep(0.5)
+        self.assertFalse(ui.present('Filter sheets', exact=True), 'Search did not open the first sheet')
+        ui.find('Sample sheet', exact=True, timeout=15)
+
     def test_member_pages(self):
         """requests 6, 9 and 10 as a member: the leaderboard; Updates on Manage's top level (not in Account); My
         proposals filtered by status and grouped by code"""
@@ -2998,7 +3061,7 @@ PARTS = (('member_pages', 'coverage', 'multi_across', 'multi', 'floor_kept_when_
          ('systems', 'diagnostics', 'dark', 'photo_queue', 'photos', 'courses', 'about', 'description_and_credit', 'app_links'),
          ('hide_removed', 'position_required', 'approvals_grouped', 'floor_first', 'links_and_valve',
           'flow', 'course_figures', 'photo_marks'),
-         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state'))
+         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state', 'sheet_search'))
 
 if __name__ == '__main__':
     tests = sorted(n[5:] for n in dir(Phone) if n.startswith('test_'))

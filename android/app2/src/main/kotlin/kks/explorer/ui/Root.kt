@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,10 +72,18 @@ fun Root() {
 
 data class SheetInfo(val id: String, val name: String, val scale: Float, val levels: Int, val tags: Int, val review: Int, val notes: List<String>)
 
-fun sheets(): List<SheetInfo> = call("GET", "/native/sheets").json.optJSONArray("sheets").objects().map {
-    SheetInfo(it.getString("id"), it.getString("name"), it.optDouble("scale", 2.0).toFloat(), it.optInt("levels"), it.optInt("tags"), it.optInt("review"),
-        it.optJSONArray("notes")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } } ?: emptyList())
-}
+fun sheets(): List<SheetInfo> = sheetsFound("").map { it.first }
+
+/** the sheet list's filter (core views.sheetsView, the 'sheet-search' switch): every word in the name or id, or a
+ *  three-letter system code of the sheet's tags; each sheet with the system codes it was found by ("via") */
+fun sheetsFound(q: String): List<Pair<SheetInfo, List<String>>> =
+    call("GET", "/native/sheets", query = if (q.isBlank()) emptyMap() else mapOf("q" to q)).json.optJSONArray("sheets").objects().map {
+        SheetInfo(it.getString("id"), it.getString("name"), it.optDouble("scale", 2.0).toFloat(), it.optInt("levels"), it.optInt("tags"), it.optInt("review"),
+            it.optJSONArray("notes")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } } ?: emptyList()) to
+            (it.optJSONArray("via")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } } ?: emptyList())
+    }
+
+fun sheetsWord(n: Int) = if (n == 1) "1 sheet" else "$n sheets"
 
 fun tagBoxes(sheet: String, scale: Float): List<SheetView.TagBox> = call("GET", "/native/tags", query = mapOf("sheet" to sheet)).json.optJSONArray("tags").objects().map {
     SheetView.TagBox(it.getString("id"), it.getDouble("x0").toFloat(), it.getDouble("y0").toFloat(), it.getDouble("x1").toFloat(),
@@ -289,6 +298,7 @@ private fun Drawings(ui: Ui, snack: SnackbarHostState) {
     // (saved: turning the phone or the app stopped in the background keeps them, #366)
     var query by rememberSaveable { mutableStateOf("") }
     var drawer by rememberSaveable { mutableStateOf(false) }
+    var sheetQ by rememberSaveable { mutableStateOf("") }     // the sheet list's filter: kept while the drawer is shut
     var floorMenu by remember { mutableStateOf(false) }
     var notesOpen by remember { mutableStateOf(false) }
     var systemsOpen by remember { mutableStateOf(false) }
@@ -580,11 +590,36 @@ private fun Drawings(ui: Ui, snack: SnackbarHostState) {
                 }
             }
             if (drawer) Surface(tonalElevation = 6.dp, modifier = Modifier.fillMaxHeight().width(300.dp).align(Alignment.CenterStart)) {
-                LazyColumn {
-                    item { Text("Sheets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp)) }
-                    items(list) { s ->
-                        ListItem(headlineContent = { Text(s.name) }, supportingContent = { Text("${s.tags} tags" + if (s.review > 0) ", ${s.review} to review" else "") },
-                            modifier = Modifier.clickable { drawer = false; leavePanel { ui.sheet = s.id; ui.selected = "" } })
+                // the filter (the 'sheet-search' switch until the owner's check, UI and UX policy 8.5): the core's
+                // sheetsView with the words typed; the count is read out by TalkBack as it changes, the focus stays
+                val filtering = Ux.on(ctx, "sheet-search")
+                val q = if (filtering) sheetQ.trim() else ""
+                val shown = remember(q, rev) { if (q.isEmpty()) list.map { it to emptyList<String>() } else sheetsFound(q) }
+                val open: (SheetInfo) -> Unit = { s -> drawer = false; leavePanel { ui.sheet = s.id; ui.selected = "" } }
+                Column {
+                    Text("Sheets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                    if (filtering) {
+                        OutlinedTextField(sheetQ, { sheetQ = it }, label = { Text("Filter sheets") }, placeholder = { Text("Name or system code, e.g. LAB") },
+                            singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { shown.firstOrNull()?.let { open(it.first) } }),
+                            trailingIcon = if (sheetQ.isNotEmpty()) ({
+                                IconButton(onClick = { sheetQ = "" }) { Icon(Glyphs.CLOSE, contentDescription = "Clear the filter") }
+                            }) else null,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        Text(if (q.isEmpty()) sheetsWord(list.size) else "${shown.size} of ${sheetsWord(list.size)}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                        if (q.isNotEmpty() && shown.isEmpty())
+                            Text("No sheet matches “$q”. Try part of the name, or a system code like LAB.", Modifier.padding(16.dp))
+                    }
+                    LazyColumn(Modifier.weight(1f)) {
+                        items(shown, key = { it.first.id }) { (s, via) ->
+                            ListItem(headlineContent = { Text(s.name) },
+                                supportingContent = { Text((if (s.tags == 1) "1 tag" else "${s.tags} tags") + (if (s.review > 0) ", ${s.review} to review" else "") +
+                                    (if (via.isNotEmpty()) " · has ${via.joinToString(" and ")} tags" else "")) },
+                                modifier = Modifier.clickable(onClickLabel = "Open ${s.name}") { open(s) })
+                        }
                     }
                 }
             }
