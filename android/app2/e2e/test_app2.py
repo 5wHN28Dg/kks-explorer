@@ -2954,9 +2954,11 @@ class Phone(unittest.TestCase):
         self.join()
         ux('--el', 'offline_after', '6')
         ui.find('Online', exact=True, timeout=60)
+        ux('--ei', 'waiting', '0')                    # (the line says the state alone, whatever the app wrote meanwhile)
         self.server.send_signal(signal.SIGSTOP)
         self.addCleanup(self.server.send_signal, signal.SIGCONT)
-        ui.find('Offline', exact=True, timeout=60)
+        # (a round to a stopped server ends only at its timeout: as long as test_offline_state allows, about 3 minutes)
+        ui.find('Offline', exact=True, timeout=180)
         scale = ui.sh('settings', 'get', 'system', 'font_scale').strip().replace('null', '') or '1.0'
         self.addCleanup(ui.sh, 'settings', 'put', 'system', 'font_scale', scale)
         self.addCleanup(ui.sh, 'wm', 'size', 'reset')
