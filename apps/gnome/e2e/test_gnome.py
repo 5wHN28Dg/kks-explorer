@@ -201,7 +201,16 @@ class Plant(unittest.TestCase):
             self.assertTrue(how, 'no "How?" to press on the join form')
             atspi.click(how[0])
             atspi.find(a, 'label', contains='kks-server reset-password --user NAME')
+            # its open state given to a screen reader, and a second press closes it again
+            expanded = lambda: how[0].get_state_set().contains(Atspi.StateType.EXPANDED)
+            self.assertTrue(expanded(), '"How?" opened, but a screen reader is not told it is expanded')
             self.evidence(a, 'join-server-how')
+            atspi.click(how[0])
+            for _ in range(50):
+                if not expanded():
+                    break
+                time.sleep(0.1)
+            self.assertFalse(expanded(), 'a second press on "How?" did not close it')
         atspi.set_text(atspi.find(a, 'text', name='Server address'), f'127.0.0.1:{self.sport}')
         atspi.set_text(atspi.find(a, 'text', name='Username'), user)
         atspi.set_text(atspi.find(a, 'password text', name='Password'), password)
