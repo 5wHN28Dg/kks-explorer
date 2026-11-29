@@ -67,7 +67,7 @@ func _meters(tree: SceneTree) -> Array:
 	# nothing on the transmitter yet: every meter "—", the communicator "No device found"
 	var t: Dictionary = texts.call()
 	for id in ["cpt2_dmm", "cpt2_clamp1", "cpt2_clamp2", "cpt2_ohm"]:
-		if t[id] != w.NOT_CONNECTED:
+		if t[id] != "—":
 			p.append("%s not connected shows %s, not —" % [id, t[id]])
 	for id in ["cpt2_pv", "cpt2_status", "cpt2_ao"]:
 		if t[id] != "No device found":
@@ -81,7 +81,7 @@ func _meters(tree: SceneTree) -> Array:
 	if not t["cpt2_dmm"].ends_with(" mA") or t["cpt2_dmm"] == "0.00 mA":
 		p.append("the multimeter on the test terminals shows %s" % t["cpt2_dmm"])
 	for id in ["cpt2_clamp1", "cpt2_clamp2", "cpt2_ohm"]:
-		if t[id] != w.NOT_CONNECTED:
+		if t[id] != "—":
 			p.append("%s not on the loop shows %s beside the multimeter's %s" % [id, t[id], t["cpt2_dmm"]])
 	if t["cpt2_status"] != "No fault reported":
 		p.append("the device status of a sound transmitter shows %s" % t["cpt2_status"])

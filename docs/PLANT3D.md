@@ -1132,7 +1132,8 @@ special-cased: the engine answers from the model.
 (`forward_ref` otherwise, as for a stateless node) and a hold whose `when` stays false is its input exactly; `when` is
 read as the previous step left it, like any stateful node's input. At step 0 a hold takes its `init` (the scenario's
 wins over its own) or, without one, its input's step 0 value, evaluated in order with the stateless nodes. A
-transmitter whose root valve is shut holds its last reading; the content reads `<isolation>_complete` as `when`. A
+transmitter whose channel is isolated holds its last reading on the screens (the first train's are isolated on the
+signal side, the channel inhibited: docs/plant3d/REALISM.md §2.25); the content reads `<isolation>_complete` as `when`. A
 `hold` key where format 1 is read (a version 1 model file, a version 1 plant's scenario) gets format 1's code: beside
 another node kind `unknown_key`, alone `bad_kind`. **Voting:** an isolated channel of a 2-out-of-3 trip votes *tripped*, so the trip
 runs 1-out-of-2 on the other two (the usual safe choice: a second fault trips the machine rather than hiding a
