@@ -62,3 +62,5 @@ afefa26078369b8141af06f6bcb18a64faf5147f0214bf9c9ee4c204eef27e23  flash-notice-2
 0f268e424941ad58ed10fc40d4d80c12172f2a2347912c11a4bd53a3e5e3e3a8  flash-notice-2220x1080-100-first-ticked.png
 f146a8948aca7e52fd42adf6dad7277d61eace914c71748dfe171b44f96d800f  scripts/flash_notice_shots.gd
 bf7b6507bc96c9832486a094c87cba80186b3042b94785444001636d2bc37324  shots.log
+
+c0267b3e/: shots after the review fixes (c09e7fd2) and the switch-on, 2026-11-29: the notice at 1280x720 (100/150/200 %) and at the phone scale (window 1600x863: the offscreen display gave no larger), the settings row "About flashing light", the notice from Settings, About, at the default UI size, the phone scale and 200 %. Synthetic settings only.
