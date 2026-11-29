@@ -32,7 +32,9 @@ on Windows 10 and 11?
   drawn whole at `NM_CUSTOMDRAW`; an empty field's hint too (its default grey is about 3:1 on the dark field).
 - **The title bar**: `DWMWA_USE_IMMERSIVE_DARK_MODE` (20, then 19 for Windows 10 before 20H1, ignored where unknown).
 - **Scroll bars**: `SetWindowTheme(…, "DarkMode_Explorer")`. Risk: the name goes; fallback: light scroll bars, nothing
-  else changes.
+  else changes. A list box takes it only when the app draws its rows: on Windows 11 26H2 the theme drew a plain list
+  box's selected row white with white text (#506's review), so under the switch every list's rows, the selection
+  included, are owner-drawn (`LBS_OWNERDRAWVARIABLE`, ui.nim) and its scroll bar is dark too (#511, 2026-11-29).
 - **Menus**: uxtheme's ordinals 135, 133 and 136, only on Windows builds 17763 to 29999 (`kks_theme_menus_known`), looked
   up with `GetProcAddress` (absent: nothing called). Risk: a future build gives an ordinal another meaning; the build
   range keeps unknown builds out, and the fallback is light menus. Revisit when a Windows feature update arrives on the

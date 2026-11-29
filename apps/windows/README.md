@@ -51,7 +51,10 @@ which the `config.nims` of core/, platform/linux/, platform/windows/ and apps/wi
     check boxes and radio buttons drawn at `NM_CUSTOMDRAW`, edges at `WM_NCPAINT`, rich text, the status line), the
     title bar (DWM), scroll bars and menus (decision 0078), course pages and figures, and its own dialog for
     questions (the task dialog stays light); followed while the app runs (`WM_SETTINGCHANGE` and once a second); a
-    contrast theme wins. Switched off, nothing is subclassed or changed (`tests/test_theme.nim`);
+    contrast theme wins. With either switch on, every list's rows are drawn by the app (`ui.nim`, owner-drawn, each
+    row as tall as it needs): the selection in Windows' colours, so the lists take the dark scroll bars too (#511),
+    and at a larger text a row's text wraps instead of ending in an ellipsis (#514). Switched off, nothing is
+    subclassed or changed (`tests/test_theme.nim`);
   - text size (#377, switch `win-text-size`, `KKS_UX=win-text-size`; `ui.nim`): Windows' "Text size" (Settings writes
     `TextScaleFactor`, 100–225 %, and scales the system's message font; the larger is followed) makes the app's fonts
     and every height made for text larger (`tx`, `txp`: fields, buttons, check boxes, list rows, tabs, the status line,

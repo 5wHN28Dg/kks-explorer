@@ -452,12 +452,134 @@ var
 
 var listRows = initTable[HWND, seq[string]]()     ## each list's rows as last put in (updateRows compares)
 
+# ---- lists whose rows the app draws under the switches (#511, #514): with the dark colours a list's rows, its
+# selection included, are drawn here, so the list can take the dark theme for its scroll bar (on Windows 11 26H2 the
+# theme drew a plain list's selected row white, its text white on it, #506's review); with the text size the rows wrap
+# onto as many lines as their text needs at a larger text (an ellipsis cut a search result, #514). Every such list is
+# LBS_OWNERDRAWVARIABLE, each row as tall as it needs. Both switches off: plain list boxes and fixed rows as released.
+type RowLook = object
+  plain: bool                        ## a list that was a plain list box: its rows as one draws them (font-tall)
+  indent: proc (item: int): int      ## a picture list's: where the row's text starts (after its picture), px
+var ownedLists = initTable[HWND, RowLook]()
+
+proc ownedRows*(): bool = themeEnabled() or uxOn(TextSizeSwitch)
+  ## lists made now draw their own rows (either switch on)
+
+proc rowsWrap*(): bool = textScale > 1.0
+  ## rows wrap onto more lines at a text size above 100 % (at 100 % as released: one line)
+
+const
+  LBS_OWNERDRAWVARIABLE = 0x0020'u32
+  DT_EDITCONTROL = 0x2000'u32
+  RowWrap = DT_WORDBREAK or DT_NOPREFIX or DT_EDITCONTROL
+    ## a row's text wraps at its spaces; a word wider than the row is broken rather than cut
+  PlainPad = 2                       ## a plain-looking row's text from its left and right edges (DIP)
+proc SetPropW(h: HWND, name: WideCString, v: pointer): BOOL {.importc, stdcall, header: HG, discardable.}
+proc GetSystemMetricsForDpi(i: int32, d: UINT): int32 {.importc, stdcall, header: HG.}
+
+proc lineOfDc(dc: HDC, text: string, width: int): (int, int) =
+  ## (the text's width on one line, its height wrapped at `width`) in the DC's font
+  let t = newWideCString(if text.len == 0: " " else: text)
+  var one = RECT()
+  discard DrawTextW(dc, t, -1, addr one, DT_CALCRECT or DT_SINGLELINE or DT_NOPREFIX)
+  var wr = RECT(left: 0, top: 0, right: int32(max(10, width)), bottom: 0)
+  discard DrawTextW(dc, t, -1, addr wr, DT_CALCRECT or RowWrap)
+  (int(one.right - one.left), max(int(one.bottom - one.top), int(wr.bottom - wr.top)))
+
+proc lineOf(h: HWND, text: string, width: int): (int, int) =
+  ## the same in the normal font
+  let dc = GetDC(h)
+  let old = SelectObject(dc, fontNormal)
+  result = lineOfDc(dc, text, width)
+  SelectObject(dc, old)
+  ReleaseDC(h, dc)
+
+proc rowInset(look: RowLook, item: int): (int, int) =
+  ## where an owned row's text starts and how much room is kept after it, px
+  if look.plain: (int(px(PlainPad)), int(px(PlainPad)))
+  else: ((if look.indent != nil: look.indent(item) else: int(px(6))), int(px(4)))
+
+proc rowHeight(dc: HDC, look: RowLook, item: int, text: string, width, line: int): int =
+  ## an owned row's height: one line (`line`: a plain row's is its font's, a picture row's 26 DIP at this text size), or
+  ## as tall as its text wrapped at the row's width when the text is larger than at 100 % and wider than the row
+  if not rowsWrap(): return line
+  let (a, b) = rowInset(look, item)
+  let (one, wrapped) = lineOfDc(dc, text, width - a - b)
+  if one <= width - a - b: return line
+  if look.plain: max(line, wrapped) else: max(line, wrapped + int(px(6)))
+
+proc RemovePropW(h: HWND, name: WideCString): pointer {.importc, stdcall, header: HG, discardable.}
+
+proc fitRows*(l: HWND, redraw = true) =
+  ## an owned list's rows each as tall as they need at its width now (after rows came in, a layout, new fonts);
+  ## `redraw`: drawn again at once (else its caller does, with WM_SETREDRAW off around it)
+  if l notin ownedLists: return
+  let look = ownedLists[l]
+  let rows = listRows.getOrDefault(l)
+  var r: RECT
+  GetClientRect(l, addr r)
+  var w = int(r.right)
+  # (measured as if the scroll bar were there: rows that make the list overflow bring it, and none is cut then)
+  if (uint32(GetWindowLongPtrW(l, -16)) and WS_VSCROLL) == 0: w -= int(GetSystemMetricsForDpi(2, UINT(dpi)))   # SM_CXVSCROLL
+  # (the room a row's text leaves at its ends, for the e2e driver's `fits`, which measures each row's text as this does)
+  var most = 0
+  for i in 0 ..< max(1, rows.len):
+    let (a, b) = rowInset(look, i)
+    most = max(most, a + b)
+  SetPropW(l, newWideCString("kksRowInset"), cast[pointer](most))
+  let dc = GetDC(l)
+  let old = SelectObject(dc, fontNormal)
+  let line = if look.plain: lineOfDc(dc, "Ag", 100)[1] else: int(tx(26))
+  var changed = false
+  for i, t in rows:
+    let h = rowHeight(dc, look, i, t, w, line)
+    if SendMessageW(l, 0x01A1'u32, WPARAM(i), 0) != LRESULT(h):      # LB_GETITEMHEIGHT
+      if not changed and redraw: SendMessageW(l, 0x000B'u32, 0, 0)   # WM_SETREDRAW off while they change
+      changed = true
+      SendMessageW(l, 0x01A0'u32, WPARAM(i), LPARAM(h))            # LB_SETITEMHEIGHT
+  SelectObject(dc, old)
+  ReleaseDC(l, dc)
+  if changed and redraw:
+    SendMessageW(l, 0x000B'u32, 1, 0)
+    InvalidateRect(l, nil, 1)
+
+proc plainRowHeight*(h: HWND): int = lineOf(h, "Ag", 100)[1]
+  ## a plain list box's row height in the normal font: what a list drawn as one (drawOwnedPlain) gives each row
+
+proc drawOwnedPlain*(dc: HDC, r: RECT, text: string, selected: bool) =
+  ## a row of a list that was a plain list box: its background (the selection in the system's colours, as a list
+  ## box's), its text from the left in the theme's colours, wrapped when it was measured taller than a line
+  var rr = r
+  if selected: FillRect(dc, addr rr, cast[HBRUSH0](GetSysColorBrush(COLOR_HIGHLIGHT)))
+  else:
+    let b = CreateSolidBrush(themeColor(rSurface))
+    FillRect(dc, addr rr, b)
+    DeleteObject(b)
+  let oldFont = SelectObject(dc, fontNormal)
+  SetBkMode(dc, 1)          # TRANSPARENT
+  SetTextColor(dc, if selected: GetSysColor(COLOR_HIGHLIGHTTEXT) else: themeColor(rText))
+  var tr = RECT(left: r.left + px(PlainPad), top: r.top, right: r.right - px(PlainPad), bottom: r.bottom)
+  let one = lineOfDc(dc, "Ag", 100)[1]
+  discard DrawTextW(dc, newWideCString(text), -1, addr tr,
+                    if int(r.bottom - r.top) > one: RowWrap else: DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX)
+  SelectObject(dc, oldFont)
+
+proc ownPlain(l: HWND) =
+  ## a list made while a switch is on: its rows drawn here, as a plain list box's
+  ownedLists[l] = RowLook(plain: true)
+  ownerDraws[l] = proc (dc: HDC, r: RECT, item: int, selected: bool) =
+    let rows = listRows.getOrDefault(l)
+    if item >= 0 and item < rows.len: drawOwnedPlain(dc, r, rows[item], selected)
+
 proc forgetControl*(h: HWND) =
   ## the control is going (its page is rebuilt or closed, its window destroyed): nothing queued for it runs any more
   ctls.del h
   notifies.del h
   listRows.del h
   ownerDraws.del h
+  if h in ownedLists:
+    RemovePropW(h, newWideCString("kksRowInset"))
+    ownedLists.del h
   tracks.del h
   richH.del h
   richLinks.del h
@@ -559,6 +681,7 @@ proc layout*(p: Page) =
       y += ch - int(tx(26)) + txp(26, 6)
     of ikList:      # (its height is made for a number of rows: it grows with them)
       MoveWindow(it.hwnds[0], x, int32(y), int32(w), tx(it.height), 1)
+      fitRows(it.hwnds[0])         # (with a switch on: its rows measured at its width)
       y += tx(it.height) + px(10)
     of ikSpace:
       y += px(it.height)
@@ -600,7 +723,7 @@ proc relayoutAll() =
     if IsWindow(h) != 0: ps.add p
   for p in ps:
     for it in p.items:
-      if it.kind == ikList and it.hwnds[0] in ownerDraws:
+      if it.kind == ikList and it.hwnds[0] in ownerDraws and it.hwnds[0] notin ownedLists:
         SendMessageW(it.hwnds[0], 0x01A0'u32, 0, LPARAM(tx(26)))           # LB_SETITEMHEIGHT
   if zoomPending:      # (only for a text size change: a scale change keeps the zoom the reader chose, Ctrl+wheel)
     zoomPending = false
@@ -944,9 +1067,14 @@ proc list*(p: Page, rows: seq[string], height = 200, onSelect: proc (i: int) = n
            onActivate: proc (i: int) = nil, openLabel = ""): HWND {.discardable.} =
   ## onActivate runs on double-click and Enter; with openLabel, also from a button below the list (a list item has
   ## no Invoke for UI Automation, and a button is reachable the same way for every user)
-  let (l, _) = control(p.hwnd, "LISTBOX", "", WS_TABSTOP or WS_VSCROLL or LBS_NOTIFY or LBS_NOINTEGRALHEIGHT, WS_EX_CLIENTEDGE)
+  # (with a switch on its rows are drawn here, #511 #514: owner-drawn, each as tall as it needs; off as released)
+  let owned = if ownedRows(): LBS_OWNERDRAWVARIABLE or LBS_HASSTRINGS else: 0'u32
+  let (l, _) = control(p.hwnd, "LISTBOX", "", WS_TABSTOP or WS_VSCROLL or LBS_NOTIFY or LBS_NOINTEGRALHEIGHT or owned,
+                       WS_EX_CLIENTEDGE)
+  if owned != 0: ownPlain(l)
   for r in rows: sendText(l, LB_ADDSTRING, 0, r)
   listRows[l] = rows
+  fitRows(l)
   if onSelect != nil: onSelectList(l, onSelect)
   if onActivate != nil: onActivateList(l, onActivate)
   p.items.add Item(kind: ikList, hwnds: @[l], height: height)
@@ -970,7 +1098,14 @@ proc drawRow*(dc: HDC, r: RECT, text: string, selected: bool, indent: int) =
   SetBkMode(dc, 1)          # TRANSPARENT
   SetTextColor(dc, if selected: GetSysColor(COLOR_HIGHLIGHTTEXT) else: themeColor(rText))
   var tr = RECT(left: r.left + int32(indent), top: r.top, right: r.right - px(4), bottom: r.bottom)
-  discard DrawTextW(dc, newWideCString(text), -1, addr tr, DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX or DT_END_ELLIPSIS)
+  let (one, wrapped) = if rowsWrap(): lineOfDc(dc, text, int(tr.right - tr.left)) else: (0, 0)
+  if one > int(tr.right - tr.left):
+    # (a larger text, the row's text wider than the row: wrapped onto its lines, fitRows made the row tall enough,
+    # in the middle of the row)
+    tr.top = r.top + int32(max(0, (int(r.bottom - r.top) - wrapped) div 2))
+    discard DrawTextW(dc, newWideCString(text), -1, addr tr, RowWrap)
+  else:
+    discard DrawTextW(dc, newWideCString(text), -1, addr tr, DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX or DT_END_ELLIPSIS)
   SelectObject(dc, oldFont)  # the DC goes back as it came (WM_DRAWITEM)
 
 proc CreatePen(style, width: int32, c: DWORD): HGDIOBJ {.importc, stdcall, header: HG.}
@@ -1048,13 +1183,17 @@ proc drawPhotoMark*(dc: HDC, r: RECT, photos: string, selected: bool) =
   DeleteObject(fill)
 
 proc pictureList*(p: Page, rows: seq[string], draw: OwnerDraw, height = 200, onActivate: proc (i: int) = nil,
-                  openLabel = ""): HWND {.discardable.} =
-  ## a list whose rows `draw` paints (a small picture, then drawRow); the rows' strings stay its UI Automation names
+                  openLabel = "", indent: proc (item: int): int = nil): HWND {.discardable.} =
+  ## a list whose rows `draw` paints (a small picture, then drawRow from `indent` px, 6 DIP if none); the rows' strings
+  ## stay its UI Automation names. With a switch on, each row as tall as it needs (its text wraps at a larger text, #514)
+  let fixed = if ownedRows(): LBS_OWNERDRAWVARIABLE else: LBS_OWNERDRAWFIXED
   let (l, _) = control(p.hwnd, "LISTBOX", "", WS_TABSTOP or WS_VSCROLL or LBS_NOTIFY or LBS_NOINTEGRALHEIGHT or
-                       LBS_OWNERDRAWFIXED or LBS_HASSTRINGS, WS_EX_CLIENTEDGE)
+                       fixed or LBS_HASSTRINGS, WS_EX_CLIENTEDGE)
   ownerDraws[l] = draw
+  if fixed == LBS_OWNERDRAWVARIABLE: ownedLists[l] = RowLook(indent: indent)
   for r in rows: sendText(l, LB_ADDSTRING, 0, r)
   listRows[l] = rows
+  fitRows(l)
   if onActivate != nil: onActivateList(l, onActivate)
   p.items.add Item(kind: ikList, hwnds: @[l], height: height)
   if onActivate != nil and openLabel.len > 0:
@@ -1091,6 +1230,7 @@ proc updateRows*(l: HWND, rows: seq[string]) =
     for r in rows: sendText(l, LB_ADDSTRING, 0, r)
   listRows[l] = rows
   if sel >= 0 and sel < rows.len: SendMessageW(l, LB_SETCURSEL, WPARAM(sel), 0)
+  fitRows(l, redraw = false)
   if top >= 0: SendMessageW(l, 0x0197'u32, WPARAM(top), 0)    # LB_SETTOPINDEX
   SendMessageW(l, 0x000B'u32, 1, 0)
   InvalidateRect(l, nil, 1)
@@ -1220,6 +1360,7 @@ proc setRows*(l: HWND, rows: seq[string]) =
   SendMessageW(l, LB_RESETCONTENT, 0, 0)
   for r in rows: sendText(l, LB_ADDSTRING, 0, r)
   listRows[l] = rows
+  fitRows(l)
 
 proc popup*(owner: HWND, title: string, w, h: int, onClose: proc () = nil, escape = false): (HWND, Page)
 var popupMayClose* = initTable[HWND, proc (): bool]()   ## a popup's close box (and Escape) asks this first: false keeps it

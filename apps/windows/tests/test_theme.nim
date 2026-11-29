@@ -25,6 +25,7 @@ proc GetObjectW(o: pointer, n: int32, p: pointer): int32 {.importc, stdcall, hea
 proc FindWindowExW(parent, after: HWND, cls, title: WideCString): HWND {.importc, stdcall, header: H.}
 proc GetWindowTextW(h: HWND, s: WideCString, n: int32): int32 {.importc, stdcall, header: H.}
 proc GetPropW(h: HWND, name: WideCString): pointer {.importc, stdcall, header: H.}
+proc GetWindowLongPtrW(h: HWND, i: int32): int {.importc, stdcall, header: H.}
 
 var main: HWND
 
@@ -124,6 +125,12 @@ suite "switched off (as released)":
     check not refreshTheme()
     p.destroy()
 
+  test "a list is a plain list box (as released)":
+    let p = newPage(main)
+    let l = p.list(@["one", "two"], 80)
+    check (GetWindowLongPtrW(l, -16) and 0x30) == 0                # neither LBS_OWNERDRAWFIXED nor VARIABLE
+    p.destroy()
+
 suite "the dark colours (the switch on)":
   test "the palette meets the profile's contrast":
     let c = DarkColours
@@ -152,6 +159,40 @@ suite "the dark colours (the switch on)":
     check ctlColour(p, WM_CTLCOLORSTATIC, dim) == (colorRef(c[rDim]), colorRef(c[rWindow]))
     check ctlColour(p, 0x0133'u32, f) == (colorRef(c[rText]), colorRef(c[rSurface]))   # WM_CTLCOLOREDIT
     check themeColor(rSurface) == colorRef(c[rSurface])
+    p.destroy()
+
+  test "a list's rows drawn by the app, the selected one in the selection's colours (#511)":
+    # (so the list can take the dark theme for its scroll bar: on Windows 11 26H2 the theme drew a plain list box's
+    # selected row white with white text)
+    let p = newPage(main)
+    MoveWindow(p.hwnd, 0, 0, 400, 500, 1)
+    let l = p.list(@["one", "two", "three"], 120)
+    p.layout()
+    pump()
+    check (GetWindowLongPtrW(l, -16) and 0x20) != 0                # LBS_OWNERDRAWVARIABLE
+    check (GetWindowLongPtrW(l, -16) and 0x40) != 0                # LBS_HASSTRINGS: its rows' names stay
+    SendMessageW(l, LB_SETCURSEL, 0, 0)
+    var r0, r1: RECT
+    SendMessageW(l, 0x0198'u32, 0, cast[LPARAM](addr r0))           # LB_GETITEMRECT
+    SendMessageW(l, 0x0198'u32, 1, cast[LPARAM](addr r1))
+    check r0.bottom - r0.top >= 12                                 # (a row as tall as its font's line)
+    let sdc = GetDC(l)
+    let dc = CreateCompatibleDC(sdc)
+    let bmp = CreateCompatibleBitmap(sdc, 400, 200)
+    let old = SelectObject(dc, bmp)
+    discard SendMessageW(l, 0x0318'u32, cast[WPARAM](dc), 0x4)      # WM_PRINTCLIENT, PRF_CLIENT
+    let x = r0.right - 3
+    check GetPixel(dc, x, (r0.top + r0.bottom) div 2) == GetSysColor(13)        # COLOR_HIGHLIGHT
+    check GetPixel(dc, x, (r1.top + r1.bottom) div 2) == colorRef(DarkColours[rSurface])
+    var text = false                                               # (its text drawn on the selection)
+    for y in r0.top ..< r0.bottom:
+      for xx in r0.left ..< r0.left + 30:
+        if GetPixel(dc, xx, y) != GetSysColor(13): text = true
+    check text
+    SelectObject(dc, old)
+    DeleteObject(bmp)
+    DeleteDC(dc)
+    ReleaseDC(l, sdc)
     p.destroy()
 
   test "the app mode followed while the app runs, both ways":
