@@ -1898,7 +1898,7 @@ class Windows(unittest.TestCase):
         r = self.boss.req('POST', '/api/submit', {'kind': 'tag_add', 'payload': {'sheet': 'sample', 'bbox': [1000, 1400, 1120, 1460],
                                                                               'kks': '', 'isa': '', 'note': ''}})
         self.assertEqual(r.get('status'), 'approved', r)
-        mine = [t['id'] for t in self.boss.req('GET', '/api/state')['added_tags'] if t.get('kks') in (code, '')]
+        mine = [t['id'] for t in self.boss.req('GET', '/api/state')['added_tags'] if t.get('kks') in (code, '', None)]   # (a mark without a code is kept with kks null)
         self.join('lujoin.uia', sync_every=3000)
         unit = 'value\tPlant unit\tJ0  Plant-wide (common to all blocks)'
         try:

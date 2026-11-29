@@ -165,7 +165,7 @@ function markForm(bb){
 }
 async function sendMark(){
   const kks=$('#mkK').value.trim().toUpperCase().replace(/\s/g,''), isa=$('#mkI').value.trim().toUpperCase();
-  if(kks&&!/^[0-9A-Z]\d[A-Z]{3}\d{2}[A-Z]{2}\d{3}[A-Z0-9]{0,4}$/.test(kks)){ toast('That is not a valid KKS (e.g. 11LAB70AA500); leave it empty if unsure'); return }
+  if(kks&&!/^[0-9A-Z]\d[A-Z]{3}\d{2}[A-Z]{2}\d{3}[A-Z0-9]{0,4}$/.test(kks)){ toast('That is not a valid KKS (e.g. 11LAB70AA500; the unit may also be a letter and a digit, as in J0); leave it empty if unsure'); return }
   const r=await send('tag_add',{sheet:cur.id,bbox:mark.pending.map(v=>Math.round(v*10)/10),kks,isa,note:$('#mkN').value.trim()},kks||'marked tag');
   if(r){ markMode(false); closePanel() }
 }
@@ -779,7 +779,7 @@ async function saveEq(k){
 async function review(id,status){
   const kv=($('#rvK')?.value||'').trim().toUpperCase().replace(/\s/g,''), iv=($('#rvI')?.value||'').trim().toUpperCase();
   let d={status};
-  if(status==='confirmed'){ const m=kv.match(/^([0-9A-Z]\d[A-Z]{3}\d{2}[A-Z]{2}\d{3})([A-Z0-9]*)$/); if(!m){toast('That is not a valid KKS (e.g. 11LAB70AA500)');return}
+  if(status==='confirmed'){ const m=kv.match(/^([0-9A-Z]\d[A-Z]{3}\d{2}[A-Z]{2}\d{3})([A-Z0-9]*)$/); if(!m){toast('That is not a valid KKS (e.g. 11LAB70AA500; the unit may also be a letter and a digit, as in J0)');return}
     d={status,kks:m[1],suffix:m[2],isa:iv||null} }
   else if(!await K.confirm('Mark this as not a tag?','It is no longer shown as a tag, on every device.','Mark as not a tag')) return;
   const r=await send('review',{tag_id:id,data:d,base:STATE.reviews[id]||null},status==='confirmed'?`${d.kks}${d.suffix}`:'not a tag'); if(!r) return;

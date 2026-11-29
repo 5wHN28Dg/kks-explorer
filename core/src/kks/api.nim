@@ -227,7 +227,7 @@ proc tagPayload*(a: Api, p: JNode, keepId = ""): JNode =
   var kks, suffix = ""
   if code.len > 0:
     let (okCode, k, suf) = splitCode(code)
-    if not okCode or code.len > 16: bad("That is not a valid KKS (e.g. 11LAB70AA500, suffix allowed)")
+    if not okCode or code.len > 16: bad("That is not a valid KKS (e.g. 11LAB70AA500, suffix allowed; the unit may also be a letter and a digit, as in J0)")
     kks = k
     suffix = suf
   let id = if keepId.len > 0: keepId elif p.get("id") != nil and p["id"].kind == jStr: p["id"].s else: a.newHexId

@@ -101,11 +101,14 @@ class WebLetterUnit(unittest.TestCase):
             # the missed-tag form: other shapes are refused, a J0 code with a suffix is sent
             mine = 'J0XYZ90AA%03dR' % (910 + n)
             page.evaluate('markForm([600, 100, 660, 130])')
+            sent = []      # (the page's own refusal: nothing goes to the server, whose message would match too)
+            page.on('request', lambda r: sent.append(r.url) if r.method == 'POST' and '/api/submit' in r.url else None)
             for bad in ('JJXYZ90AA905', '0JXYZ90AA905', 'J0XYZ90AA9O5'):
                 page.fill('#mkK', bad)
                 page.get_by_role('button', name='Send').click()
-                page.wait_for_function("() => /not a valid KKS/.test(document.body.textContent)", timeout=5000)
+                page.wait_for_function("() => /not a valid KKS .*as in J0\\); leave it empty if unsure/.test(document.body.textContent)", timeout=5000)
                 page.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())")
+            self.assertEqual(sent, [], 'a code that is not a KKS was sent')
             self.assertFalse(any(t.get('kks') == mine[:12] for t in self.state()['added_tags']))
             page.fill('#mkK', mine.lower()[:2] + ' ' + mine[2:])
             page.get_by_role('button', name='Send').click()

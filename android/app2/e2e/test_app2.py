@@ -2604,7 +2604,7 @@ class Phone(unittest.TestCase):
         ui.scroll_to('KKS (with suffix)', exact=True)
         ui.type_into('KKS (with suffix)', 'JJXYZ90AA953', clear=True)
         ui.tap('Confirm', exact=True)
-        ui.find('That is not a valid KKS (e.g. 11LAB70AA500)', exact=True, timeout=10)
+        ui.find('That is not a valid KKS (e.g. 11LAB70AA500; the unit may also be a letter and a digit, as in J0)', exact=True, timeout=10)
         time.sleep(1)
         self.assertIsNone(reviewed(), 'a code that is not a KKS was sent')
         ui.type_into('KKS (with suffix)', 'J0XYZ90AA953K', clear=True)

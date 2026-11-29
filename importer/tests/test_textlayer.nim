@@ -98,7 +98,7 @@ suite "tags from the text layer":
   test "a code without its unit number: the review queue, or --unit":
     let r = tagsOf(dir / "text.pdf").filterIt(it.bottom.endsWith("CT039A"))
     check r.len == 1 and r[0].status == "review" and r[0].interp.kind == "suspect" and not r[0].interp.hasKks
-    check "unit number" in r[0].interp.note
+    check "leaves out the unit" in r[0].interp.note
     let u = tagsOf(dir / "text.pdf", "10").find("10MAD19CT039A")
     check u.len == 1 and u[0].status == "auto" and u[0].interp.kind == "instrument" and u[0].interp.isa == "TIRAZ"
     check u[0].interp.kks == "10MAD19CT039" and u[0].interp.suffix == "A" and "10" in u[0].interp.note

@@ -12,7 +12,7 @@
 ##   is a measurement (`C…`): other words above a valve (normally open/closed marks, signal names) are not letters;
 ## - a run that is a whole code on its own is a tag too;
 ## - a code's unit is two digits, or a letter and a digit (`J0`: printed plant-wide), read from text only;
-## - a code without its unit number goes to the review queue, or gets the number given with `--unit NN`.
+## - a code without its unit number goes to the review queue, or gets the unit given with `--unit` (two digits, or a letter and a digit).
 
 import std/[algorithm, tables, unicode, strutils]
 import mupdf, fontlib, extract, textlines
@@ -253,11 +253,11 @@ proc textTags*(doc: Doc, unit: string, unpaired: var int): seq[Tag] =
     t.top = if isa.len > 0: isa else: sys
     t.bottom = if isa.len > 0: sys & low else: low
     if noUnit and unit.len == 0:
-      t.interp = Interp(kind: "suspect", note: "the drawing leaves out the unit number (import with --unit NN)")
+      t.interp = Interp(kind: "suspect", note: "the drawing leaves out the unit (import with --unit, e.g. --unit 10)")
       t.status = "review"
     else:
       t.interp = textInterp(isa, sys & low)
-      if noUnit: t.interp.note = "unit number " & unit & " added on import (the drawing leaves it out)"
+      if noUnit: t.interp.note = "unit " & unit & " added on import (the drawing leaves it out)"
       t.status = if t.interp.kind in ["equipment", "instrument"]: "auto" else: "review"
     result.add t
   result.sort(proc (x, y: Tag): int = cmp((x.bbox[1], x.bbox[0], x.bottom), (y.bbox[1], y.bbox[0], y.bottom)))

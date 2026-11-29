@@ -5,13 +5,13 @@
 ##     (the cutover: an existing v1 sheet gets its path store and pyramid; its tags and notes, hand-verified ones
 ##      included, stay exactly as they are; refused if the image size differs from the sheet's, as the boxes
 ##      would no longer line up)
-##              [--glyphs fontlib.kgl] [--effort N] [--legend auto|hrsg|none] [--reader auto|glyphs|text] [--unit NN|LD]
+##              [--glyphs fontlib.kgl] [--effort N] [--legend auto|hrsg|none] [--reader auto|glyphs|text] [--unit UNIT]
 ##   Options go before the positional arguments or anywhere among them; after `--` everything is positional (the
 ##   server passes the sheet name, which the manager types, after it).
 ##
 ## Reads page 1 of a vector (AutoCAD-plotted) PDF and writes into DIR (default plant-data/). The tags come from the
 ## page's text layer when it holds any (textlayer.nim; --reader text|glyphs forces one way), else from the glyph reader
-## on the drawn strokes, unchanged. --unit NN (two digits, or a letter and a digit such as J0) completes text codes the drawing writes without their unit.
+## on the drawn strokes, unchanged. --unit UNIT (two digits, or a letter and a digit such as J0) completes text codes the drawing writes without their unit.
 ##   sheets/<id>.pdf      the drawing as given (the source of record)
 ##   sheets/<id>.kkp      the grid-indexed path store (docs/PATHSTORE.md)
 ##   sheets/<id>.o<k>.jxl the overview pyramid (docs/PATHSTORE.md "Overview pyramid")
@@ -113,7 +113,7 @@ proc main() =
       of "reader": tagReader = val
       of "unit": unit = val
       of "help", "h":
-        echo "kks-import DRAWING.pdf \"Display name\" [SHEET_ID] [--rotate auto|0|90|180|270] [--replace] [--data-dir DIR] [--glyphs fontlib.kgl] [--effort 1-9] [--legend auto|hrsg|none] [--reader auto|glyphs|text] [--unit NN|LD]"
+        echo "kks-import DRAWING.pdf \"Display name\" [SHEET_ID] [--rotate auto|0|90|180|270] [--replace] [--data-dir DIR] [--glyphs fontlib.kgl] [--effort 1-9] [--legend auto|hrsg|none] [--reader auto|glyphs|text] [--unit UNIT]"
         quit 0
       else: die "Unknown option --" & key
     of cmdEnd: discard
