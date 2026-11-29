@@ -101,10 +101,11 @@ suite "near misses":
     let it = nearTag("AC", "21A6D33CA109")
     check it.kind == "instrument" and it.kks == "21AGD33CA109" and it.isa == "AC"
     check "6 is G" in it.note
-    let e = nearTag("21AC033", "CA1O9")          # an equipment box: O in a digit's place
-    check e.kind == "equipment" and e.kks == "21AC033CA109"
+    let e = nearTag("21A6D33", "CA109")          # an equipment box: 6 in a letter's place of the system part
+    check e.kind == "equipment" and e.kks == "21AGD33CA109"
   test "a tag, or a reading no swap makes a tag, is not a near miss; a partly read code is":
     check nearTag("AC", "21ACD33CA109").kind == "other"     # already a tag
+    check nearTag("21ACD33", "CA1O9").kind == "other"       # O in a digit's place: interpret reads it as 0 already
     check nearTag("AC", "1230").kind == "other"
     check nearTag("", "").kind == "other"
     check nearTag("", "0ACD21").kind == "suspect"

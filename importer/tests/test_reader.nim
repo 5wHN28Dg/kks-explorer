@@ -4,6 +4,7 @@
 import std/[os, base64, unittest]
 import kks/[json, gz]
 import kksi/[imgops, contours, fontlib, reader]
+import sha256util
 
 const Dir = currentSourcePath().parentDir
 const Glyphs = Dir.parentDir / "fontlib.kgl"
@@ -97,8 +98,15 @@ suite "reader steps":
       if o.has("isa"): check (if r.isaNull: "" else: r.isa) == (if o["isa"].kind == jStr: o["isa"].s else: "")
       if o.has("note"): check r.note == o["note"].s
   test "classify: glyph library, norm, kNN (OpenBLAS single-thread order)":
-    let lib = loadGlyphLib(Glyphs)
-    check lib.n == 13794
+    # The vectors were made with version 1 of the library (13,794 glyphs). Rows are only ever appended
+    # (docs/GLYPHLIB.md), so the library must still start with version 1, byte for byte; the classifier is checked
+    # against the reference on that part.
+    var lib = loadGlyphLib(Glyphs)
+    check lib.n >= 13794
+    lib.n = 13794
+    lib.x.setLen(13794 * Dim)
+    lib.y.setLen(13794)
+    check sha256hex(encodeGlyphLib(lib)) == "757ca8b2723da4aef9c1810dbb2e4a22466768774f1baecb65449971be583c94"
     var scores: seq[float32]
     for c in each("classify"):
       let w = int(c["w"].i)

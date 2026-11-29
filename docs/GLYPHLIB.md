@@ -50,4 +50,5 @@ the reader only gets more examples. Then run the reader's regression on every sh
 
 **Changes since version 1:**
 - 2026-11-29: G samples from the hand-verified boxes of Block 1's closed cooling water system sheet, where the small
-  font's G was read as 6 (`kks-calibrate --sheet b1ccwsys --labels G`).
+  font's G was read as 6 (`kks-calibrate --sheet b1ccwsys --labels G`): 23 rows appended, 13,817 glyphs. The first
+  13,794 rows are version 1 unchanged (tests/test_reader.nim checks them against the reference).
