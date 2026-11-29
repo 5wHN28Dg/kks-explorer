@@ -7,9 +7,9 @@
 ## Never for a measurement started from the command line (app/min_gpu.gd SCRIPTED), never without a display unless a
 ## test asks for it.
 ##
-## Switched off until the owner's check (the user's UI and UX policy 8.5: a tier-2 change merges behind a switch that
-## is off): the project setting `walkdown/flash_notice` (project.godot), turned on for the check by an override.cfg
-## beside the exe ([walkdown] flash_notice=true), and by the owner's OK in project.godot.
+## Behind a switch (the user's UI and UX policy 8.5), on since the owner's OK (#443): the project setting
+## `walkdown/flash_notice` (project.godot); an override.cfg beside a raw export's exe ([walkdown] flash_notice=false)
+## turns it off. The switch goes in the first release after the OK.
 ##
 ## Keys: Tab and the arrows move between the words (when they scroll), the box and the button; Enter or Space presses
 ## or ticks; Escape, gamepad B and Start close it as Continue does; gamepad A presses or ticks what has the focus. A screen

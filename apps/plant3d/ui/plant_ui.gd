@@ -801,7 +801,7 @@ func add_settings(box: VBoxContainer) -> void:
 		rows[row[0]] = cb
 		box.add_child(cb)
 	_flashes_row(rows["no_flashes"], cf)
-	if _flash_notice_on():   # the photosensitivity notice again (#443; switched off until the owner's check)
+	if _flash_notice_on():   # the photosensitivity notice again (#443; behind its switch, on)
 		var again := W.button("About flashing light", func(): show_flash_notice(rows["no_flashes"]))
 		again.name = "flash_notice_again"
 		box.add_child(again)

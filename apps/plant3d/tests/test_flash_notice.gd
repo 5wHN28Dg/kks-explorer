@@ -2,7 +2,7 @@
 ## the first start, before the plant loads, says what flashes and how to stop it, and has "No lightning flashes" on it;
 ## closed by Continue, Escape, gamepad B or a tap it is kept as seen and never comes at a start again; it opens again
 ## from the settings ("About flashing light"), where its box changes the setting at once, and About carries its words.
-## Switched off (until the owner's check) the start, the settings and About are as before. The tests run headless:
+## Switched off (a test's override: the path it replaced) the start, the settings and About are as before. The tests run headless:
 ## the notice is asked for with FlashNotice.display_override.
 extends RefCounted
 

@@ -224,7 +224,7 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 	# the photosensitivity notice (issue #443, GM8.3): once, at the first start, before the plant loads, with "No
-	# lightning flashes" on it (app/flash_notice.gd; switched off until the owner's check)
+	# lightning flashes" on it (app/flash_notice.gd; behind its switch, on)
 	var FlashNotice = load("res://app/flash_notice.gd") if bool(ProjectSettings.get_setting("walkdown/flash_notice", false)) \
 			or _flash_notice_test() else null     # (loaded only when switched on: the start as before when off)
 	if FlashNotice != null and FlashNotice.wanted(cf, opts):

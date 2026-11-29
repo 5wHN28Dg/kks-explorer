@@ -78,8 +78,14 @@ func _run() -> void:
 		quit(1)
 		return
 	b.grab_focus()
+	# (the settings' rows are laid out over a few frames: scroll to the row once they have settled, and say where it is)
+	for i in 4:
+		await process_frame
 	main.hud.settings_scroll.ensure_control_visible(b)
 	await process_frame
+	await process_frame
+	print("settings scrolled to %d; the row on screen: %s" % [main.hud.settings_scroll.scroll_vertical,
+			str(main.hud.settings_scroll.get_global_rect().encloses(b.get_global_rect()))])
 	print("canvas %s; About flashing light %s" % [str(root.get_visible_rect().size), str(b.get_global_rect())])
 	await shot("settings_about_flashing_light")
 	b.pressed.emit()

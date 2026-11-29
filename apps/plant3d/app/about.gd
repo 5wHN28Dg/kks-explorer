@@ -83,7 +83,7 @@ static func sections() -> Array:
 		out.append(["Accessibility", acc])
 	var fn = load("res://app/flash_notice.gd") if bool(ProjectSettings.get_setting("walkdown/flash_notice", false)) \
 			or ResourceLoader.has_cached("res://app/flash_notice.gd") else null
-	if fn != null and fn.switched_on():            # the photosensitivity notice (#443; switched off until the owner's check)
+	if fn != null and fn.switched_on():            # the photosensitivity notice (#443; behind its switch, on)
 		out.append([fn.TITLE, "\n\n".join(fn.paragraphs("about"))])
 	if a.is_empty():
 		out.append(["Assets", "The list of third-party assets is missing from this build (built/about.json)."])
