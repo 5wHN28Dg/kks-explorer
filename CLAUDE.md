@@ -79,7 +79,7 @@ What the evidence-first-engineering skill needs to know here:
 
 ## UI and UX
 
-For any change a user can see, hear or touch, follow the user's `global/UI-UX-POLICY.md` (version 4.13; where to read it and its hash:
+For any change a user can see, hear or touch, follow the user's `global/UI-UX-POLICY.md` (version 4.14; where to read it and its hash:
 `docs/UI-UX-POLICY.md` section 1; its section 0.2 says how it fits the global workflow's steps): its evidence is part of step 2, its blockers (section 9) are part of step 5's "merge when CI is
 green", and in step 6, don't deploy a tier-2 or tier-3 UI change that is still waiting for my check (its section 8.5),
 unless it is merged switched off; report it as waiting instead. A parent agent that delegates UI work to a subagent runs

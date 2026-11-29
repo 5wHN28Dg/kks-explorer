@@ -1,10 +1,10 @@
 # UX profile: Walkdown Plant
 
 Stage: **pre-release** (GitHub releases `plant-v…` reach testers, no one relies on it yet) · Owner budget: **30 minutes
-a month** (both: the user, 2026-11-19, in the session (the question tool), confirming #442's options; see "T0 and owner items") · Profile version 2 · Review:
-both passes on PR #444 (version 1) and on PR #451 (version 2: the owner's decisions), posted there as comments (1.7).
+a month** (both: the user, 2026-11-19, in the session (the question tool), confirming #442's options; see "T0 and owner items") · Profile version 3 · Review:
+both passes on PR #444 (version 1), on PR #451 (version 2: the owner's decisions) and on PR #522 (version 3: #442's items 3 and 6), posted there as comments (1.7).
 
-The rulebook is the user's `global/UI-UX-POLICY.md`, version 4.13 (where to read it: [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md) section 1); project rules and the
+The rulebook is the user's `global/UI-UX-POLICY.md`, version 4.14 (where to read it: [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md) section 1); project rules and the
 user's carried-over decisions are in [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md). Section numbers are the rulebook's.
 Plant's plant is generic and invented. Lines marked *(assumption)* are checked first by the first round with users.
 
@@ -33,8 +33,8 @@ problem) applies, as to every product with users besides the owner.
 ## Experience intent and reference products
 
 - **A scenario:** calm, realistic, learnable; consequences feel like the real plant's, nothing is gamified.
-  Reference: a well-regarded plant or flight training simulator's normal mode *(assumption: none named yet; the owner
-  confirms)*.
+  Reference: Microsoft Flight Simulator, for Plant's feel as a whole (the owner's, #442 item 6: "Microsoft Flight Simulator", the
+  user, 2026-11-22, in the session (the question tool); confirmed 2026-11-29 with the whole owner-check list).
 - **Walking the plant:** natural and unhurried on every input. Reference: a well-regarded first-person exploration
   game's movement *(assumption)*.
 - **The Workshop:** hands-on, curious, clear. Reference: a good exploded-view viewer *(assumption)*.
@@ -241,3 +241,12 @@ T0's checklist is the owner's (#442); places: GitHub releases (APK, MSIX, Flatpa
 (the user, 2026-11-19, in the session (the question tool); #442, PR #451): the stage (pre-release) and the owner budget (30 minutes a month), confirmed in one answer that covered both products' stages and budgets and Walkdown's Apple devices: "Yes but that doesn't mean the web app stops working on apple devices, we do what we can without apple devices on hand to test on". This
 records the profile's decisions only: the owner's check before release (8.5) stays a separate step. The other
 owner items for both products are listed in #442.
+
+Decided (the user, 2026-11-22, in the session (the question tool), posted on #442), and confirmed with everything on
+the owner-check list in `~/kks-work/INBOX.md` on 2026-11-29 at 10:35: "I apporve on everything in
+walkdown-owner-checks.md":
+
+- **Rounds with real users (8.6):** twice a year (pre-release), a trainee and an instructor doing the main
+  tasks without help, as #442 proposed (the owner's words: "Plant 2x/yr"); a player's outside verdict on the biggest change of each major release (8.5).
+- **Plant's reference product for its feel (1.3):** Microsoft Flight Simulator ("Experience intent" above).
+- **The T0 checklist** (item 5): drafted for the owner to read, [t0-checklist.md](t0-checklist.md) once it is merged (PR #525).
