@@ -482,10 +482,17 @@ func _show_machine(ps: PackedScene) -> void:
 	views.machine_shown(machine, comps)
 	run_note = ""
 	if String(words.get("bench_text", "")) != "":
+		bench.config = {}
 		if not bench.load_text(words.bench_text, comps.keys()):
 			push_warning("Workshop: the bench model of %s can't run: %s" % [part, bench.error])
-		elif _want_mirror and failed.is_empty():
-			_start_mirror()
+		else:
+			# (2026-11-29) opened from the plant's equipment (its card, a failed part): the part as it is set there,
+			# its range and its unit (a vacuum's transmitter 0–120 kPa(a), not the file's 0–10 bar)
+			var cfg := part_config()
+			if not cfg.is_empty():
+				bench.configure(cfg)
+			if _want_mirror and failed.is_empty():
+				_start_mirror()
 	else:
 		bench.e = null
 	bench_view.setup(machine)
@@ -564,6 +571,12 @@ func leave_mirror() -> void:
 	run_note = ""
 	if panels != null:
 		panels.run_panel.machine_shown()
+
+## The bench's setting for the equipment the Workshop was opened from (workshop/mirror.gd config); {} for none.
+func part_config() -> Dictionary:
+	if from_code == "" or ui == null or ui.get("info") == null or bench.m == null:
+		return {}
+	return Mirror.config(bench.m, ui.info.params_of(from_code))
 
 func _plant_engine():
 	return ui.clock.engine if ui != null and ui.clock != null else null

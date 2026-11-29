@@ -9,7 +9,8 @@
   {"id": "iec62382", "cite": "IEC 62382, Control systems in the process industry: electrical and instrumentation loop check (the output simulated at points across the range, each confirmed at the control system)", "url": "https://webstore.iec.ch/en/publication/59597"},
   {"id": "fluke771", "cite": "Fluke 771 Milliamp Process Clamp Meter, users manual (2006): the clamp round one conductor of the loop; round both the currents cancel", "url": "https://dam-assets.fluke.com/s3fs-public/771_____umeng0100.pdf"},
   {"id": "ne43", "cite": "NAMUR NE 43, Standardization of the signal level for the failure information of digital transmitters: the measurement within 3.8–20.5 mA, a failure signalled at or below 3.6 mA (or at or above 21 mA)"},
-  {"id": "hart", "cite": "FieldComm Group, HART protocol specifications: the field device status in every reply and the device-specific status a host reads for the cause (here a sensor failure)", "url": "https://www.fieldcommgroup.org/technologies/hart"}
+  {"id": "hart", "cite": "FieldComm Group, HART protocol specifications: the field device status in every reply and the device-specific status a host reads for the cause (here a sensor failure)", "url": "https://www.fieldcommgroup.org/technologies/hart"},
+  {"id": "hsg253", "cite": "HSE, HSG253 The safe isolation of plant and equipment (2006): isolation chosen by the hazard; positive isolation or more than one valve, vented and proven, before a line is opened; an instrument taken out of service for testing isolated at its own valves", "url": "https://www.hse.gov.uk/pubns/books/hsg253.htm"}
  ],
  "equipment": [
   {"kks": "30MAG10CP002", "alias": "cpt2", "loop": "cond_p2"},
@@ -33,7 +34,8 @@
   ["electronics", "lt", "The communicator's loop test holds the output at a fixed current"],
   ["sensor_module", "fail", "The sensor module has failed: the output sits at the low alarm current (at most 3.6 mA) and HART reports a sensor failure"],
   ["flange_bolts", "off", "The flange bolts are out: the transmitter is off its manifold"],
-  ["electronics", "urv", "The upper range value set in the transmitter, kPa (0: the data sheet's, as commissioned)"]
+  ["electronics", "urv", "The upper range value set in the transmitter, kPa (0: the data sheet's, as commissioned)"],
+  ["manifold", "root", "The root valve at the process tapping is shut: the impulse line and the manifold are cut off from the condenser"]
  ],
  "values": [
   ["$_wired", {"not": "$_terminal_block_lift"}],
@@ -46,7 +48,9 @@
   ["$_sensor_ok", {"not": "$_sensor_module_fail"}],
   ["$_bolted", {"not": "$_flange_bolts_off"}],
   ["$_leads", {"or": ["$_terminal_block_hart", "$_terminal_block_dmm", "$_terminal_block_clamp", "$_terminal_block_ohm"]}],
-  ["$_no_leads", {"not": "$_leads"}]
+  ["$_no_leads", {"not": "$_leads"}],
+  ["$_root_open", {"not": "$_manifold_root"}],
+  ["$_cut", {"or": ["$_manifold_shut", "$_manifold_root"]}]
  ],
  "consts": [
   ["hand_no", 0]
@@ -78,18 +82,20 @@
   {"action": "shut_test", "title": "Shut the manifold's test/vent valve firmly by its handle", "component": "manifold", "minutes": 0.5, "wrong": {"spanner_17": "A manifold valve is shut by its handle: a spanner on it crushes the seat"}, "set": {"$_manifold_pass": 0}, "sources": ["r3051", "liptak"]},
   {"action": "loop_test", "title": "Loop test: hold the output at a current (the communicator's loop test)", "component": "electronics", "tools": ["hart"], "minutes": 0.25, "needs": [["$_hart_ok", "No device found: the communicator is not on the signal terminals, or a lifted wire leaves the transmitter without loop power"]], "input": "$_electronics_lt", "range": [3.6, 23], "sources": ["r3051", "iec62382"]},
   {"action": "end_loop_test", "title": "End the loop test: the output follows the pressure again", "component": "electronics", "tools": ["hart"], "minutes": 0.25, "set": {"$_electronics_lt": 0}, "sources": ["r3051"]},
-  {"action": "remove_tx", "title": "Unbolt the transmitter from its manifold (the four flange bolts)", "component": "process_flange", "tools": ["spanner_17"], "minutes": 5, "wrong": {"spanner_24": "A 24 mm spanner is too big for the flange bolts: it rounds their heads"}, "needs": [["$_terminal_block_lift", "Lift the loop's wires first: the cable comes off with the old transmitter"], ["$_no_leads", "Take the communicator's and the meter's leads off first"], ["$_manifold_shut", "Shut the manifold's block valve first: unbolted under the process the flange would let air into the condenser"], ["$_drain_vents_open", "Vent the transmitter first (its flange's drain/vent valve cracked open with the block valve shut): nothing may be trapped behind the flange"]], "set": {"$_flange_bolts_off": 1}, "sources": ["r3051"]},
+  {"action": "remove_tx", "title": "Unbolt the transmitter from its manifold (the four flange bolts)", "component": "process_flange", "tools": ["spanner_17"], "minutes": 5, "wrong": {"spanner_24": "A 24 mm spanner is too big for the flange bolts: it rounds their heads"}, "needs": [["$_terminal_block_lift", "Lift the loop's wires first: the cable comes off with the old transmitter"], ["$_no_leads", "Take the communicator's and the meter's leads off first"], ["$_manifold_root", "Shut the root valve first: the manifold's block valve alone is a single valve between the condenser and the open flange"], ["$_manifold_shut", "Shut the manifold's block valve first: unbolted under the process the flange would let air into the condenser"], ["$_drain_vents_open", "Vent the transmitter first (its flange's drain/vent valve cracked open with the block valve shut): nothing may be trapped behind the flange"]], "set": {"$_flange_bolts_off": 1}, "sources": ["r3051"]},
   {"action": "fit_tx", "title": "Fit the new transmitter on the manifold and bolt it up", "component": "process_flange", "tools": ["spanner_17"], "minutes": 10, "part": "pt_unit_a3", "wrong": {"spanner_24": "A 24 mm spanner is too big for the flange bolts: it rounds their heads"}, "needs": [["$_flange_bolts_off", "Take the old transmitter off first: it is still bolted to the manifold"]], "set": {"$_flange_bolts_off": 0, "$_sensor_module_fail": 0, "$_electronics_urv": 248, "$_electronics_lt": 0, "$_drain_vents_open": 0, "$_cover_back_off": 0, "$_terminal_block_wet": 0, "$_terminal_block_loose": 0}, "sources": ["r3051"]},
-  {"action": "set_range", "title": "Set the range with HART: the upper range value from the data sheet (kPa)", "component": "electronics", "tools": ["hart"], "minutes": 1, "needs": [["$_hart_ok", "No device found: the communicator is not on the signal terminals, or a lifted wire leaves the transmitter without loop power"]], "input": "$_electronics_urv", "range": [1, 248], "sources": ["r3051", "hart"]}
+  {"action": "set_range", "title": "Set the range with HART: the upper range value from the data sheet (kPa)", "component": "electronics", "tools": ["hart"], "minutes": 1, "needs": [["$_hart_ok", "No device found: the communicator is not on the signal terminals, or a lifted wire leaves the transmitter without loop power"]], "input": "$_electronics_urv", "range": [1, 248], "sources": ["r3051", "hart"]},
+  {"action": "shut_root", "title": "Shut the root valve at the process tapping by its handwheel", "component": "manifold", "minutes": 0.5, "set": {"$_manifold_root": 1}, "sources": ["r3051", "hsg253"]},
+  {"action": "open_root", "title": "Open the root valve at the process tapping by its handwheel", "component": "manifold", "minutes": 0.5, "needs": [["$_shut", "Close the flange's drain/vent valve first: opened to the condenser it lets air in"], ["$_bolted", "Bolt the transmitter on first: the open flange would let air into the condenser"]], "set": {"$_manifold_root": 0}, "sources": ["r3051", "hsg253"]}
  ],
  "meters": [
   {"id": "$_dmm", "title": "Multimeter, mA DC, at the test terminals", "point": "test_terminals", "tool_kind": "meter", "mode": "ma_dc", "value": "$_ma", "needs": ["$_terminal_block_dmm"], "else": 0, "unit": "mA"},
   {"id": "$_clamp1", "title": "mA clamp round the positive wire", "point": "cable_l1", "tool_kind": "meter", "mode": "ma_clamp", "value": "$_ma", "needs": ["$_terminal_block_clamp"], "else": 0, "unit": "mA"},
   {"id": "$_clamp2", "title": "mA clamp round the whole cable", "point": "cable_both", "tool_kind": "meter", "mode": "ma_clamp", "value": "hand_no", "needs": ["$_cable_gland_clamp"], "else": 0, "unit": "mA"},
-  {"id": "$_pv", "title": "HART: primary variable", "point": "terminals_sig", "tool_kind": "communicator", "mode": "hart", "value": "@_tx", "needs": ["$_hart_ok"], "else": 0, "unit": "kPa(a)"},
+  {"id": "$_pv", "title": "HART: primary variable", "point": "terminals_sig", "tool_kind": "communicator", "mode": "hart", "value": "@_tx", "needs": ["$_hart_ok"], "else": 0, "unit": "kPa(a)", "invalid": ["$_sensor_module_fail", "Invalid: the device reports a sensor failure"]},
   {"id": "$_ao", "title": "HART: the loop current the transmitter sets", "point": "terminals_sig", "tool_kind": "communicator", "mode": "hart", "value": "$_ma_tx", "needs": ["$_hart_ok"], "else": 0, "unit": "mA"},
   {"id": "$_ohm", "title": "Multimeter, ohms, signal terminals to the housing's earth", "point": "terminals_earth", "tool_kind": "meter", "mode": "ohm", "value": "$_ohm_v", "needs": ["$_terminal_block_ohm"], "else": 100000000.0, "unit": "kΩ"},
-  {"id": "$_status", "title": "HART: device status (1: sensor failure)", "point": "terminals_sig", "tool_kind": "communicator", "mode": "hart", "value": "$_sensor_module_fail", "needs": ["$_hart_ok"], "else": 0}
+  {"id": "$_status", "title": "HART: device status", "flag": ["No fault reported", "Sensor failure"], "point": "terminals_sig", "tool_kind": "communicator", "mode": "hart", "value": "$_sensor_module_fail", "needs": ["$_hart_ok"], "else": 0}
  ],
  "hart": [
   {"do": "set", "title": "Sensor trim: the offset that brings the PV to the reference", "input": "@_trim", "range": [-5, 5], "hart": "$_terminal_block_hart", "needs": [["$_wired", "No device found: a lifted wire leaves the transmitter without loop power"]], "unit": "kPa", "sources": ["r3051"]}
@@ -100,7 +106,7 @@
   {"id": "blocked", "title": "A blocked impulse line", "component": "manifold", "found": "Sludge had built up in the impulse line at the manifold's process connection: the transmitter saw only what was trapped behind it", "bench": "impulse_blocked", "sources": ["liptak"]},
   {"id": "passing", "title": "The manifold's test/vent valve passing", "component": "manifold", "found": "The test/vent valve was not shut tight: air leaked past its seat into the transmitter's side of the line", "sources": ["r3051", "liptak"]},
   {"id": "wet", "title": "Water in the terminal side", "component": "cable_gland", "found": "The gland's seal insert had hardened and cracked: water ran down the cable into the terminal side and bridged the return terminal to the housing", "sources": ["iec60079_14"]},
-  {"id": "failed", "title": "The sensor module failed", "component": "sensor_module", "found": "The sensing cell's module failed: the electronics drove the output to the low alarm current and reported a sensor failure over HART. It is not repaired in the field: the transmitter is replaced", "sources": ["r3051", "ne43", "hart"]}
+  {"id": "failed", "title": "The sensor module failed", "component": "sensor_module", "found": "The sensing cell's module failed: the electronics drove the output to the low alarm current and reported a sensor failure over HART. It is not repaired in the field: the transmitter is replaced", "bench": "sensor_failed", "sources": ["r3051", "ne43", "hart"]}
  ],
  "tests": [
   {"meter": "$_pv", "title": "The PV read with the communicator, against the partners", "shows": ["drift", "blocked", "passing"]},
@@ -110,8 +116,8 @@
   {"action": "open_cover", "title": "The terminal side looked into with the cover off", "shows": ["wet"]},
   {"action": "open_block", "title": "The vent test: the PV after the flange was vented, shut and the block valve opened again", "shows": ["blocked"]},
   {"action": "shut_test", "title": "The manifold's test/vent valve shut firmly", "shows": ["passing"]},
-  {"meter": "$_status", "title": "The HART device status: a sensor failure", "shows": ["failed"]},
-  {"meter": "$_ao", "title": "The output the transmitter reports: at the low alarm current", "shows": ["failed"]}
+  {"meter": "$_status", "title": "The HART device status, checked for a sensor failure", "shows": ["failed"]},
+  {"meter": "$_ao", "title": "The output the transmitter reports, compared with the low alarm current", "shows": ["failed"]}
  ],
  "fixes": [
   ["tighten_terms", ["loose"]],

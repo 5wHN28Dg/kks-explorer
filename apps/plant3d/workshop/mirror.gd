@@ -151,3 +151,28 @@ static func words_of(r: Dictionary) -> Dictionary:
 	for x in r.machines:
 		got.append(String(x[0]) + " state")
 	return {"mirrored": got, "missing": r.missing}
+
+
+## (2026-11-29, the review of the trainee video) A part opened from the plant is that part, set as it is set: a bench
+## whose model has the range states `lrv` (its unit the bench's) and `gain` (mA over that unit: 16 over the span) takes
+## the plant equipment's own `range` and `unit` (its kit parameters), made the bench's as the mirror's values are (UNITS),
+## and shows its values of the bench's unit in the plant's. {} when the bench or the equipment has no range, or the
+## units don't convert (the bench then stays as its file sets it).
+##   {"states": {lrv, gain}, "unit": plant unit, "from": bench unit, "k": factor, "off": offset, "range": [lo, hi] (bench)}
+static func config(bm, params: Dictionary) -> Dictionary:
+	if bm == null or not bm.units.has("lrv") or not bm.units.has("gain"):
+		return {}
+	var rg = params.get("range")
+	var u := String(params.get("unit", ""))
+	if typeof(rg) != TYPE_ARRAY or rg.size() != 2 or u == "":
+		return {}
+	var bu := String(bm.units["lrv"])
+	var kf := [1.0, 0.0] if u == bu else UNITS.get(bu + "|" + u, [])
+	if kf.is_empty():
+		return {}
+	var lo: float = float(rg[0]) * kf[0] + kf[1]
+	var hi: float = float(rg[1]) * kf[0] + kf[1]
+	if hi <= lo:
+		return {}
+	return {"states": {"lrv": lo, "gain": 16.0 / (hi - lo)}, "unit": u, "from": bu, "k": kf[0], "off": kf[1],
+			"range": [lo, hi]}

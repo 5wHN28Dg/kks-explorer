@@ -1528,6 +1528,52 @@ parts). Lead times are clock days (§2.1).
     view, the storekeeper's issue, the range through the work view's field, the loop check, the diagnosis tab's cause
     and part, the removed transmitter writable in the Workshop; and HW3's failed terminal block read only).
 
+### 2.25 The transmitter job's isolation, the root valve and what the meters show (2026-11-29)
+
+The reviews of the trainee video found the transmitter job contradicting itself: the permit's isolation said "Root
+valve shut and tagged; the transmitter vented", while the HART reading followed the condenser and the job vented the
+transmitter, opened its block valve and blew its impulse line through towards the process, none of which a shut root
+valve allows. The model had no root valve at all; only the words said so.
+
+- **Isolations (why signal side).** On site, a transmitter in a 2-out-of-3 trip that is checked or fault-found in
+  place is isolated on the signal side: its channel inhibited in the protection (it votes tripped, so the trip runs
+  1-out-of-2) and its value held on the screens, signed by the shift supervisor (the same as `iso_st_vib3`, the bearing
+  probe's channel); the root valve stays open, and the technician works the manifold's valves under the permit, which
+  the vent test, the blow-through and the final check need ([HSG253]: isolation chosen by the hazard, an instrument
+  isolated at its own valves for testing; [R3051] §3.5, the manifold). So `iso_cond_p2` and `iso_cond_p3` (the
+  in-situ calibrations, the fault-finding job, the in-place trim) now say that: "Channel N inhibited in the vacuum
+  trip (it votes tripped) and its screen value held, signed by the shift supervisor; the root valve stays open: the
+  technician isolates at the transmitter". The model's effects are those it already had (the held screen value, the
+  tripped vote, the suppressed alarms: §15.4), so only the words change. The bench job's isolation
+  (`iso_cond_p2_rm`, the transmitter taken to the workshop) keeps the root valve shut, vented and the loop fuse
+  pulled: its steps are abstract work, with no hand action that would need the process.
+- **The root valve** (a component state of the service file, `$_manifold_root`, on the manifold: the valve at the
+  tapping the manifold's process side starts from) is the process isolation for taking the transmitter off. Shut,
+  it cuts the transmitter off from the condenser exactly as the manifold's block valve does (`$_cut`, either valve:
+  the reading holds what it saw, vented it reads the air's and keeps it until both are open again; no air comes in
+  through a passing test valve). With it never shut before, every earlier run keeps its values. Hand actions
+  `shut_root` and `open_root` (by its handwheel, half a minute each; `open_root` needs the vent shut and the
+  transmitter bolted on). `remove_tx` now needs it shut before the manifold's block valve (two valves between the
+  condenser and the open flange: [HSG253]; the manual's own safety section says the same), and the transmitter is
+  not sound (`cpt2_sound`) with it left shut. The swap shuts it after lifting the wires; the new transmitter's half
+  opens it, then the block valve, before the communicator's range and readings.
+- **What the work view's meters show** (view only; the engine's meters are unchanged): a meter whose `needs` fail
+  shows "—", dimmed, never its `else` as if read (the clamp's "0.00 mA" beside the multimeter's current; the ohms
+  range's "OL" with no leads on, which looked like an ohms reading on a live loop: the ohms leads go on only with the
+  loop's wires lifted, `dmm_ohm`'s need). The service file's meters may carry `flag` (words for 0 and 1: the device
+  status reads "No fault reported" or "Sensor failure", not 0.00) and `invalid` (a value and words: with the sensor
+  failed the communicator's PV reads "Invalid: the device reports a sensor failure", not a number that follows the
+  process; [HART]: the device status in every reply). `ref/plant3d_service.py` checks both. A reading reported for a
+  task step is the meter's value as before.
+- **The debrief's tests' words:** "The output the transmitter reports, compared with the low alarm current" and "The
+  HART device status, checked for a sensor failure" (they read as if the output was at 3.6 mA when the test ruled the
+  failure out).
+- **Vectors:** made again with `python3 ref/make_plant3d_vectors.py --write` and `python3
+  ref/make_plant3d_bench_vectors.py --write`, compared item by item with the files before (the PR says what moved).
+- **Tests:** `tests/test_plant3d_wm2_tx.py` (the root valve cuts the transmitter off and back; the removal's needs;
+  the swap's and the new half's order), `apps/plant3d/tests/test_ui_hands.gd` (`_meters`: "—" for tools not on, the
+  status as words, the failed sensor's PV invalid; `_replace` shuts the root valve before the removal).
+
 ## 3. Hands-on work and tools
 
 ### 3.1 What the trainee does
@@ -1537,8 +1583,9 @@ transmitter reads low against its two partners (an I&C technician's day):
 1. Read the work order, the transmitter's manual (§6.2: its troubleshooting table) and the P&ID (§6.1: the
    transmitter, its manifold and its junction box). Do the JSA (§8.1).
 2. Take the tools from the I&C workshop's toolbox: a screwdriver set, the HART communicator, a multimeter, a 17 mm
-   spanner for the manifold; the permit is issued and accepted; the transmitter is isolated at its root valve (kind `instrument`; the
-   manifold's valves are the job's own hand states, so the tests of step 6 can work them), and the control room has
+   spanner for the manifold; the permit is issued and accepted; the transmitter's channel is isolated on the signal side (kind `instrument`:
+   inhibited in the trip and held on the screens, §2.25; the root valve stays open, and the manifold's and root
+   valves are the job's own hand states, so the tests of step 6 can work them), and the control room has
    put the loop in manual.
 3. At the transmitter: the **work view** (§3.3) shows it close up, the components of its Workshop tree. Unscrew the
    terminal-side cover (the housing's cover lock first), see the terminal block.

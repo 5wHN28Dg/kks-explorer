@@ -118,8 +118,9 @@ func machine_shown() -> void:
 			r.add_child(_wrapping_label(W.label(String(o.get("title", o.input)), FONT, W.DIM, false)))
 			var s := HSlider.new()
 			s.name = "set_" + String(o.input)
-			s.min_value = float(o.range[0])
-			s.max_value = float(o.range[1])
+			var rg: Array = c.op_range(o)       # (the part's own range when set: the plant's transmitter's)
+			s.min_value = rg[0]
+			s.max_value = rg[1]
 			s.step = (s.max_value - s.min_value) / 260.0
 			s.value = c.now(o.input)
 			s.custom_minimum_size = Vector2(160 * W.scale, 52 * W.scale)
@@ -190,7 +191,11 @@ func tick() -> void:
 	state_label.text = "  ".join(st)
 	var al := PackedStringArray()
 	for a in c.alarms():
-		al.append(("● " if a[2] == "active_unack" or a[2] == "cleared_unack" else "○ ") + String(a[1]))
+		# (2026-11-29) only what stands now: an alarm that has cleared leaves the list, so the bench never shows an
+		# "Over range" past its fault (the display's own words go too, bench_view); ● waits for Acknowledge
+		if a[2] == "cleared_unack":
+			continue
+		al.append(("● " if a[2] == "active_unack" else "○ ") + String(a[1]))
 	alarm_label.text = "\n".join(al)
 	for id in fault_btns:
 		fault_btns[id].set_pressed_no_signal(c.faulted.has(id))
@@ -207,7 +212,10 @@ func _legend(lg: Dictionary, kind: String) -> void:
 	var rows: Array = lg.table if lg.has("unit") else []   # (a legend: unit and table, ref/plant3d_bench.py)
 	if rows.size() < 2:
 		return
-	legend_box.add_child(W.label("%s, %s" % [kind.capitalize(), lg.unit], FONT, W.DIM))
+	var c = ws.bench
+	var lo_u: Array = c.in_shown(float(rows[0][0]), String(lg.unit))     # (the ends in the unit the values show)
+	var hi_u: Array = c.in_shown(float(rows[-1][0]), String(lg.unit))
+	legend_box.add_child(W.label("%s, %s" % [kind.capitalize(), lo_u[1]], FONT, W.DIM))
 	var g := Gradient.new()
 	var lo := float(rows[0][0])
 	var hi := float(rows[-1][0])
@@ -231,10 +239,10 @@ func _legend(lg: Dictionary, kind: String) -> void:
 	legend_box.add_child(bar)
 	var ends := HBoxContainer.new()
 	legend_box.add_child(ends)
-	var a := W.label("%s" % _num(lo), FONT, W.DIM, false)
+	var a := W.label("%s" % _num(lo_u[0]), FONT, W.DIM, false)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ends.add_child(a)
-	ends.add_child(W.label("%s" % _num(hi), FONT, W.DIM, false))
+	ends.add_child(W.label("%s" % _num(hi_u[0]), FONT, W.DIM, false))
 
 
 ## A button of a row whose words are long ("Reset: exhaust temperature") wraps them at BUTTON_MAX instead of making the
@@ -264,5 +272,12 @@ static func _num(x: float) -> String:
 	return str(int(x)) if x == floorf(x) else "%.1f" % x
 
 
+## A value's name as words, as capitalize() makes them, with a unit's own case kept: "loop_ma" "Loop mA", not
+## "Loop Ma" (2026-11-29); "pv" "PV".
+const OWN_CASE := {"Ma": "mA", "Pv": "PV"}
+
 static func _title(name: String) -> String:
-	return name.replace("_", " ").capitalize()
+	var words := PackedStringArray()
+	for wd in name.replace("_", " ").capitalize().split(" ", false):
+		words.append(OWN_CASE.get(wd, wd))
+	return " ".join(words)

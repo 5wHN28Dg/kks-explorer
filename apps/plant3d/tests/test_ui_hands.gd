@@ -32,6 +32,73 @@ func run(tree: SceneTree) -> Array:
 	p += await _swap(tree)
 	p += await _job(tree)
 	p += await _replace(tree)
+	p += await _meters(tree)
+	return p
+
+
+## (2026-11-29, the review of the trainee video) What the meters' screens show: a tool not on the transmitter reads
+## "—", never its `else` as if read (the clamp's 0.00 mA beside the multimeter's current, the ohms range's OL with no
+## leads on); the device status as words, not 0.00; and with the sensor failed the PV is shown invalid, not a number
+## that follows the process.
+func _meters(tree: SceneTree) -> Array:
+	var p: Array = []
+	var r: Array = await _start(tree, "test_hands_meters")
+	if r[0] == null:
+		return [r[1]]
+	var main: Node = r[0]
+	var ui = main.ui
+	var e = ui.clock.engine
+	var pid = ui.me()
+	e.carried[pid] = ["dmm", "clamp", "hart"]
+	var why := await _open(tree, ui, PT2)
+	if why != "":
+		main.free()
+		return [why]
+	var w = ui.work
+	var texts := func() -> Dictionary:
+		w._sig = ""
+		w.refresh()
+		var out := {}
+		for id in ["cpt2_dmm", "cpt2_clamp1", "cpt2_clamp2", "cpt2_ohm", "cpt2_pv", "cpt2_status", "cpt2_ao"]:
+			var box = w.meters.get_node_or_null("meter_" + id)
+			var l = box.find_child("value", true, false) if box != null else null
+			out[id] = String(l.text) if l != null else "(no meter shown)"
+		return out
+	# nothing on the transmitter yet: every meter "—", the communicator "No device found"
+	var t: Dictionary = texts.call()
+	for id in ["cpt2_dmm", "cpt2_clamp1", "cpt2_clamp2", "cpt2_ohm"]:
+		if t[id] != w.NOT_CONNECTED:
+			p.append("%s not connected shows %s, not —" % [id, t[id]])
+	for id in ["cpt2_pv", "cpt2_status", "cpt2_ao"]:
+		if t[id] != "No device found":
+			p.append("%s not connected shows %s" % [id, t[id]])
+	# the multimeter on the test terminals and the communicator on: the current read, the clamp still "—", the
+	# ohms range (its leads not between the terminals and earth) "—", not OL beside a live loop's current
+	for n in ["cpt2_cover_back_off", "cpt2_terminal_block_dmm", "cpt2_terminal_block_hart"]:
+		e.cur[e.ix[n]] = 1.0
+	ui.clock.run_steps(3)
+	t = texts.call()
+	if not t["cpt2_dmm"].ends_with(" mA") or t["cpt2_dmm"] == "0.00 mA":
+		p.append("the multimeter on the test terminals shows %s" % t["cpt2_dmm"])
+	for id in ["cpt2_clamp1", "cpt2_clamp2", "cpt2_ohm"]:
+		if t[id] != w.NOT_CONNECTED:
+			p.append("%s not on the loop shows %s beside the multimeter's %s" % [id, t[id], t["cpt2_dmm"]])
+	if t["cpt2_status"] != "No fault reported":
+		p.append("the device status of a sound transmitter shows %s" % t["cpt2_status"])
+	if not t["cpt2_pv"].ends_with(" kPa(a)"):
+		p.append("the PV of a sound transmitter shows %s" % t["cpt2_pv"])
+	# the sensor failed: the output at 3.60 mA, the status a sensor failure, the PV invalid (no number)
+	ui.inputs.fault(FAULT, "failed")
+	ui.clock.run_steps(3)
+	t = texts.call()
+	if t["cpt2_ao"] != "3.60 mA" or t["cpt2_dmm"] != "3.60 mA":
+		p.append("a failed sensor's output shows %s (AO) and %s (multimeter), not 3.60 mA" % [t["cpt2_ao"], t["cpt2_dmm"]])
+	if t["cpt2_status"] != "Sensor failure":
+		p.append("a failed sensor's device status shows %s" % t["cpt2_status"])
+	if not t["cpt2_pv"].begins_with("Invalid") or t["cpt2_pv"].contains("kPa"):
+		p.append("a failed sensor's PV shows %s, not invalid" % t["cpt2_pv"])
+	w.close()
+	main.free()
 	return p
 
 
@@ -548,7 +615,7 @@ func _replace(tree: SceneTree) -> Array:
 	var box = ui.debrief._list.get_node_or_null("diag_" + FAULT)
 	var t: String = App.texts(box) if box != null else ""
 	for want in ["The cause: The sensor module failed", "Used: A complete pressure transmitter, range 3",
-			"The HART device status: a sensor failure", "Put right."]:
+			"The HART device status, checked for a sensor failure", "Put right."]:
 		if not t.contains(want):
 			p.append("the diagnosis tab lacks \"%s\": %s" % [want, t.left(600)])
 	if t.contains("not needed"):
@@ -590,7 +657,7 @@ func _lookalike(tree: SceneTree, ui, x: Dictionary) -> String:
 		return why
 	var w = ui.work
 	for a in [["terminal_block", "dmm", "disconnect_dmm"], ["terminal_block", "hart", "disconnect_hart"],
-			["terminal_block", "sd_term", "lift_wires"], ["manifold", "", "shut_block"],
+			["terminal_block", "sd_term", "lift_wires"], ["manifold", "", "shut_root"], ["manifold", "", "shut_block"],
 			["drain_vents", "spanner_17", "crack_vent"], ["process_flange", "spanner_17", "remove_tx"]]:
 		ui.clock.run_steps(12)     # (a need reads the step before: the last action's writes settled)
 		w.pick_comp(a[0])

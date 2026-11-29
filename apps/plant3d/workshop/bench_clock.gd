@@ -34,6 +34,8 @@ var faulted := {}               # fault id -> true while made and not repaired (
 var mirror_live := Callable()   # (the live mirror in a session, WORKSHOP.md §6.5) the plant's values now, as
 								# [values, states] for set_mirror, read before every step; unset, the mirror stands
 var _mir: Array = []            # the mirror set ([values, states]; [] none): set again after a restart
+var config := {}                # (2026-11-29) the part's own setting (workshop/mirror.gd config): its states at the
+								# start, the plant's unit its values of the bench's unit are shown in; {} the file's
 
 
 ## Loads the bench file's text against the kind's component ids; false (and `error`) when it can't run.
@@ -55,7 +57,14 @@ func restart() -> void:
 	# (a measurement's speed past 2× and its steps a frame end here: a kind loaded or restarted runs at the trainee's)
 	max_steps = MAX_STEPS_FRAME
 	speed = clampf(speed, SPEED_MIN, SPEED_MAX)
+	var sc: Dictionary = m.scenarios[BenchModel.SCENARIO]
+	var init0: Dictionary = sc["init"]
+	if not config.is_empty():           # (the part's range over the file's start, for this engine only)
+		var init := init0.duplicate()
+		init.merge(config["states"], true)
+		sc["init"] = init
 	e = PlantEngine.new(m, BenchModel.SCENARIO)
+	sc["init"] = init0
 	if not _mir.is_empty():
 		e.set_mirror(_mir[0], _mir[1])
 	prev = e.cur.duplicate()
@@ -166,10 +175,39 @@ func unit(name: String) -> String:
 	return String(m.units.get(name, "")) if m != null else ""
 
 
+## The part's own setting (workshop/mirror.gd config; {} the file's), from the next restart on: the Workshop sets it
+## before the bench's first step.
+func configure(c: Dictionary) -> void:
+	config = c
+	if m != null:
+		restart()
+
+
+## A value of the bench's unit in the unit shown (the part's, when set: the plant's kPa(a) for a vacuum's
+## transmitter), and that unit.
+func in_shown(x: float, u: String) -> Array:
+	if not config.is_empty() and u == String(config["from"]):
+		return [(x - float(config["off"])) / float(config["k"]), String(config["unit"])]
+	return [x, u]
+
+
+## A set op's slider range in the bench's unit: the file's, or round the part's own range (a tenth of its span below,
+## a quarter above; not below a full vacuum, never past the file's).
+func op_range(o: Dictionary) -> Array:
+	if config.is_empty() or unit(String(o.get("input", ""))) != String(config["from"]):
+		return [float(o.range[0]), float(o.range[1])]
+	var lo: float = config["range"][0]
+	var hi: float = config["range"][1]
+	var vac := -1.01325 if String(config["from"]) == "bar" else -INF
+	# (within the op's own range, which the engine holds a set to)
+	return [maxf(maxf(lo - 0.1 * (hi - lo), vac), float(o.range[0])), minf(hi + 0.25 * (hi - lo), float(o.range[1]))]
+
+
 ## A value as the panels and the machine's display show it: three significant figures past the point, its unit.
 func shown(name: String) -> String:
-	var x := now(name)
-	var u := unit(name)
+	var xu := in_shown(now(name), unit(name))
+	var x: float = xu[0]
+	var u: String = xu[1]
 	var t := ("%.2f" % x) if absf(x) < 100.0 else ("%.0f" % x)
 	if t == "-0.00":
 		t = "0.00"

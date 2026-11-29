@@ -559,18 +559,34 @@ func _write_meters(e, pid) -> void:
 			continue
 		var l: Label = box.find_child("value", true, false)
 		l.text = meter_text(e, String(x[0]), x[1])
+		# (a tool not on the equipment reads nothing: its "—" dimmed, not in the reading's colour)
+		l.modulate = Color(1, 1, 1, 1) if meter_connected(e, String(x[0])) else Color(0.6, 0.6, 0.6, 1)
 
 
-## What a meter's screen shows now (the model's meter, REALISM.md §2.5): its value, or the communicator's "No device
-## found" when its needs fail.
+## What a meter's screen shows now (the model's meter, REALISM.md §2.5): its value; the communicator's "No device
+## found" when its needs fail, a meter's "—" when it isn't on the equipment (never the model's `else` as if read:
+## a clamp not clamped on, the ohms range with no leads on); a yes-or-no reading as its words (the service file's
+## `flag`); and a reading the device itself says is not valid as the file's words (`invalid`: the PV with the
+## sensor failed), never a number.
+const NOT_CONNECTED := "—"
+
+func meter_connected(e, id: String) -> bool:
+	for nd in e.m.meters_ix[id].get("needs", []):
+		if e.cur[e.ix[nd]] < 0.5:
+			return false
+	return true
+
+
 func meter_text(e, id: String, mt: Dictionary) -> String:
-	var x: Dictionary = e.m.meters_ix[id]
-	var ok := true
-	for nd in x.get("needs", []):
-		ok = ok and e.cur[e.ix[nd]] >= 0.5
-	if not ok and mt["tool_kind"] == "communicator":
-		return "No device found"
+	if not meter_connected(e, id):
+		return "No device found" if mt["tool_kind"] == "communicator" else NOT_CONNECTED
+	if mt.has("invalid"):
+		var bad := _name(String(mt["invalid"][0]))
+		if e.ix.has(bad) and e.cur[e.ix[bad]] >= 0.5:
+			return String(mt["invalid"][1])
 	var v: float = Hands.shown(e, id, e.cur)
+	if mt.has("flag"):
+		return String(mt["flag"][1 if v >= 0.5 else 0])
 	if mt.get("mode", "") == "ohm" and v >= OL_KOHM:
 		return "OL"
 	return "%.2f %s" % [v, String(mt.get("unit", ""))]

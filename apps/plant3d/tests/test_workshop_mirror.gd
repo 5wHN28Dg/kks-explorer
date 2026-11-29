@@ -87,8 +87,47 @@ func run(tree: SceneTree) -> Array:
 	if await _from_card(tree, ui, ws, PT_KPA):
 		check(absf(ws.bench.now("p_applied") - (9.2 * 0.01 - 1.01325)) < 1e-12,
 				"9.2 kPa(a) is mirrored as %s bar gauge" % ws.bench.now("p_applied"))
+		# (2026-11-29) the part as it is set in the plant: its range 0–120 kPa(a) (not the file's 0–10 bar), its
+		# readings shown in kPa(a), "Loop mA" (not "Loop Ma"); 9.2 kPa(a) on 0–120 is 4 + 16 × 9.2 / 120 mA
+		await _bench_seconds(tree, ws, 3.0)
+		var bb = ws.bench
+		check(absf(bb.now("lrv") - (0.0 - 1.01325)) < 1e-9 and absf(bb.now("gain") - 16.0 / 1.2) < 1e-9,
+				"the condenser's transmitter on the bench at its own range (lrv %s bar, gain %s mA/bar)" % [
+				bb.now("lrv"), bb.now("gain")])
+		check(absf(bb.now("loop_ma") - (4.0 + 16.0 * 9.2 / 120.0)) < 0.01,
+				"9.2 kPa(a) on 0–120 kPa(a) gives %s mA, not 4 + 16 × 9.2 / 120" % bb.now("loop_ma"))
+		check(bb.shown("pv").ends_with(" kPa(a)") and absf(bb.shown("pv").to_float() - 9.2) < 0.05,
+				"the PV shown in the plant's unit: %s" % bb.shown("pv"))
+		var rt: String = App.texts(ws.panels.run_panel)
+		check(rt.contains("Loop mA") and not rt.contains("Loop Ma"), "the readout is named Loop mA: %s" % rt.left(400))
 		ws.close()
 		await ws.left
+	# (2026-11-29) a removed transmitter whose sensor failed, on the bench from the debrief: at its range, its output at
+	# the low alarm current (NAMUR NE 43) with the loop on, and an over-range note gone once its fault is put right
+	ws.failed = {"component": "sensor_module", "title": "The sensor module failed", "found": "", "bench_fault":
+			"sensor_failed", "writable": true}
+	if ui.open_workshop("pressure_transmitter", "30MAG10CP002") and await _wait_shown(tree, ws):
+		var fb = ws.bench
+		check(fb.faulted.has("sensor_failed") or fb.now("sensor_fail") == 1.0,
+				"the removed part's failed sensor is on the bench (%s)" % str(fb.faulted))
+		fb.command("terminal_block", "start")
+		await _bench_seconds(tree, ws, 2.0)
+		check(absf(fb.now("loop_ma") - 3.6) < 1e-9, "the failed sensor's output on the bench is %s mA, not 3.6" % fb.now("loop_ma"))
+		check(fb.shown("p_applied").ends_with("kPa(a)"), "the removed part's bench in its own unit: %s" % fb.shown("p_applied"))
+		fb.repair("sensor_failed")
+		fb.fault("over_range")
+		await _bench_seconds(tree, ws, 2.0)
+		ws.panels.run_panel.tick()
+		var al1: String = ws.panels.run_panel.alarm_label.text
+		fb.repair("over_range")
+		await _bench_seconds(tree, ws, 3.0)
+		ws.panels.run_panel.tick()
+		var al2: String = ws.panels.run_panel.alarm_label.text
+		check(al1.contains("Over range") and not al2.contains("Over range"),
+				"the over-range note stands with its fault and goes with it: %s / %s" % [al1, al2])
+		ws.close()
+		await ws.left
+	ws.failed = {}
 	# --- the steam turbine mid-run: its sequence's state and its speed
 	_poke(e, "st_speed", 0.6)
 	_poke(e, "st_flow", 30.0)

@@ -245,7 +245,7 @@ def fault_values(m):
     m.OR('cpt2_rng_ok', ['cpt2_rng_own', 'cpt2_urv_ok'])
     m.AND('cpt2_sound', ['cond_p2_trim_ok', 'cpt2_tight', 'cpt2_wired', 'cpt2_cover_on', 'cpt2_dry', 'cpt2_sealed',
                          'cpt2_line_ok', 'cpt2_valve_ok', 'cpt2_shut', 'cpt2_open', 'cpt2_lt_off', 'cpt2_sensor_ok',
-                         'cpt2_bolted', 'cpt2_rng_ok'])
+                         'cpt2_bolted', 'cpt2_rng_ok', 'cpt2_root_open'])
     m.diff('cpt2_ma_short', 'cpt2_ma_tx', 'cpt2_ma', 'mA')
     m.cmp('cpt2_loop_low', 'cpt2_ma_short', '>', MA_TOL)
     m.sum('cpt2_partners', ['cond_p1', 'cond_p3'])
@@ -405,21 +405,24 @@ def tx_steps():
 def swap_steps():
     """The spare in hand: at the counter (again after a night's hold), three minutes' writing; back at the
     transmitter the leads off, the wires
-    lifted, the manifold's block valve shut and the transmitter vented through its flange, unbolted; the new one fitted
+    lifted, the root valve shut (the process isolation, 2026-11-29), the manifold's block valve shut and the
+    transmitter vented through its flange, unbolted; the new one fitted
     (the part check), then its second half."""
     return [{'go': STORE_FRONT}, {'work': 3, 'anim': 'write'}, {'go': {'kks': CP2}},
             _hand('open_cover'),        # (as the readings left it, unless someone closed it while the job waited)
             _hand('disconnect_dmm', 'dmm'),
-            _hand('disconnect_hart', 'hart'), _hand('lift_wires', 'sd_term'), _hand('shut_block'),
+            _hand('disconnect_hart', 'hart'), _hand('lift_wires', 'sd_term'), _hand('shut_root'), _hand('shut_block'),
             _hand('crack_vent', 'spanner_17'), {'work': 1}, _hand('remove_tx', 'spanner_17'),
             _hand('fit_tx', 'spanner_17'), {'choose': [[1, FIT]]}]
 
 
 def fit_steps():
-    """The new transmitter's second half: the cover off, the wires landed, the manifold's block valve opened, the
+    """The new transmitter's second half: the cover off, the wires landed, the root valve and the manifold's block
+    valve opened, the
     communicator on and the range set from the data sheet (0–120 kPa(a): the factory's is the sensor's limit), the
     multimeter on, the PV and the status read; then the loop check and the close (as the job's own), and its end."""
-    return [_hand('open_cover'), _hand('land_wires', 'sd_term'), _hand('open_block'), _hand('connect_hart', 'hart'),
+    return [_hand('open_cover'), _hand('land_wires', 'sd_term'), _hand('open_root'), _hand('open_block'),
+            _hand('connect_hart', 'hart'),
             {'work': 1}, _hand('set_range', 'hart', value=URV), _hand('connect_dmm', 'dmm'), {'work': 1},
             {'read': CP2, 'via': 'cpt2_pv', 'tol': TOL}, {'read': CP2, 'via': 'cpt2_status', 'tol': TOL}] + \
         close_steps() + [{'choose': [[1, END]]}]

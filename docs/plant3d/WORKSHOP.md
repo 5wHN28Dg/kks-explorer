@@ -667,6 +667,29 @@ addition (both engines, vectors) made in K6.
   of the three kinds exactly the reference's, `sim/tests/mirror_sources.gd`). The app's loader checks the entries'
   shape only; their rules are the reference's, which the content build runs.
 
+**The part as it is set in the plant (2026-11-29, the review of the trainee video).** The transmitter's bench ran
+every transmitter on the file's 0–10 bar: the condenser's removed transmitter (0–120 kPa(a)) read in bar on the wrong
+range, its failed sensor's output ran as if sound, an over-range note stayed after its fault had cleared, and the
+readout was named "Loop Ma".
+- **The range is a setting** of the bench model: states `lrv` (bar) and `gain` (mA per bar, 16 over the span; there is
+  no division node), the output `4 + (PV − lrv) × gain` within NAMUR's 3.8–20.5 mA, the percentage from the current.
+  The file's are the 0–10 bar calibration. Opened from the plant's equipment (its card's mirror, the debrief's failed
+  part), the Workshop sets both from that equipment's kit parameters `range` and `unit`, made the bench's by the
+  mirror's own units (`workshop/mirror.gd` `config`), as the engine's start state (`bench_clock.gd` `configure`: the
+  scenario's start for that engine only); the values in bar are then shown in the plant's unit (the condenser's in
+  kPa(a): the display, the readouts, the slider's words, the legend's ends), and the hand pump's slider spans the
+  part's range (a tenth of the span below, not past a full vacuum, a quarter above, within the op's own range). The engines and the reference are
+  unchanged: the setting is the app's start values, not a mirror (it doesn't follow the plant).
+- **A failed sensor module** is a bench fault (`sensor_failed`, at the sensor module): the output at NAMUR NE 43's low
+  alarm current, 3.6 mA, with the loop on, the display's alarm "Sensor failure: the output is at the low alarm
+  current, 3.6 mA" and no over- or under-range alarm meanwhile. The service file's cause `failed` names it as its
+  `bench` fault, so the removed transmitter opens with it on.
+- **The Run panel's alarms** list only what stands now (active, ● until acknowledged); one that has cleared leaves the
+  list (the display's words already went with it). Readout names keep a unit's case: "Loop mA", "PV".
+- **Vectors:** `plant3d-bench-v1.json`'s runs of the committed transmitter file made again (`python3
+  ref/make_plant3d_bench_vectors.py --write`); `apps/plant3d/tests/test_workshop_mirror.gd` checks the condenser's
+  transmitter at its range in kPa(a), "Loop mA", the failed part's 3.6 mA, and the over-range note going with its fault.
+
 ### 6.6 The steam turbine's bench (K4b)
 
 **As built (K4b, 2026-11-03).**
