@@ -208,7 +208,7 @@
    "Some buttons that reset or remove sit close to others, the codes on the control room screens are small on phones, panels can cover the look stick, and the HUD's text has no backing (#412).",
    "Graphics below the minimum Walkdown Plant needs get a slower renderer: about 12 frames a second on Intel HD Graphics 4400. Smooth play on Windows with the graphics it asks for is not checked: there is no such computer to test on (#457)."
   ],
-  "report": "To report a barrier, open an issue at https://github.com/5wHN28Dg/kks-explorer/issues (Walkdown Plant has no Report a problem in the app yet: #446). A reported barrier counts as a major problem until it has been looked at.",
+  "report": "To report a barrier, use Settings → About → Report a problem in Walkdown Plant, or open an issue at https://github.com/5wHN28Dg/kks-explorer/issues. A reported barrier counts as a major problem until it has been looked at.",
   "url": "https://github.com/5wHN28Dg/kks-explorer#accessibility-of-walkdown-plant"
  }
 }

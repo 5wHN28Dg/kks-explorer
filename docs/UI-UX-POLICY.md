@@ -1,6 +1,7 @@
 # UI and UX policy (Walkdown and Walkdown Plant)
 
-Status: since 2026-11-19 this project follows the user's own UI and UX policy, version 4.13, as its rulebook. The
+Status: since 2026-11-19 this project follows the user's own UI and UX policy as its rulebook, version 4.14 since 2026-11-29
+(4.13 before). The
 user asked for it in `~/kks-work/INBOX.md` on 2026-11-19 (marked read at 06:21): "I have a new UI/UX policy, adopt it instead of
 the current one, it is tailor made of my projects". It replaces the project policy adopted on 2026-11-15 (its last
 text: `git show 225145dc:docs/UI-UX-POLICY.md`; the 2026-11 audit in `docs/ui-audit/` uses its rule IDs).
@@ -17,11 +18,19 @@ This page holds only what is specific to this project:
 ## 1. The rulebook and the profiles
 
 - **The rulebook:** the user's `global/UI-UX-POLICY.md` in their Personal-LLM-prompts repository (on the owner's
-  machine `~/Documents/GitHub/Personal-LLM-prompts/global/UI-UX-POLICY.md`), **version 4.13 (2026-11-18), sha256
-  `6313744f37b408b72d99028684caa70c10e4aa6118e05e87a7bef51f6f29ffe5`**. Agents and reviewers read that file and
-  check its hash; if it differs, the version in force here is still 4.13 until a PR updates this line with the new
-  version line. Whether a copy of it is also kept in this public repository is the owner's choice (#442). Only the
-  user changes the rules (its section 11).
+  machine `~/Documents/GitHub/Personal-LLM-prompts/global/UI-UX-POLICY.md`), **version 4.14 (2026-11-29), sha256
+  `3fce5393247624109e818fb0b2d1a97f554f72cf8a6fec745b03e60e973094c7`** (git blob `ed249b3a`, committed in
+  Personal-LLM-prompts as e070444). Agents and reviewers read that file and check its hash; if it differs, the version
+  in force here is still 4.14 until a PR updates this line with the new version line. 4.14's only change from 4.13
+  is bounded rechecks after fixes (its 8.4 item 3: each run names the commit it reviewed; a recheck covers the failed
+  rules, the fix diff and the tier, at most two; fix commits hold only fixes; findings outside that scope that don't
+  block become tracked items; and in 9.1 and 8.4, a severity-4 fail no real input can reach never blocks, which an
+  adjudicator may also rule). The rulebook is committed in the user's public
+  Personal-LLM-prompts repository
+  ([4.14 at e070444](https://github.com/5wHN28Dg/Personal-LLM-prompts/blob/e070444/global/UI-UX-POLICY.md)), and this
+  repository keeps no copy of it, only this pin and the link (#442 items 8 and 11: the owner committed it there;
+  keeping no copy here is option (b) of item 8). Only the user changes
+  the rules (its section 11).
 - **The profiles** (its section 1):
   - [docs/ux-profile/walkdown.md](ux-profile/walkdown.md): Walkdown (web, GNOME, Windows, Android, and the server's
     command line);
