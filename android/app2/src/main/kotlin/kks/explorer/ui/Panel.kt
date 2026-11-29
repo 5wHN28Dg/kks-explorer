@@ -103,8 +103,7 @@ fun DraftFlag(key: String, typed: Boolean) {
 fun TagPanel(id: String, rev: Int, onClose: () -> Unit, onGo: (String, String, List<Float>?) -> Unit, snack: SnackbarHostState,
              modifier: Modifier = Modifier, link: Pair<String, Int>? = null, overlayOpen: Boolean = false) {
     val scope = rememberCoroutineScope()
-    // (another tag: read at once; a change underneath: read again off the main thread, the panel as it was meanwhile)
-    val tNow = coreRead(id, rev) { Core.api("GET", "/native/tag", query = mapOf("id" to id)).json }
+    val tNow = remember(id, rev) { Core.api("GET", "/native/tag", query = mapOf("id" to id)).json }
     // the tag removed meanwhile (by another device, arriving by sync, or before the app came back after Android stopped
     // it): the panel goes on showing it as it was last seen (saved with the panel), so what is typed in it stays (D3),
     // with a line saying it is gone; with nothing typed (or once it is sent or discarded) the panel closes

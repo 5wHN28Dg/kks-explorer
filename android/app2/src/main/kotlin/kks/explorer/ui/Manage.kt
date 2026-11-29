@@ -121,6 +121,7 @@ private object Deciding {
 private fun act(id: Long, action: String, body: JSONObject, doing: String, done: String, say: (String) -> Unit, stay: Boolean = false) {
     if (id in Deciding.steps) return                     // (a second tap while the first one goes)
     Deciding.steps[id] = Deciding.Step(doing, false)
+    Picked.ids.remove(id)                                // (Approve selected leaves it to this one)
     sending.launch {
         val r = try { withContext(Dispatchers.IO) { call("POST", "/api/submissions/$id/$action", body) } }
                 catch (t: Throwable) { Deciding.steps.remove(id); throw t }
@@ -222,7 +223,8 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
     val n = picked.size
     val all = subs.isNotEmpty() && subs.all { it.optLong("id") in picked }
     fun run(action: String) {
-        val chosen = subs.filter { it.optLong("id") in picked }
+        // (a card whose own decision is on its way or done is not sent again)
+        val chosen = subs.filter { it.optLong("id") in picked && it.optLong("id") !in Deciding.steps }
         if (chosen.isEmpty()) { say("Nothing selected"); return }
         if (busy.isNotEmpty()) return            // (a second tap before the first run started)
         busy = (if (action == "approve") "Approving" else "Rejecting") + "…"
@@ -253,7 +255,7 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
             val state = if (all) androidx.compose.ui.state.ToggleableState.On else if (n > 0) androidx.compose.ui.state.ToggleableState.Indeterminate
                 else androidx.compose.ui.state.ToggleableState.Off
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).triStateToggleable(state = state, role = androidx.compose.ui.semantics.Role.Checkbox, enabled = busy.isEmpty()) {
-                    val on = !all; picked.clear(); if (on) picked.addAll(subs.map { it.optLong("id") }) },
+                    val on = !all; picked.clear(); if (on) picked.addAll(subs.map { it.optLong("id") }.filter { it !in Deciding.steps }) },
                 verticalAlignment = Alignment.CenterVertically) {
                 TriStateCheckbox(state = if (all) androidx.compose.ui.state.ToggleableState.On else if (n > 0) androidx.compose.ui.state.ToggleableState.Indeterminate
                     else androidx.compose.ui.state.ToggleableState.Off, onClick = null)
@@ -286,7 +288,8 @@ private fun ApprovalItem(sub: JSONObject, admin: Boolean, pick: Boolean, say: (S
     val id = sub.optLong("id")
     val conflict = sub.str("status") == "conflict"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (admin) Row(Modifier.heightIn(min = 48.dp).toggleable(value = id in picked, role = androidx.compose.ui.semantics.Role.Checkbox) { on ->
+        if (admin) Row(Modifier.heightIn(min = 48.dp).toggleable(value = id in picked, role = androidx.compose.ui.semantics.Role.Checkbox,
+                enabled = id !in Deciding.steps) { on ->
                 if (on) picked.add(id) else picked.remove(id) }
             .semantics { contentDescription = "Select #$id, " + proposalTitle(sub) }.padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -306,8 +309,6 @@ private fun ApprovalItem(sub: JSONObject, admin: Boolean, pick: Boolean, say: (S
         // off while Approve selected or Reject selected runs
         val step = Deciding.steps[id]
         val free = step == null && Picked.busy.value.isEmpty()
-        if (step != null) Text(step.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         if (admin) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (pick) {
                 Button(onClick = { asking = "pick" }, enabled = free) { Text("Use this one") }
@@ -316,6 +317,9 @@ private fun ApprovalItem(sub: JSONObject, admin: Boolean, pick: Boolean, say: (S
                 Text(if (conflict) "Approve anyway" else "Approve") }
             OutlinedButton(onClick = { asking = "reject" }, enabled = free) { Text("Reject") }
         }
+        // (below the buttons, so the button just tapped stays where it was)
+        if (step != null) Text(step.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         val kind = kindLabel.lowercase()
         if (asking == "pick") Confirm("Reject the other " + (if (others == 1) "photo?" else "$others photos?"),
             "Using #$id for $code rejects the other " + (if (others == 1) kind else "$others ${kind}s") +
@@ -377,7 +381,7 @@ private fun MyProposals(rev: Int, say: (String) -> Unit, open: (String) -> Unit)
                         Dim(statusText(sub.str("status")) + " · " + whenText(sub.optLong("created")) + sub.str("note").let { if (it.isNotEmpty()) " · $it" else "" })
                         ProposalBody(sub)
                         if (sub.str("kind") == "photo") PhotoOf(sub.optJSONObject("payload")?.str("file").orEmpty())
-                        Deciding.steps[sub.optLong("id")]?.let { st -> Text(st.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Deciding.steps[sub.optLong("id")]?.takeIf { !it.finished }?.let { st -> Text(st.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
                         if (sub.str("status") in setOf("pending", "conflict")) OutlinedButton(onClick = { withdraw = sub.optLong("id") },
                             enabled = sub.optLong("id") !in Deciding.steps) { Text("Withdraw") }
@@ -432,9 +436,11 @@ private fun History(rev: Int, say: (String) -> Unit) {
             work("Restoring…", { call("POST", "/api/restore", JSONObject().put("hid", hid)) }) { res -> say(res.error ?: "Restored") }
         }, { ask = null })
     }
-    LazyColumn {
+    // (the line saying what is on its way stays above the list: Revert and Restore further down are off meanwhile)
+    Column {
+    WorkingLine()
+    LazyColumn(Modifier.weight(1f)) {
         item { Dim("Newest first. Revert undoes one change; Restore goes back to the state just after a change.") }
-        item { WorkingLine() }
         if (revs.isEmpty()) item { Dim("No changes yet.") }
         items(revs) { x ->
             val hid = x.opt("hid")
@@ -448,6 +454,7 @@ private fun History(rev: Int, say: (String) -> Unit) {
                     }
                 })
         }
+    }
     }
 }
 
@@ -497,9 +504,9 @@ private fun People(rev: Int, say: (String) -> Unit) {
             }
         }
         Section("Add a person", "For someone whose device will join later (by QR code, request file or nearby admin).") {
-            OutlinedTextField(un, { un = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(fn, { fn = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(pos, { pos = it }, label = { Text("Position (job title)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(un, { un = it }, label = { Text("Username") }, singleLine = true, enabled = free, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(fn, { fn = it }, label = { Text("Full name") }, singleLine = true, enabled = free, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(pos, { pos = it }, label = { Text("Position (job title)") }, singleLine = true, enabled = free, modifier = Modifier.fillMaxWidth())
             Button(onClick = {
                 if (pos.isBlank()) { say("Enter the position (job title): every new member needs one."); return@Button }
                 val name = un.trim()

@@ -2213,11 +2213,13 @@ class Phone(unittest.TestCase):
         def main_calls():
             out = subprocess.run(ui.ADB + ['logcat', '-d', '-s', 'KKSMainCall:W'], capture_output=True, text=True).stdout
             return [ln.split('KKSMainCall:', 1)[1].strip() for ln in out.splitlines() if 'KKSMainCall:' in ln]
-        # the log works: opening the app waited on the main thread for something (the drawings' list, at least)
-        self.assertTrue(main_calls(), 'no KKSMainCall at all: the debug build does not log the main thread\'s waits')
+        ui.adb('logcat', '-c')
         ui.tap('Manage', exact=True)
         ui.tap('Approvals', exact=True)
         ui.find('Select all (3)', exact=True, timeout=20)
+        # the log works: opening a page reads it at once on the main thread (its first read), logged since the clear
+        self.assertTrue([c for c in main_calls() if c.startswith('/api/submissions')],
+                        'no KKSMainCall for opening Approvals: the debug build does not log the main thread\'s waits')
         evidence('approvals-three-waiting')
         slow = ('/api/submissions', '/api/state', '/api/queue', '/native/config')
 
