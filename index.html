@@ -197,7 +197,10 @@ header.phonehead{position:relative;gap:8px;overflow-x:clip}
 header.phonehead .brand{display:none}
 header.phonehead .search{flex:1 1 240px}
 header.phonehead #q,header.phonehead select{min-height:48px;font-size:16px}
-header.phonehead #sheetSel{flex:1 1 140px;width:140px;min-width:0;max-width:100%}
+/* the sheet gives up width so that Review and More, with counts up to 99+, always fit beside it from 320 px up; below
+   320 px it has a row of its own, Review and More the next: their row never depends on a count (#483) */
+header.phonehead #sheetSel{flex:1 1 96px;width:96px;min-width:0;max-width:100%}
+@media (max-width:319.98px){header.phonehead #sheetSel{flex-basis:100%}}
 #moreMenu>select{max-width:100%;width:100%;min-width:0}
 /* the phone header's selects drawn by the page (WebKit drew them light with the page's light text), the arrow from
    two gradients (no image file) */
