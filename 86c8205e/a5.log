@@ -1,0 +1,57 @@
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.0' (uid=1000 pid=1733361 comm="/usr/bin/mutter --mutter-plugin=/usr/bin/../lib/x8" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.3' (uid=1000 pid=1733561 comm="/usr/bin/python3 tools/ui_audit/plant_a5_script.py" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[1733630]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=1733561 comm="/usr/bin/python3 tools/ui_audit/plant_a5_script.py" label="unconfined")
+dbus-daemon[1733630]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='ca.desrt.dconf' requested by ':1.4' (uid=1000 pid=1733620 comm="/usr/libexec/at-spi-bus-launcher" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'ca.desrt.dconf'
+()
+()
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.11' (uid=1000 pid=1733685 comm="/home/finn/.local/kksdev/godot/Godot_v4.7.2-stable" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.12' (uid=1000 pid=1733936 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.freedesktop.portal.Documents' requested by ':1.12' (uid=1000 pid=1733936 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gnome' requested by ':1.12' (uid=1000 pid=1733936 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.15' (uid=1000 pid=1733973 comm="/usr/libexec/xdg-desktop-portal-gnome" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.12' (uid=1000 pid=1733936 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.12' (uid=1000 pid=1733936 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+** Message: 19:12:53.595: couldn't access control socket: /home/finn/.cache/agent-tmp/fn518/kks-headless-rt.J7QvfF/keyring/control: No such file or directory
+discover_other_daemon: 0dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.freedesktop.secrets'
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Activating service name='org.gtk.vfs.Metadata' requested by ':1.22' (uid=1000 pid=1733685 comm="/home/finn/.local/kksdev/godot/Godot_v4.7.2-stable" label="unconfined")
+dbus-daemon[1733357]: [session uid=1000 pid=1733357 pidfd=5] Successfully activated service 'org.gtk.vfs.Metadata'
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+
+(process:1733561): dbind-WARNING **: 19:12:57.748: AT-SPI: AddAccessible with unknown signature (so)(so)(so)iiassusau
+
+()
+()
+apps [('xdg-desktop-portal-gtk', 1734323, 0), ('Godot_v4.7.2-stable_linux.x86_64', 1733685, 1)] nodes 11 focused []
+A connection to the bus can't be made

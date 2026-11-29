@@ -1,5 +1,7 @@
 libmutter-Message: 18:46:34.911: Running Mutter (using mutter 50.1) as a Wayland display server
+
 (mutter:649819): libmutter-WARNING **: 18:46:34.913: Unknown experimental feature 'scale-monitor-framebuffer'
+
 (mutter:649819): libmutter-WARNING **: 18:46:34.913: Unknown experimental feature 'xwayland-native-scaling'
 libmutter-Message: 18:46:34.989: Added device '/dev/dri/renderD128' (i915) using no mode setting.
 libmutter-Message: 18:46:34.992: Created gbm renderer for '/dev/dri/renderD128'
@@ -23,14 +25,17 @@ dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Activating service na
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gnome' requested by ':1.9' (uid=1000 pid=650565 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.12' (uid=1000 pid=650606 comm="/usr/libexec/xdg-desktop-portal-gnome" label="unconfined")
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
    at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:97)
 WARNING: All audio drivers failed, falling back to the dummy driver.
      at: initialize (servers/audio/audio_server.cpp:258)
+
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.9' (uid=1000 pid=650565 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
 dbus-daemon[651092]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=651030 comm="/usr/libexec/xdg-desktop-portal-gtk" label="unconfined")
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+
 dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.9' (uid=1000 pid=650565 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
 ** Message: 18:46:36.624: couldn't access control socket: /home/finn/.cache/agent-tmp/fn518/kks-offscreen.L4GqKh/keyring/control: No such file or directory
 discover_other_daemon: 0dbus-daemon[649815]: [session uid=1000 pid=649815 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
@@ -78,3 +83,26 @@ plant: EARLY frame 292.0 ms at +485 ms; pipelines compiled since the frame befor
 shot /home/finn/.cache/agent-tmp/fn518/out/settings--ui-size=2/desk_ui2_notice_from_settings.png: 0
   a11y PanelContainer panel "Flashing light" [P: (37.0, 19.0), S: (760.0, 412.0)]
   a11y ScrollContainer words "The notice's text" [P: (51.0, 77.0), S: (732.0, 220.0)]
+  a11y CheckBox no_flashes "No lightning flashes: the lightning glows softly instead" [P: (51.0, 305.0), S: (732.0, 52.0)]
+  a11y Button continue "Close" desc "Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are also in the settings under this note." [P: (51.0, 365.0), S: (200.0, 52.0)]
+plant: EARLY frame 180.0 ms at +755 ms; pipelines compiled since the frame before: surface 0, specialization 0
+shot /home/finn/.cache/agent-tmp/fn518/out/settings--ui-size=2/desk_ui2_notice_from_settings_ticked.png: 0
+plant: EARLY frame 221.7 ms at +1069 ms; pipelines compiled since the frame before: surface 0, specialization 0
+settings' row after the notice's box: true; focus flash_notice_again
+shot /home/finn/.cache/agent-tmp/fn518/out/settings--ui-size=2/desk_ui2_settings_after_notice.png: 0
+plant: EARLY frame 1542.9 ms at +2716 ms; pipelines compiled since the frame before: surface 0, specialization 0
+plant: EARLY frame 11.4 ms at +2763 ms; pipelines compiled since the frame before: surface 1, specialization 0
+shot /home/finn/.cache/agent-tmp/fn518/out/settings--ui-size=2/desk_ui2_about_flashing_light.png: 0
+WARNING: 3 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 22 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
+WARNING: 86 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 14 RID allocations of type 'N10RendererRD14TextureStorage7TextureE' were leaked at exit.
+ERROR: 33 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
+libmutter-Message: 18:46:45.026: Removed virtual monitor Meta-0
+A connection to the bus can't be made

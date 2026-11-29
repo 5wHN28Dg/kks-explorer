@@ -1,0 +1,82 @@
+{
+"apps": [
+[
+"xdg-desktop-portal-gtk",
+1734323,
+0
+],
+[
+"Godot_v4.7.2-stable_linux.x86_64",
+1733685,
+1
+]
+],
+"nodes": [
+[
+"application",
+"xdg-desktop-portal-gtk",
+"",
+false
+],
+[
+"application",
+"Godot_v4.7.2-stable_linux.x86_64",
+"",
+false
+],
+[
+"frame",
+"Walkdown Plant (DEBUG)",
+"",
+false
+],
+[
+"label",
+"Flashing light",
+"",
+false
+],
+[
+"panel",
+"The notice's text",
+"",
+false
+],
+[
+"label",
+"Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward.",
+"",
+false
+],
+[
+"label",
+"If flashing light can affect you, turn on \"No lightning flashes\" below: the lightning then only glows softly. Reduced motion turns it on too.",
+"",
+false
+],
+[
+"label",
+"Both are in Settings, where you can also read this note again.",
+"",
+false
+],
+[
+"check box",
+"No lightning flashes: the lightning glows softly instead",
+"",
+false
+],
+[
+"button",
+"Continue",
+"Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on \"No lightning flashes\" below: the lightning then only glows softly. Reduced motion turns it on too. Both are in Settings, where you can also read this note again.",
+false
+],
+[
+"label",
+"",
+"",
+false
+]
+]
+}

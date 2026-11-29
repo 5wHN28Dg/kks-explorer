@@ -1,5 +1,7 @@
 libmutter-Message: 18:46:10.002: Running Mutter (using mutter 50.1) as a Wayland display server
+
 (mutter:631996): libmutter-WARNING **: 18:46:10.005: Unknown experimental feature 'scale-monitor-framebuffer'
+
 (mutter:631996): libmutter-WARNING **: 18:46:10.005: Unknown experimental feature 'xwayland-native-scaling'
 libmutter-Message: 18:46:10.075: Added device '/dev/dri/renderD128' (i915) using no mode setting.
 libmutter-Message: 18:46:10.077: Created gbm renderer for '/dev/dri/renderD128'
@@ -24,15 +26,18 @@ dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Successfully activate
 dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gnome' requested by ':1.9' (uid=1000 pid=632761 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
 dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.12' (uid=1000 pid=632795 comm="/usr/libexec/xdg-desktop-portal-gnome" label="unconfined")
 dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
    at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:97)
 WARNING: All audio drivers failed, falling back to the dummy driver.
      at: initialize (servers/audio/audio_server.cpp:258)
+
 dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
 dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.9' (uid=1000 pid=632761 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
 dbus-daemon[633262]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=633213 comm="/usr/libexec/xdg-desktop-portal-gtk" label="unconfined")
 dbus-daemon[633262]: Successfully activated service 'org.a11y.atspi.Registry'
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+
 dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.9' (uid=1000 pid=632761 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
 ** Message: 18:46:11.739: couldn't access control socket: /home/finn/.cache/agent-tmp/fn518/kks-offscreen.QSV5xH/keyring/control: No such file or directory
 discover_other_daemon: 0dbus-daemon[631992]: [session uid=1000 pid=631992 pidfd=5] Successfully activated service 'org.freedesktop.secrets'
@@ -44,6 +49,7 @@ first, ui size 150 %: canvas (1233.333, 600.0), window (2220, 1080)
   continue [P: (122.5667, 482.5), S: (270.0, 71.0)]
   words fit without scrolling: true
   screen reader, with the focused button: Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are in Settings, where you can also read this note again.
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-2220x1080-150-first.png
 reduced, ui size 150 %: canvas (1112.0, 600.0), window (1600, 863)
   panel [P: (43.0, 18.60001), S: (1026.0, 562.8)]
   words [P: (61.9, 96.50001), S: (988.0, 284.0)]
@@ -51,6 +57,7 @@ reduced, ui size 150 %: canvas (1112.0, 600.0), window (1600, 863)
   continue [P: (61.9, 491.5), S: (270.0, 71.0)]
   words fit without scrolling: true
   screen reader, with the focused button: Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are in Settings, where you can also read this note again.
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-150-reduced.png
 again, ui size 150 %: canvas (1112.0, 600.0), window (1600, 863)
   panel [P: (43.0, 27.60001), S: (1026.0, 544.8)]
   words [P: (61.9, 105.5), S: (988.0, 286.0)]
@@ -58,6 +65,7 @@ again, ui size 150 %: canvas (1112.0, 600.0), window (1600, 863)
   continue [P: (61.9, 482.5), S: (270.0, 71.0)]
   words fit without scrolling: true
   screen reader, with the focused button: Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are also in the settings under this note.
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-150-again.png
 first, ui size 200 %: canvas (834.0, 450.0), window (1600, 863)
   panel [P: (16.0, 18.60001), S: (802.0, 412.8)]
   words [P: (34.9, 96.50001), S: (764.0, 134.0)]
@@ -65,6 +73,9 @@ first, ui size 200 %: canvas (834.0, 450.0), window (1600, 863)
   continue [P: (34.9, 341.5), S: (270.0, 71.0)]
   words fit without scrolling: false
   screen reader, with the focused button: Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are in Settings, where you can also read this note again.
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-200-first.png
+  words scrolled by Page Down to 121
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-200-first-pagedown.png
 reduced, ui size 200 %: canvas (834.0, 450.0), window (1600, 863)
   panel [P: (16.0, 18.60001), S: (802.0, 412.8)]
   words [P: (34.9, 96.50001), S: (764.0, 134.0)]
@@ -72,9 +83,18 @@ reduced, ui size 200 %: canvas (834.0, 450.0), window (1600, 863)
   continue [P: (34.9, 341.5), S: (270.0, 71.0)]
   words fit without scrolling: false
   screen reader, with the focused button: Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are in Settings, where you can also read this note again.
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-200-reduced.png
+  words scrolled by Page Down to 121
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-200-reduced-pagedown.png
 again, ui size 200 %: canvas (834.0, 450.0), window (1600, 863)
   panel [P: (16.0, 18.60001), S: (802.0, 412.8)]
   words [P: (34.9, 96.50001), S: (764.0, 134.0)]
   no_flashes [P: (34.9, 240.5), S: (764.0, 91.0)]
   continue [P: (34.9, 341.5), S: (270.0, 71.0)]
   words fit without scrolling: false
+  screen reader, with the focused button: Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are also in the settings under this note.
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-200-again.png
+  words scrolled by Page Down to 121
+saved /home/finn/.cache/agent-tmp/fn518/out/notice--phone/flash-notice-phone-1600x863-200-again-pagedown.png
+libmutter-Message: 18:46:13.128: Removed virtual monitor Meta-0
+A connection to the bus can't be made

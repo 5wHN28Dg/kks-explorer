@@ -64,3 +64,9 @@ f146a8948aca7e52fd42adf6dad7277d61eace914c71748dfe171b44f96d800f  scripts/flash_
 bf7b6507bc96c9832486a094c87cba80186b3042b94785444001636d2bc37324  shots.log
 
 c0267b3e/: shots after the review fixes (c09e7fd2) and the switch-on, 2026-11-29: the notice at 1280x720 (100/150/200 %) and at the phone scale (window 1600x863: the offscreen display gave no larger), the settings row "About flashing light", the notice from Settings, About, at the default UI size, the phone scale and 200 %. Synthetic settings only.
+
+c0267b3e/ (logs now whole; SHA256SUMS per image): made by the scripts at commit c0267b3e with Godot 4.7.2 under tools/plant3d/bench/offscreen.sh:
+  offscreen.sh godot --path apps/plant3d --resolution 1280x720 --script res://tests/flash_notice_shots.gd -- --out=notice
+  offscreen.sh godot --path apps/plant3d --resolution 2220x1080 --script res://tests/flash_notice_shots.gd -- --out=notice--phone --phone
+  offscreen.sh godot --resolution 1600x900 --path apps/plant3d --script res://tests/flash_notice_settings_shots.gd -- --out=settings[--phone|--ui-size=2]
+86c8205e/: the settings shots again after the script waits for the settings' layout (each log prints the scroll position and "the row on screen: true"), and the A5 tree of the first-start notice (a5-first.json: tools/ui_audit/plant_a5_script.py under apps/gnome/e2e/headless.sh, flash_notice_shots.gd --hold=20). Commands in COMMANDS.txt; SHA256SUMS per file. Synthetic settings only.

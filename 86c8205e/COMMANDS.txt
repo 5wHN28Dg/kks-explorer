@@ -1,0 +1,4 @@
+tools/plant3d/bench/offscreen.sh godot --resolution 1600x900 --path apps/plant3d --script res://tests/flash_notice_settings_shots.gd -- --out=settings  
+tools/plant3d/bench/offscreen.sh godot --resolution 1600x900 --path apps/plant3d --script res://tests/flash_notice_settings_shots.gd -- --out=settings--phone --phone 
+tools/plant3d/bench/offscreen.sh godot --resolution 1600x900 --path apps/plant3d --script res://tests/flash_notice_settings_shots.gd -- --out=settings--ui-size=2  --ui-size=2
+apps/gnome/e2e/headless.sh /usr/bin/python3 tools/ui_audit/plant_a5_script.py godot a5-first.json res://tests/flash_notice_shots.gd --out=a5shots --hold=20

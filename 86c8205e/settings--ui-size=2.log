@@ -1,0 +1,108 @@
+libmutter-Message: 19:12:41.997: Running Mutter (using mutter 50.1) as a Wayland display server
+
+(mutter:1726826): libmutter-WARNING **: 19:12:41.999: Unknown experimental feature 'scale-monitor-framebuffer'
+
+(mutter:1726826): libmutter-WARNING **: 19:12:41.999: Unknown experimental feature 'xwayland-native-scaling'
+libmutter-Message: 19:12:42.054: Added device '/dev/dri/renderD128' (i915) using no mode setting.
+libmutter-Message: 19:12:42.055: Created gbm renderer for '/dev/dri/renderD128'
+libmutter-Message: 19:12:42.055: Boot VGA GPU /dev/dri/renderD128 selected as primary
+** Message: 19:12:42.058: Obtained a high priority EGL context
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.0' (uid=1000 pid=1726826 comm="mutter --headless --virtual-monitor 1600x900@240 -" label="unconfined")
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'
+libmutter-Message: 19:12:42.093: Added virtual monitor Meta-0
+libmutter-Message: 19:12:42.098: Using public X11 display :2, (using unix:/tmp/.X11-unix/X3 for managed services)
+libmutter-Message: 19:12:42.098: Using Wayland display name 'xh-1726787'
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Failed to create wd.xic as the input method or its xim server may not have started yet.
+     at: _create_xic (platform/linuxbsd/x11/display_server_x11.cpp:6347)
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.6' (uid=1000 pid=1726964 comm="/home/finn/.local/kksdev/godot/Godot_v4.7.2-stable" label="unconfined")
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.a11y.Bus'
+Vulkan 1.4.335 - Forward+ - Using Device #0: Intel - Intel(R) Iris(R) Xe Graphics (ADL GT2)
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.8' (uid=1000 pid=1727469 comm="/usr/libexec/mutter-x11-frames" label="unconfined")
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.9' (uid=1000 pid=1727571 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.freedesktop.portal.Documents' requested by ':1.9' (uid=1000 pid=1727571 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gnome' requested by ':1.9' (uid=1000 pid=1727571 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.12' (uid=1000 pid=1727621 comm="/usr/libexec/xdg-desktop-portal-gnome" label="unconfined")
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:97)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio/audio_server.cpp:258)
+
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.9' (uid=1000 pid=1727571 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[1728070]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=1728043 comm="/usr/libexec/xdg-desktop-portal-gtk" label="unconfined")
+dbus-daemon[1728070]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.9' (uid=1000 pid=1727571 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+** Message: 19:12:43.705: couldn't access control socket: /home/finn/.cache/agent-tmp/fn518/kks-offscreen.46InBj/keyring/control: No such file or directory
+discover_other_daemon: 0dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.freedesktop.secrets'
+dbus-daemon[1726818]: [session uid=1000 pid=1726818 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
+plant: LAUNCH ready at 2592 ms (+2592)
+plant: lightmap filter: bicubic
+plant: LAUNCH environment at 2602 ms (+10)
+plant: tier full (given on the command line), renderer forward_plus, Intel(R) Iris(R) Xe Graphics (ADL GT2)
+plant: LAUNCH tier at 2602 ms (+0)
+plant: LAUNCH sky frame at 2674 ms (+72)
+plant: loaded the plant in 656 ms (15 areas)
+plant: LAUNCH  ground: load 114 ms, instance 17 ms, add 21 ms
+plant: LAUNCH  control: load 18 ms, instance 2 ms, add 1 ms
+plant: LAUNCH  bop: load 21 ms, instance 2 ms, add 1 ms
+plant: LAUNCH  ct: load 21 ms, instance 4 ms, add 4 ms
+plant: LAUNCH  cw: load 18 ms, instance 2 ms, add 1 ms
+plant: LAUNCH  gt1: load 16 ms, instance 4 ms, add 3 ms
+plant: LAUNCH  trafo1: load 6 ms, instance 0 ms, add 0 ms
+plant: LAUNCH  hrsg1: load 39 ms, instance 7 ms, add 6 ms
+plant: LAUNCH  st: load 38 ms, instance 7 ms, add 5 ms
+plant: LAUNCH  rack: load 1 ms, instance 0 ms, add 0 ms
+plant: LAUNCH  wtp: load 85 ms, instance 20 ms, add 12 ms
+plant: LAUNCH  intake: load 8 ms, instance 3 ms, add 2 ms
+plant: LAUNCH  gate: load 14 ms, instance 1 ms, add 1 ms
+plant: LAUNCH  admin: load 14 ms, instance 5 ms, add 3 ms
+plant: LAUNCH  road_west: load 8 ms, instance 4 ms, add 2 ms
+plant: LAUNCH  camp: load 40 ms, instance 21 ms, add 11 ms
+plant: LAUNCH plant at 3330 ms (+656)
+plant: LAUNCH workshop's warm-up begun at 3388 ms (+58)
+plant: lightmap: none in this build (the sky and the sun only)
+plant: LAUNCH lightmap at 4544 ms (+1156)
+plant: LAUNCH workshop's pieces at 4546 ms (+2)
+plant: LAUNCH plant's pipelines queued at 4893 ms (+347)
+plant: LAUNCH player, map, hud at 4930 ms (+37)
+plant: LAUNCH  worker threads: model 817 ms (from +0), done by +2328 ms, the scripts by +2328 ms; waited 0 ms
+plant: sounds: 41 in res://built/sounds, the first file is there
+plant: LAUNCH ui at 5283 ms (+353)
+plant: first frame drawn 5393 ms after the engine started
+plant: pipelines compiled: mesh 3, surface 24, draw 0, specialization 9
+plant: EARLY frame 59.1 ms at +77 ms; pipelines compiled since the frame before: surface 0, specialization 0
+settings scrolled to 679; the row on screen: true
+canvas (834.0, 450.0); About flashing light [P: (81.0, 368.0), S: (664.0, 52.0)]
+shot /home/finn/.cache/agent-tmp/fn518/out2/settings--ui-size=2/desk_ui2_settings_about_flashing_light.png: 0
+plant: EARLY frame 316.7 ms at +600 ms; pipelines compiled since the frame before: surface 0, specialization 0
+shot /home/finn/.cache/agent-tmp/fn518/out2/settings--ui-size=2/desk_ui2_notice_from_settings.png: 0
+  a11y PanelContainer panel "Flashing light" [P: (37.0, 19.0), S: (760.0, 412.0)]
+  a11y ScrollContainer words "The notice's text" [P: (51.0, 77.0), S: (732.0, 220.0)]
+  a11y CheckBox no_flashes "No lightning flashes: the lightning glows softly instead" [P: (51.0, 305.0), S: (732.0, 52.0)]
+  a11y Button continue "Close" desc "Flashing light. Walkdown Plant has weather. In a thunderstorm, each lightning flash briefly lights up the whole scene. Flashes come at most once every 2 seconds, also in fast-forward. If flashing light can affect you, turn on "No lightning flashes" below: the lightning then only glows softly. Reduced motion turns it on too. Both are also in the settings under this note." [P: (51.0, 365.0), S: (200.0, 52.0)]
+plant: EARLY frame 342.8 ms at +1163 ms; pipelines compiled since the frame before: surface 0, specialization 0
+shot /home/finn/.cache/agent-tmp/fn518/out2/settings--ui-size=2/desk_ui2_notice_from_settings_ticked.png: 0
+plant: EARLY frame 324.0 ms at +1732 ms; pipelines compiled since the frame before: surface 0, specialization 0
+settings' row after the notice's box: true; focus flash_notice_again
+plant: EARLY frame 23.1 ms at +1830 ms; pipelines compiled since the frame before: surface 1, specialization 0
+shot /home/finn/.cache/agent-tmp/fn518/out2/settings--ui-size=2/desk_ui2_settings_after_notice.png: 0
+plant: EARLY frame 1944.4 ms at +3901 ms; pipelines compiled since the frame before: surface 0, specialization 0
+shot /home/finn/.cache/agent-tmp/fn518/out2/settings--ui-size=2/desk_ui2_about_flashing_light.png: 0
+WARNING: 3 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+WARNING: 22 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
+WARNING: 78 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 14 RID allocations of type 'N10RendererRD14TextureStorage7TextureE' were leaked at exit.
+ERROR: 33 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
+libmutter-Message: 19:12:52.315: Removed virtual monitor Meta-0
+A connection to the bus can't be made
