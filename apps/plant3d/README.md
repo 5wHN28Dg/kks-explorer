@@ -554,9 +554,9 @@ comes once, at the first start, before the plant loads (`app/flash_notice.gd`): 
 each flash lights the whole scene, at most one every 2 s, also in fast-forward; "No lightning flashes" is a box on the
 notice itself, and Reduced motion turns it on too. However it is closed (Continue, Escape, gamepad B, a tap) it is
 kept as seen (`[ui] flash_notice_seen` in `settings.cfg`); Settings' "About flashing light" shows it again (Close; its
-box changes the setting at once), and About carries its words. Not for a scripted or measured start. **Switched off
-until the owner's check** (the UI and UX policy's tier 2, 8.5): the project setting `walkdown/flash_notice`; an
-`override.cfg` beside the exe with `[walkdown]` and `flash_notice=true` turns it on for the check. `test_flash_notice`
+box changes the setting at once), and About carries its words. Not for a scripted or measured start, nor a run of a script (`--script`: tests, shots). **On since the owner's
+check** (#443; the UI and UX policy's tier 2, 8.5): the project setting `walkdown/flash_notice`; an `override.cfg`
+beside a raw export's exe with `[walkdown]` and `flash_notice=false` turns it off; the switch goes in the next release. `test_flash_notice`
 checks it; `tests/flash_notice_shots.gd` (under `offscreen.sh`, `--resolution WxH`, `--pseudo`) shows it at UI sizes
 100, 150 and 200 %, with Reduced motion on, and as opened again from Settings.
 `tests/workshop_shots.gd` (same arguments, `--phone` for the Note 9's screen and scale, `--ui-size=X`, `--kinds=a,b`)

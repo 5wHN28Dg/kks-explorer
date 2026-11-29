@@ -828,9 +828,10 @@ var flash_notice                # app/flash_notice.gd while it is open from the 
 
 ## The notice switched on (the project setting, or a test's override); its script is loaded only then.
 static func _flash_notice_on() -> bool:
-	if bool(ProjectSettings.get_setting("walkdown/flash_notice", false)):
-		return true
-	return ResourceLoader.has_cached("res://app/flash_notice.gd") and load("res://app/flash_notice.gd").switched_on()
+	# (the script decides: a test's override can turn it off while the project setting is on)
+	if bool(ProjectSettings.get_setting("walkdown/flash_notice", false)) or ResourceLoader.has_cached("res://app/flash_notice.gd"):
+		return load("res://app/flash_notice.gd").switched_on()
+	return false
 
 ## The photosensitivity notice from the settings (#443): over them; its box changes "No lightning flashes" at once,
 ## as the settings' own row does; closed, the focus goes back to the button that opened it.

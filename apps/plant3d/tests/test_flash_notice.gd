@@ -55,9 +55,11 @@ func _forget() -> void:
 ## Switched off: no notice at the start, the plant loads at once; no "About flashing light" in the settings, nothing
 ## about it in About.
 func _switched_off(tree: SceneTree, p: Array) -> void:
-	if bool(ProjectSettings.get_setting("walkdown/flash_notice", true)):
-		p.append("the notice is switched on in project.godot before the owner's check")
-	FlashNotice.switch_override = -1
+	if not bool(ProjectSettings.get_setting("walkdown/flash_notice", false)):
+		p.append("the notice is not switched on in project.godot after the owner's check (#443)")
+	if not FlashNotice.switched_on():
+		p.append("the project setting on, but the notice's switch reads off")
+	FlashNotice.switch_override = 0     # (the path it replaced, as a test's override)
 	FlashNotice.display_override = 1
 	if FlashNotice.wanted(ConfigFile.new(), {}):
 		p.append("the notice is due while switched off")

@@ -84,7 +84,11 @@ static func wanted(settings: ConfigFile, opts: Dictionary) -> bool:
 	for k in MinGpu.SCRIPTED:      # (a scripted or measured start never waits for a press)
 		if opts.has(k):
 			return false
-	return display_override == 1 or DisplayServer.get_name() != "headless"
+	if display_override == 1:
+		return true
+	# (nor for a script run with --script, the tests' and the evidence shots': only the app's own start shows it)
+	var args := OS.get_cmdline_args()
+	return DisplayServer.get_name() != "headless" and not args.has("--script") and not args.has("-s")
 
 
 func _init(settings: ConfigFile, shown_again := false) -> void:
