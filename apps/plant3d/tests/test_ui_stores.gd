@@ -31,6 +31,7 @@ func run(tree: SceneTree) -> Array:
 	p += _fitting()
 	p += _store_place()
 	p += await _panel(tree)
+	p += await _returned(tree)
 	return p
 
 
@@ -549,5 +550,70 @@ func _panel(tree: SceneTree) -> Array:
 		if sp.at_counter() or sp.body.find_child("go_counter", true, false) == null \
 				or sp.body.find_child("issue_send", true, false) != null:
 			p.append("away from the counter the issue form was offered")
+	main.free()
+	return p
+
+
+## (REALISM.md §2.25, 2026-11-29) A part drawn by mistake: the work order's form reads its plate against the data
+## sheet at the counter (the look-alike's sentence, before the old transmitter comes off), returns it to the stores
+## (the shelf back up, the form lists it as returned and holds none), and the right one reads as the data sheet asks.
+func _returned(tree: SceneTree) -> Array:
+	var p: Array = []
+	var main := App.start(tree)
+	var ui = main.ui
+	if ui == null or ui.clock == null or not ui.model.scenarios.has("shift_aged"):
+		main.free()
+		return ["the app or its aged scenario (shift_aged) did not start"]
+	ui.player.set_physics_process(false)
+	var sc: Dictionary = ui.model.scenarios["shift_aged"].duplicate(true)
+	sc["id"] = "test_return"
+	sc["start"] = {"day": 1, "time": "06:30"}
+	ui.model.scenarios["test_return"] = sc
+	ui.start_shift("test_return")
+	await tree.process_frame
+	ui.clock.set_speed(SimClock.Speed.PAUSED)
+	var e = ui.clock.engine
+	var wid := "wo_cond_p2_fix"
+	ui.inputs.work_order(wid, "notify", null, [null])
+	ui.clock.run_steps(2)
+	ui.inputs.work_order(wid, "plan", null, [3])
+	ui.clock.run_steps(2)
+	var k: int = e._sr["ix"]["pt_unit_a4"]
+	var shelf: int = e.sr_stock[k]
+	ui.inputs.issue("pt_unit_a4", 1, wid, null)
+	ui.clock.run_steps(2)
+	var wp = ui.work_orders
+	ui.open_work_orders(wid)
+	await tree.process_frame
+	if not _press(wp.body, "plate_pt_unit_a4"):
+		main.free()
+		return p + ["the order's form has no plate check for the look-alike it holds"]
+	var said: String = ui._toast.text
+	if not said.contains("WDP-PT-UNIT-A4 is not WDP-PT-UNIT-A3") or not said.contains("Return it"):
+		p.append("the look-alike's plate check: %s" % said)
+	if not _press(wp.body, "return_pt_unit_a4"):
+		main.free()
+		return p + ["the order's form has no Return for the look-alike it holds"]
+	ui.clock.run_steps(2)
+	_fresh(wp)
+	await tree.process_frame
+	if e.sr_stock[k] != shelf or e.sr_issued.has(wid):
+		p.append("the return: shelf %d (was %d), the work holds %s" % [e.sr_stock[k], shelf, str(e.sr_issued.get(wid))])
+	var il: Label = wp.body.find_child("issued", true, false)
+	if il == null or not il.text.ends_with("none"):
+		p.append("after the return the form still lists it as issued: %s" % (il.text if il != null else "(no line)"))
+	var rl: Label = wp.body.find_child("returned", true, false)
+	if rl == null or not rl.text.contains("1 × WDP-PT-UNIT-A4"):
+		p.append("the form does not list the part returned: %s" % (rl.text if rl != null else "(no line)"))
+	if wp.body.find_child("return_pt_unit_a4", true, false) != null:
+		p.append("Return is still offered for a part the work no longer holds")
+	# the right one, at the counter
+	e.sr_stock[e._sr["ix"]["pt_unit_a3"]] = 1
+	ui.inputs.issue("pt_unit_a3", 1, wid, null)
+	ui.clock.run_steps(2)
+	_fresh(wp)
+	await tree.process_frame
+	if not _press(wp.body, "plate_pt_unit_a3") or not ui._toast.text.contains("reads as the data sheet asks"):
+		p.append("the right part's plate check: %s" % ui._toast.text)
 	main.free()
 	return p

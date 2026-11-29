@@ -1035,7 +1035,7 @@ Each work has one permit at a time; its state is the value `<work id>_permit`:
 | Value | State | Moved by | Who (§16.3 authority) |
 |---|---|---|---|
 | 0 | none | | |
-| 1 | requested | `request` (from none, closed or cancelled) | `request` |
+| 1 | requested | `request` (from none, closed, cancelled or handed back) | `request` |
 | 2 | approved | `approve` (from requested) | `approve` |
 | 3 | isolated | by itself (below) | |
 | 4 | issued | `issue` (from isolated) | `issue` |
@@ -1045,6 +1045,7 @@ Each work has one permit at a time; its state is the value `<work id>_permit`:
 | 8 | deisolated | by itself (below) | |
 | 9 | closed | `close` (from deisolated) | `issue` |
 | 10 | cancelled | `cancel` from requested, approved or isolated (points still locked stay locked until unlocked) | `approve` |
+| 11 | handed back unfinished | `handback` from issued or accepted (2026-11-29: the work waits a long time for parts; points still locked, operations' locks, stay locked and keep the isolation held for the work's next permit; docs/plant3d/REALISM.md §2.25) | the acceptor, as `return` |
 
 - Every other action from a state is refused (`state`), as is one by a person without the authority (`authority`);
   the reasons are listed in the order `authority`, `state`, `iso_busy`, every one that applies. An action naming no
@@ -1239,7 +1240,8 @@ plant.json: `"clock": {"day_scale": 6, "start": {"day": 1, "time": "06:00"}, "we
 ```
 
 - **A person** has a role, one roster (and a crew for a rotation), a `call` sign (1–32 characters; people have call
-  signs, not names) and a `home` room in the camp. Their order in the file is their **index**, which orders
+  signs, not names) and a `home` room in the camp; optionally their post's own `discipline` (one of §16.3's; added
+  2026-11-29: the maintenance supervisor of I&C), which a task for a work of that discipline goes to first (§17.3). Their order in the file is their **index**, which orders
   everything they do in a step.
 - **Duties.** A duty belongs to the day its start falls on. In a rotation, crew c on day d (d ≥ 0) works
   `cycle[(d − 1 + crews[c]) mod len]` with mod the floor modulo (Python's `%`; GDScript's `posmod`, not `%`); a duty
@@ -1436,7 +1438,10 @@ C are not made. Vehicles stand at home. Step 0 makes no staff events.
 - **Who gets a task** (a reaction or a `call`): among on-duty people of its roles, in the order the roles are listed
   then by index, the first *free* one: free = no current task, or only the idle task, or a current task whose
   priority number is greater than the new task's and which is interruptible. If none is free, the first on-duty one.
-  If none is on duty, nobody: event `task` with person `null` and `unassigned`. A person on a vehicle run is not
+  If none is on duty, nobody: event `task` with person `null` and `unassigned`. A task given for a work (2026-11-29)
+  looks only at those of the on-duty people whose `discipline` (§16.4, their own, not their role's) is the work's,
+  when there is one (an I&C job's JSA, planning, assignment and toolbox talk are the I&C supervisor's); after the
+  unlocking rule of §17.11, which goes first. A person on a vehicle run is not
   free. A queue holds at most 32 instances: one more is `unassigned`.
 - **The queue** orders task instances by priority number, then the step made, then the order made. The current task
   is pre-empted between its steps by a queued task with a lower priority number when it is interruptible; a `work` in

@@ -3326,15 +3326,23 @@ def day_forks():
                      ['hand', '30MAG10CP002', 'set_range', 'hart', 'ic1', 'done', []]],
           'end': {'cond_p2_low': 0, 'cpt2_sensor_module_fail': 0, 'cpt2_flange_bolts_off': 0,
                   'cpt2_electronics_urv': 120, 'cpt2_sound': 1, 'cpt2_cover_back_off': 0}}, 'shift_fail'),
+        # (2026-11-29, the user's decision "Hand back, ops keep it isolated", REALISM.md §2.25: the long wait for the
+        # delivery hands the job back, the shift supervisor's lock on first, the technician's off, the permit handed
+        # back; the trainer returns the look-alike over the counter (refused for more than the work holds); after
+        # the jumps the delivery asks for a new permit, the job given again from its start, the spare issued, fitted)
         ('npc_hands_nospare', Trainee(extra=NOSPARE_EXTRA), NOSPARE_STEPS,
          {'permits': {'wo_cond_p2_fix': 9}, 'repaired': ['cond_p2_low'],
           'events': [['cause', 'cond_p2_low', 'failed'],
                      ['issue', 'pt_unit_a3', 1, 'wo_cond_p2_fix', 'store1', 'refused', ['stock']],
                      ['order', 'pt_unit_a3'],
                      ['issue', 'pt_unit_a4', 1, 'wo_cond_p2_fix', None, 'done', []],
+                     ['return_part', 'pt_unit_a4', 2, 'wo_cond_p2_fix', None, 'refused', ['issued']],
+                     ['return_part', 'pt_unit_a4', 1, 'wo_cond_p2_fix', None, 'done', []],
                      ['say', 'ic1', 'held_for_parts', 'maint_sup'],
-                     ['task', 'ic1', 'job_cond_p2_fix_tx', 'held'],
+                     ['unlock', 'wo_cond_p2_fix', 0, 'ic1', 'done', []],
+                     ['permit', 'wo_cond_p2_fix', 'handback', 'ic1', 'done', []],
                      ['jump', None, None, 'done'], ['delivery'],
+                     ['permit', 'wo_cond_p2_fix', 'request', 'ms_ic', 'done', []],
                      ['issue', 'pt_unit_a3', 1, 'wo_cond_p2_fix', 'store1', 'done', []],
                      ['hand', '30MAG10CP002', 'fit_tx', 'spanner_17', 'ic1', 'done', []]],
           'end': {'cond_p2_low': 0, 'cpt2_sensor_module_fail': 0, 'cpt2_electronics_urv': 120,
@@ -3359,8 +3367,10 @@ FAIL_STEPS = 40000
 ABSENT_STEPS = 67000        # (past the day shift's end at 66,000: the job held)
 NOSPARE_LOOK = 25000
 NOSPARE_J1 = 70000
-NOSPARE_STEPS = 106000      # (part 4: the swap waits for the spare in hand, later on the second morning)
+NOSPARE_STEPS = 110000      # (2026-11-29: the new permit after the delivery, then the swap)
 NOSPARE_EXTRA = [[NOSPARE_LOOK, 'issue', 'pt_unit_a4', 1, 'wo_cond_p2_fix', None],
+                 [NOSPARE_LOOK + 10, 'return_part', 'pt_unit_a4', 2, 'wo_cond_p2_fix', None],
+                 [NOSPARE_LOOK + 11, 'return_part', 'pt_unit_a4', 1, 'wo_cond_p2_fix', None],
                  [NOSPARE_J1, 'jump', '06:00', 30], [NOSPARE_J1 + 2999, 'ack', 'ccw_a_vib_high'],
                  [NOSPARE_J1 + 3000, 'jump', '08:00', 12]]
 

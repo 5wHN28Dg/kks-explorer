@@ -4329,4 +4329,4 @@ class StaffRun:
         return out
 
 
-PERMIT_TO = {'request': 1, 'approve': 2, 'issue': 4, 'accept': 5, 'done': 6, 'return': 7, 'close': 9, 'cancel': 10}
+# (PERMIT_TO: defined once, at the top)

@@ -403,7 +403,7 @@ static func plate_check(e, wid: String, pid: String) -> String:
 		if (sr["looked_by"].get(x["part"], []) as Array).has(pid):
 			var s: String = sr["differs"].get(String(x["part"]) + "|" + pid, sr["differs"].get(pid + "|" + String(x["part"]), ""))
 			return "%s is not %s%s. Return it and draw %s." % [p["number"], need["number"],
-					(": " + s) if s != "" else "", need["number"]]
+					(": " + s.trim_suffix(".")) if s != "" else "", need["number"]]
 		return "%s is not the part this job fits (%s, %s)." % [p["number"], need["number"], need["title"]]
 	return ""
 

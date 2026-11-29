@@ -1432,8 +1432,10 @@ parts). Lead times are clock days (§2.1).
       `choose` of `job_cond_p2_fix_swap` (three minutes' writing at the counter, back at the transmitter: the leads
       off, the wires lifted, the block valve shut, the vent cracked, unbolted, the new one fitted, then the second
       half as before). Without it, "held for parts" to the maintenance supervisor, another hour's wait for a slow
-      issue (no second call while the first may still come), then a wait until a spare is on the shelf (no
-      minutes: held through the nights with the permit's lock on, a jump passing) and the order open (the storekeeper
+      issue (no second call while the first may still come). **Replaced 2026-11-29 (the user's decision, §2.25):**
+      with no spare on the shelf the job is no longer held through the nights with the technician's lock on: it is
+      handed back, operations keeping the transmitter isolated, and a new permit is asked for when the spare comes
+      (§2.25). What follows is the case with a spare on the shelf and nobody to issue it: the order open (the storekeeper
       issues only against an open one), the storekeeper called again, in front of the counter until the spare is
       issued (no minutes: with nobody to issue it, the job is held, the transmitter not taken off, until the trainer
       issues it in free mode: the store's role is not played; a held task resumes at its step, so the technician
@@ -1527,6 +1529,60 @@ parts). Lead times are clock days (§2.1).
     failed and no spare: the look-alike drawn at the counter and refused at the fitting with its sentence in the work
     view, the storekeeper's issue, the range through the work view's field, the loop check, the diagnosis tab's cause
     and part, the removed transmitter writable in the Workshop; and HW3's failed terminal block read only).
+
+### 2.25 Fixes after the trainee video's review (2026-11-29: work orders first, the I&C JSA, parts returned, the long wait for parts)
+
+The reviews of the trainee video found the game, not the video, at fault in these; each is in both engines bit for bit
+where the engine changed, with vectors.
+
+- **The long wait for parts** (the user's decision, 2026-11-29, quoted: "Hand back, ops keep it isolated": when a job
+  waits a long time for a part, the technician removes his lock and hands the permit back; the channel stays
+  inhibited and isolated under operations' control (the shift supervisor's lock); when the part arrives, a new permit
+  is requested). Before, the replacement's job was held through the nights with the technician's personal lock on and
+  the permit accepted for as long as the delivery took (42 days in `npc_hands_nospare`).
+  - **A permit state and action** (PLANT3D.md §15.3): `handback` (the acceptor's, as `return`, from issued or accepted)
+    moves the permit to 11, `handed_back`, without the work's `repairs` or `set` (the work is not done) and with the
+    JSA and the talk cleared (as a cancel). The work keeps holding its isolation while any of its points is locked
+    (as a cancelled one); `request` is taken from 11 as from closed or cancelled, and is not `iso_busy` for the same
+    work's own isolation, which the new permit takes over still locked. Its jobs are abandoned when it is handed back,
+    as a suspension's are (§17.10). Locks: an added lock at 11 as at any state; an unlock and a removal by authority
+    at 11 as at cancelled; the last lock off lets the isolation go. The handover at a shift change treats 11 as a live
+    permit (its locks are taken over by the incoming person of the post, §17.9). A wait on a permit state ends at 11
+    as at cancelled; a jump is not refused by it.
+  - **The content** (`train_hands.py`): with no spare on the shelf after the hours at the counter, the job's
+    `job_cond_p2_fix_hold`: the leads off and the cover on, the shift supervisor called (`ops_take_cond_p2_fix`: their
+    own lock on the transmitter, an added lock; the shift supervisor's role gains `lock_instrument`), who then calls
+    the technician back (`job_cond_p2_fix_release`, given to the lock's owner, §17.11): their own lock off (a handover's
+    second half: another lock stays), the tools back, the permit handed back. The trip vote keeps the channel voting
+    tripped all the while (its isolation stays complete). When a spare is on the shelf while the permit is handed back
+    (`cpt2_resume` = `cpt2_spare_shelf` and `cpt2_handed_back`, nodes in the store's area), the I&C maintenance
+    supervisor asks for a new permit (`resume_cond_p2_fix`); the permit flow then runs as usual (approved, isolated by
+    the operations' lock already on, the technician's lock added by the work's isolate task, the JSA, issued, the job
+    given again), and once it is accepted the shift supervisor takes their lock off (`ops_free_cond_p2_fix`). The job
+    starts again from its first step, finds the sensor failed and draws the spare. A spare on the shelf with nobody to
+    issue it is a short wait: held at the counter as before.
+- **Work orders before permits** (finding: the permit requested and approved at 0:00, its work order notified at
+  07:21): every NPC request of a permit now goes through its work order. A fault's corrective work, the week's list,
+  the contractors' works and the discussions' outcomes are **notified** (`notify_fault`, `notify_fault_wtp`, the
+  `plan_` tasks, `host_contractors`, the outcomes), and the WM1 reaction plans, schedules and only then asks for the
+  permit (`plan_wo`). So a work order is always planned before its permit is requested; an order worked before it was
+  planned is an emergency job and its record says so (the work order form's line).
+- **The JSA is the work's own discipline's** (finding: an I&C job's JSA credited to the electrical maintenance
+  supervisor): a person may carry their post's own `discipline` (PLANT3D.md §16.4; the train's three maintenance
+  supervisors: mechanical, electrical, I&C), and a task given for a work goes to the people of its roles whose post has
+  the work's discipline when one of them is on duty (§17.3). The JSA, the planning, the job's assignment and its
+  toolbox talk of an I&C work are the I&C supervisor's. The hazards: live 4–20 mA loop work is not dead working, so
+  `elec_shock`'s controls (an approved voltage tester, insulated tools, rings and watches off) are replaced on the
+  instrument loop jobs (`transmitter`, `vib_transmitter`, `probe_check`) by `live_loop` ("a short or an earth on the
+  live 4–20 mA loop", [HSG85]) with `loop_drawing` (meters only on the terminals the loop drawing shows, one wire
+  lifted at a time, [IEC62382]) and `inform_ccr`; both appended to hse.json's lists.
+- **Parts returned and the plate at the counter** (finding: the work order listed the look-alike as issued and not
+  the part fitted): the input `[n, "return_part", part, qty, work, person]` (step 1, its event at once with
+  `"done" | "refused" | "unknown"` and the reasons `authority`, `where`, `storekeeper`, `qty`, `issued` (the work
+  holds fewer), in that order; `unknown` as an issue's): the work holds qty fewer, the shelf qty more. The work
+  order's form lists the parts issued and not yet fitted, those fitted and those returned; at the counter it offers,
+  for each part the work holds, "Check the plate against the data sheet" (the fitting's part check made before the
+  old part comes off: the look-alike's sentence, or that it fits; the app's, no input) and "Return to the stores".
 
 ## 3. Hands-on work and tools
 
