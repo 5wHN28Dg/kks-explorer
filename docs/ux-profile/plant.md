@@ -33,7 +33,7 @@ problem) applies, as to every product with users besides the owner.
 ## Experience intent and reference products
 
 - **A scenario:** calm, realistic, learnable; consequences feel like the real plant's, nothing is gamified.
-  Reference: Microsoft Flight Simulator's normal mode (the owner's, #442 item 6: "Microsoft Flight Simulator", the
+  Reference: Microsoft Flight Simulator, for Plant's feel as a whole (the owner's, #442 item 6: "Microsoft Flight Simulator", the
   user, 2026-11-22, in the session (the question tool); confirmed 2026-11-29 with the whole owner-check list).
 - **Walking the plant:** natural and unhurried on every input. Reference: a well-regarded first-person exploration
   game's movement *(assumption)*.
@@ -248,5 +248,5 @@ walkdown-owner-checks.md":
 
 - **Rounds with real users (8.6):** twice a year (pre-release), a trainee and an instructor doing the main
   tasks without help, as #442 proposed (the owner's words: "Plant 2x/yr"); a player's outside verdict on the biggest change of each major release (8.5).
-- **The scenario's reference product (1.3):** Microsoft Flight Simulator ("Experience intent" above).
-- **The T0 checklist** (item 5) is not settled here: it is drafted in PR #525 for the owner to read.
+- **Plant's reference product for its feel (1.3):** Microsoft Flight Simulator ("Experience intent" above).
+- **The T0 checklist** (item 5): drafted for the owner to read, [t0-checklist.md](t0-checklist.md) once it is merged (PR #525).

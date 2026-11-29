@@ -40,7 +40,7 @@ The reference products below are the owner's (#442 item 6: the proposed set acce
 - **Finding a tag:** instant and certain. Reference: Organic Maps' search and "show on map".
 - **On the drawing:** smooth like a good map app at every zoom. Reference: Organic Maps.
 - **Adding a photo or a note on the plant floor:** one-handed, done in seconds, nothing lost if the network is gone.
-  Reference: Organic Maps' "add a place" and its offline edits.
+  Reference: Organic Maps' "add a place" and its offline edits *(assumption: not in #442's proposed set)*.
 - **The manager's desk work (approvals, devices, people):** dense, fast, in bulk. Reference: GNOME Settings' lists
   and the GitHub notifications inbox.
 - **Joining:** guided, nothing scary. Reference: Signal's device linking by QR.
@@ -187,10 +187,10 @@ pass or fail against them.
 - **The combined score** (#442 item 4, the owner's): a recall-weighted F-score of the tag readings over the verified
   reference sheets (a missed tag weighs more than a wrong one, since it costs a field walk), with the find-a-tag time
   on the real largest sheet reported beside it, not folded into the score. How much more recall weighs is not
-  decided yet (an owner item).
+  decided yet (an owner item, #527).
 - **The first snapshot and the held-out part** are the owner's to cut: the held-out part is stored encrypted outside
   every repository on the owner's machine, the key given only when it runs at release. Its size and tolerance are
-  not decided yet (#442 offered "e.g. 20 %" and "at least one item, or the bootstrap 90 % interval").
+  not decided yet (#527; #442 offered "e.g. 20 %" and "at least one item, or the bootstrap 90 % interval").
 
 ## Declarations (1.5)
 
@@ -306,4 +306,4 @@ walkdown-owner-checks.md" (the course reader's reference was named the same day 
   the biggest change of each major release (8.5).
 - **The real-data score (1.5):** "Recall-weighted F-score", as "Real-data evaluations" above says.
 - **The reference products (1.3):** as proposed, plus Khan Academy for the course reader ("Experience intent" above).
-- **The T0 checklist** (item 5) is not settled here: it is drafted in PR #525 for the owner to read.
+- **The T0 checklist** (item 5): drafted for the owner to read, [t0-checklist.md](t0-checklist.md) once it is merged (PR #525).

@@ -1,7 +1,7 @@
 # UI and UX policy (Walkdown and Walkdown Plant)
 
-Status: since 2026-11-19 this project follows the user's own UI and UX policy as its rulebook, version 4.14 since
-2026-11-29 (4.13 before). The
+Status: since 2026-11-19 this project follows the user's own UI and UX policy as its rulebook, version 4.14 since 2026-11-29
+(4.13 before). The
 user asked for it in `~/kks-work/INBOX.md` on 2026-11-19 (marked read at 06:21): "I have a new UI/UX policy, adopt it instead of
 the current one, it is tailor made of my projects". It replaces the project policy adopted on 2026-11-15 (its last
 text: `git show 225145dc:docs/UI-UX-POLICY.md`; the 2026-11 audit in `docs/ui-audit/` uses its rule IDs).
