@@ -2840,7 +2840,9 @@ class OfflineState(Plant):
         it arrives, the banner goes, nothing waits"""
         a = self.start_app('offline', KKS_UX='offline-state', KKS_OFFLINE_AFTER='4', KKS_SYNC_EVERY='2000')
         self.join(a)
-        self.wait_for('online', lambda: self.subtitle(a), lambda t: 'device reachable' in t)
+        # the state in the words of every client (#487): "Online", not a count of devices reachable
+        got = self.wait_for('online', lambda: self.subtitle(a), lambda t: t.startswith('Test plant · Online'))
+        self.assertNotIn('reachable', got)
         self.assertEqual(self.banners(a), [])
         self.evidence(a, 'offline-state-online')
         os.kill(self.server.pid, signal.SIGSTOP)
@@ -2867,7 +2869,7 @@ class OfflineState(Plant):
                               'the edit made offline never arrived', tries=240)
         self.assertEqual(st, 'written offline')
         self.wait_for('back online', lambda: self.banners(a), lambda b: b == [], timeout=60)
-        self.wait_for('back online', lambda: self.subtitle(a), lambda t: 'device reachable' in t)
+        self.wait_for('back online', lambda: self.subtitle(a), lambda t: t.startswith('Test plant · Online'))
         self.evidence(a, 'offline-state-back')
         self.assertEqual(self.criticals('offline'), [])
 
