@@ -26,10 +26,7 @@ proc normKks(s: string): string =
   for c in s.toUpperAscii:
     if c notin Whitespace: result.add c
 
-proc validKks(code: string): bool =
-  code.len >= 12 and code[0 .. 1].allCharsInSet(Digits) and code[2 .. 4].allCharsInSet(UppercaseLetters) and
-    code[5 .. 6].allCharsInSet(Digits) and code[7 .. 8].allCharsInSet(UppercaseLetters) and
-    code[9 .. 11].allCharsInSet(Digits) and code[12 .. ^1].allCharsInSet(UppercaseLetters + Digits)
+proc validKks(code: string): bool = splitCode(code)[0]   # the unit may be a letter and a digit (J0)
 
 const Fields = [("area", "Building / area"), ("floor", "Floor"), ("elev", "Elevation"), ("near", "Near / landmark"),
                 ("loc", "How to find it"), ("notes", "Notes")]

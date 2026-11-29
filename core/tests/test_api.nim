@@ -270,6 +270,39 @@ suite "plant API":
     let t = mgrApi.call(mgr, "GET", "/api/state").json["added_tags"][0]
     check t["suffix"].s == "K" and t["isa"].s == "TE" and t["bbox"][2].num == 60.0
 
+  test "a marked tag whose unit is a letter and a digit (J0): accepted, replayed and kept; other shapes refused":
+    let (_, ali) = userApi.owner
+    let r = userApi.call(ali, "POST", "/api/submit", j("""{"kind":"tag_add","payload":{"sheet":"lp","bbox":[70,10,120,30],"kks":"j0 xyz90 aa901r","isa":"","note":""}}"""))
+    check r.status == 200 and r.json["status"].s == "pending"
+    for bad in ["0JXYZ90AA901", "JJXYZ90AA901", "J0XYZ90AA90", "J0XYZ90AA901RRRRR", "J0XYZ90AA901-R"]:
+      let b = userApi.call(ali, "POST", "/api/submit", j("""{"kind":"tag_add","payload":{"sheet":"lp","bbox":[70,10,120,30],"kks":"""" & bad & """","isa":"","note":""}}"""))
+      check b.status == 400
+    sync(userNode, mgrNode)
+    var sid = 0'i64
+    for s in mgrApi.call(mgr, "GET", "/api/submissions").json["submissions"].elems:
+      if s["kind"].s == "tag_add" and s["payload"]["kks"].isStr and s["payload"]["kks"].s == "J0XYZ90AA901": sid = s["id"].i
+    check sid != 0
+    check mgrApi.call(mgr, "POST", "/api/submissions/" & $sid & "/approve", j("{}")).status == 200
+    var found = false
+    for t in mgrApi.call(mgr, "GET", "/api/state").json["added_tags"].elems:
+      if t["kks"].isStr and t["kks"].s == "J0XYZ90AA901":
+        found = true
+        check t["suffix"].s == "R"
+    check found
+    # an approval that edits a marked tag to a J0 code keeps it too
+    let r2 = userApi.call(ali, "POST", "/api/submit", j("""{"kind":"tag_add","payload":{"sheet":"lp","bbox":[130,10,180,30],"kks":"","isa":"","note":"no code"}}"""))
+    check r2.json["status"].s == "pending"
+    sync(userNode, mgrNode)
+    var sid2 = 0'i64
+    for s in mgrApi.call(mgr, "GET", "/api/submissions").json["submissions"].elems:
+      if s["kind"].s == "tag_add" and s["status"].s == "pending": sid2 = s["id"].i
+    check sid2 != 0
+    check mgrApi.call(mgr, "POST", "/api/submissions/" & $sid2 & "/approve", j("""{"edit":{"kks":"J0XYZ90AA902","isa":""}}""")).status == 200
+    var found2 = false
+    for t in mgrApi.call(mgr, "GET", "/api/state").json["added_tags"].elems:
+      if t["kks"].isStr and t["kks"].s == "J0XYZ90AA902": found2 = true
+    check found2
+
   test "History, revert and restore":
     let h = mgrApi.call(mgr, "GET", "/api/revisions").json["revisions"]
     check h.len >= 3

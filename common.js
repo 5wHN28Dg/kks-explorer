@@ -149,7 +149,7 @@ K.userText = (s, tag = 'bdi', props = null) => {
   s = String(s ?? '');
   const out = [];
   let i = 0;
-  for (const m of s.matchAll(/\d{2} ?[A-Z]{3} ?\d{2} ?[A-Z]{2} ?\d{3}[A-Z0-9]*/gi)) {
+  for (const m of s.matchAll(/[0-9A-Z]\d ?[A-Z]{3} ?\d{2} ?[A-Z]{2} ?\d{3}[A-Z0-9]*/gi)) {
     if (m.index > i) out.push(s.slice(i, m.index));
     out.push(K.h('bdi', {dir: 'ltr'}, m[0]));
     i = m.index + m[0].length;

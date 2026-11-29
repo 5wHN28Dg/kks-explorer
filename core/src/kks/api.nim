@@ -5,7 +5,7 @@
 
 import std/[algorithm, base64, math, sets, strutils, tables, unicode]
 import json, crypto, util, proto, replay, node, plant, progress, invites, extras, plantdata, diagnostics, relaykey
-from model import photoKind
+from model import photoKind, splitCode
 
 type
   Actor* = object
@@ -226,12 +226,10 @@ proc tagPayload*(a: Api, p: JNode, keepId = ""): JNode =
   if isa.len > 0 and not (isa.len <= 6 and isa.allCharsInSet({'A'..'Z'})): bad("function letters: 1-6 letters, e.g. PI, TIAC")
   var kks, suffix = ""
   if code.len > 0:
-    let okCode = code.len >= 12 and code.len <= 16 and code[0..1].allCharsInSet(Digits) and
-      code[2..4].allCharsInSet({'A'..'Z'}) and code[5..6].allCharsInSet(Digits) and code[7..8].allCharsInSet({'A'..'Z'}) and
-      code[9..11].allCharsInSet(Digits) and code[12 .. ^1].allCharsInSet({'A'..'Z', '0'..'9'})
-    if not okCode: bad("That is not a valid KKS (e.g. 11LAB70AA500, suffix allowed)")
-    kks = code[0 .. 11]
-    suffix = code[12 .. ^1]
+    let (okCode, k, suf) = splitCode(code)
+    if not okCode or code.len > 16: bad("That is not a valid KKS (e.g. 11LAB70AA500, suffix allowed)")
+    kks = k
+    suffix = suf
   let id = if keepId.len > 0: keepId elif p.get("id") != nil and p["id"].kind == jStr: p["id"].s else: a.newHexId
   var box = newArr()
   for x in bb: box.elems.add newFloat(x)

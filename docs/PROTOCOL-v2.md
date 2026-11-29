@@ -227,7 +227,9 @@ replay only accepts or ignores.
 - **`tag_add`:**
   - `tag` an ID, `sheet` `[a-z0-9][a-z0-9-]{0,23}`;
   - `bbox`: 4 ints with 0 ≤ x0 < x1 ≤ 200000, and the same for y;
-  - `kks` null or `[0-9]{2}[A-Z]{3}[0-9]{2}[A-Z]{2}[0-9]{3}`;
+  - `kks` null or `[0-9A-Z][0-9][A-Z]{3}[0-9]{2}[A-Z]{2}[0-9]{3}`: the unit is a digit or a capital letter, then a
+    digit (`J0` for codes printed plant-wide). Before 2026-11-29 the unit was two digits: readers from before then
+    find a `tag_add` with a letter in its unit a `bad_body` and leave the tag out;
   - `suffix` `[A-Z0-9]{0,4}`, `isa` null or `[A-Z]{1,6}`, `note` 0–500.
 - **`approve`, `reject`, `withdraw`, `vote`, `comment`:** `entry` 64 hex; `note` 0–500; `on` boolean; `text` 1–500.
 - **`private`:** `nonce` 16 base64url characters, `ct` 22–1 400 000 base64url characters.

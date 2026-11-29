@@ -122,7 +122,8 @@ proc main() =
   if rotate notin ["auto", "0", "90", "180", "270"]: die "--rotate must be auto, 0, 90, 180 or 270."
   if legend notin ["auto", "hrsg", "none"]: die "--legend must be auto, hrsg or none."
   if tagReader notin ["auto", "glyphs", "text"]: die "--reader must be auto, glyphs or text."
-  if unit.len > 0 and not unit.full("DD"): die "--unit must be two digits (the unit number the drawing leaves out)."
+  if unit.len > 0 and not (unit.full("DD") or unit.full("LD")):
+    die "--unit must be two digits, or a letter and a digit (the unit the drawing leaves out)."
   let src = args[0]
   let name = args[1]
   let sid = if args.len == 3: args[2] else: sheetId(name)

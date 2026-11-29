@@ -2576,6 +2576,42 @@ class Phone(unittest.TestCase):
         ui.tap('Undo', exact=True)
         self.wait_server(lambda: linked() and linked(other), 'Undo did not link both again')
 
+    def test_letter_unit(self):
+        """A code whose unit is a letter and a digit (J0, printed plant-wide; the owner chose to accept it, 2026-11-29):
+        a marked tag with one is found and its panel names the unit; the review form ("Check this tag") refuses other
+        shapes and confirms a J0 code with a suffix. Invented codes."""
+        plant = os.path.join(self.dir, 'plant-data')
+        with open(os.path.join(plant, 'tags.json')) as f: tags = json.load(f)
+        tags.append({'id': 'sample:unitdoubt', 'sheet': 'sample', 'kks': 'J0XYZ90AA952', 'suffix': '', 'isa': None,
+                     'kind': 'equipment', 'status': 'review', 'conf': 0.4, 'bbox': [800, 700, 920, 760], 'read': ['J0XYZ90', 'AA952']})
+        with open(os.path.join(plant, 'tags.json'), 'w') as f: json.dump(tags, f)
+        r = subprocess.run([SERVER, 'publish-data', plant, '--config', os.path.join(self.dir, 'config.json')], cwd=self.dir,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.boss.req('POST', '/api/submit', {'kind': 'tag_add', 'payload': {'sheet': 'sample', 'bbox': [600, 300, 720, 360],
+                                                  'kks': 'J0XYZ90AA951', 'isa': '', 'note': ''}})
+        self.assertEqual(r.get('status'), 'approved', r)
+        reviewed = lambda: self.boss.req('GET', '/api/state')['reviews'].get('sample:unitdoubt')
+        self.join()
+        ui.type_into('Search KKS or description', 'XYZ90AA951')
+        ui.tap('J0XYZ90AA951', exact=True)
+        ui.scroll_to('Plant-wide (common to all blocks)')
+        evidence('letter-unit-panel')
+        ui.sh('input', 'keyevent', '4')                       # (the panel closes)
+        time.sleep(1)
+        ui.type_into('Search KKS or description', 'XYZ90AA952', clear=True)
+        ui.tap('J0XYZ90AA952', exact=True)
+        ui.scroll_to('KKS (with suffix)', exact=True)
+        ui.type_into('KKS (with suffix)', 'JJXYZ90AA953', clear=True)
+        ui.tap('Confirm', exact=True)
+        ui.find('That is not a valid KKS (e.g. 11LAB70AA500)', exact=True, timeout=10)
+        time.sleep(1)
+        self.assertIsNone(reviewed(), 'a code that is not a KKS was sent')
+        ui.type_into('KKS (with suffix)', 'J0XYZ90AA953K', clear=True)
+        ui.tap('Confirm', exact=True)
+        self.wait_server(lambda: (reviewed() or {}).get('kks') == 'J0XYZ90AA953', 'the J0 reading was never confirmed')
+        self.assertEqual((reviewed()['status'], reviewed()['suffix']), ('confirmed', 'K'))
+
     def test_saved_place(self):
         """#366 (G2, D3, R2): turning the phone and Android stopping the app in the background bring back the open tag,
         the Edit form and what was typed in it; Back with typed text asks first (Keep editing keeps it, Discard drops
@@ -2998,7 +3034,8 @@ PARTS = (('member_pages', 'coverage', 'multi_across', 'multi', 'floor_kept_when_
          ('systems', 'diagnostics', 'dark', 'photo_queue', 'photos', 'courses', 'about', 'description_and_credit', 'app_links'),
          ('hide_removed', 'position_required', 'approvals_grouped', 'floor_first', 'links_and_valve',
           'flow', 'course_figures', 'photo_marks'),
-         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state'))
+         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state',
+          'letter_unit'))
 
 if __name__ == '__main__':
     tests = sorted(n[5:] for n in dir(Phone) if n.startswith('test_'))

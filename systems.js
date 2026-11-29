@@ -11,7 +11,7 @@ const KSys = (() => {
 
   // KKS → its parts (core model.decode); null when the code isn't a full equipment code
   function decode(t, tables) {
-    const m = (t.kks || '').match(/^(\d{2})([A-Z]{3})(\d{2})([A-Z]{2})(\d{3})$/); if (!m) return null;
+    const m = (t.kks || '').match(/^([0-9A-Z]\d)([A-Z]{3})(\d{2})([A-Z]{2})(\d{3})$/); if (!m) return null;
     const [, blk, sys, fn, comp, num] = m;
     let isa = '';
     if (t.isa) {

@@ -232,9 +232,7 @@ proc kksTool(cw: CW) =
   let res = cw.page.label("Type a code, then Decode.")
   cw.page.buttons(("Decode", proc () =
     let raw = e.text.toUpperAscii.multiReplace((" ", ""), ("_", ""), (".", ""), ("-", ""))
-    if raw.len < 12 or not (raw[0 .. 1].allCharsInSet(Digits) and raw[2 .. 4].allCharsInSet(UppercaseLetters) and
-                            raw[5 .. 6].allCharsInSet(Digits) and raw[7 .. 8].allCharsInSet(UppercaseLetters) and
-                            raw[9 .. 11].allCharsInSet(Digits)):
+    if raw.len < 12 or not isEquipmentCode(raw[0 .. 11]):
       res.setText("Can't read that code. Expected something like 11 LAB 70 AA 500.")
     else:
       res.setText("Unit " & raw[0 .. 1] & ": " & look("blocks", raw[0 .. 1]) & "\nSystem " & raw[2 .. 4] & ": " &

@@ -182,12 +182,10 @@ proc kksTool(cw: CW): W =
   proc decode() =
     res.clear()
     let raw = entry.text.toUpperAscii.multiReplace((" ", ""), ("_", ""), (".", ""), ("-", ""))
-    let ok = raw.len in 12..13 and raw[0 .. 1].allCharsInSet(Digits) and raw[2 .. 4].allCharsInSet(UppercaseLetters) and
-             raw[5 .. 6].allCharsInSet(Digits) and raw[7 .. 8].allCharsInSet(UppercaseLetters) and raw[9 .. 11].allCharsInSet(Digits) and
-             (raw.len == 12 or raw[12] in UppercaseLetters)
+    let ok = raw.len in 12..13 and isEquipmentCode(raw[0 .. 11]) and (raw.len == 12 or raw[12] in UppercaseLetters)
     if not ok:
-      res.add label("Can't read that code. Expected something like 11 LAB 70 AA 500: unit digits, three system letters, " &
-                    "two digits, two equipment letters, three digits.")
+      res.add label("Can't read that code. Expected something like 11 LAB 70 AA 500: the unit (two digits, or a letter " &
+                    "and a digit), three system letters, two digits, two equipment letters, three digits.")
       return
     let T = cw.w.m.kksTables
     proc look(table, k: string): string =

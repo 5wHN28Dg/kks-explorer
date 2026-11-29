@@ -11,6 +11,7 @@
 ## - instrument letters (1–6 capitals) just above the system code make the tag an instrument, only when the component
 ##   is a measurement (`C…`): other words above a valve (normally open/closed marks, signal names) are not letters;
 ## - a run that is a whole code on its own is a tag too;
+## - a code's unit is two digits, or a letter and a digit (`J0`: printed plant-wide), read from text only;
 ## - a code without its unit number goes to the review queue, or gets the number given with `--unit NN`.
 
 import std/[algorithm, tables, unicode, strutils]
@@ -107,7 +108,15 @@ proc runs*(doc: Doc, maxChars = MaxChars): seq[Run] =
 
 type Kind = enum other, sysCode, sysNoUnit, comp, fullCode, fullNoUnit, letters
 
+proc letterUnit(t: string): bool =
+  ## the code's unit is a letter and a digit ("J0", printed plant-wide). Read from text only: the glyph reader reads a
+  ## 1 as I or J and stays with two digits (importer/README "Tags from the text layer")
+  t.len >= 2 and t[0] in {'A' .. 'Z'} and t[1] in {'0' .. '9'}
+
 proc kindOf(t: string): Kind =
+  if letterUnit(t):       # as the same code with a digit unit, a code with its unit only
+    let k = kindOf("00" & t[2 .. ^1])
+    return (if k in {sysCode, fullCode}: k else: other)
   var kks, suffix: string
   if ' ' in t:      # a whole code printed with spaces between its parts ("10 LAB70 AA101"); never a sentence
     let c = t.replace(" ", "")
@@ -126,6 +135,10 @@ proc textInterp*(isa, code: string): Interp =
   ## a code read from text (no reading errors to correct, unlike fontlib.interpret): instrument letters + a full
   ## code = instrument; `DDLLLDD` + `LLDDD[L]` = equipment; a full code with a longer suffix = instrument without
   ## letters (as a full code alone in a bubble is to the glyph reader)
+  if letterUnit(code):    # as the same code with a digit unit, then its own unit back
+    result = textInterp(isa, "00" & code[2 .. ^1])
+    if result.hasKks: result.kks = code[0 .. 1] & result.kks[2 .. ^1]
+    return
   var kks, suffix: string
   let ok = matchFull(code, kks, suffix)
   let c = if code.len > 7: code[7 .. ^1] else: ""

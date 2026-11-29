@@ -101,7 +101,8 @@ proc isCode(n: JNode): bool =
   let (ok, s) = sOf(n)
   if not ok or s.len != 12: return false
   for i, c in s:
-    let want = if i in {0, 1, 5, 6, 9, 10, 11}: Dig else: Upper
+    # the unit's first character a digit or a capital letter ("J0", added 2026-11-29: PROTOCOL-v2 §9a)
+    let want = if i == 0: Dig + Upper elif i in {1, 5, 6, 9, 10, 11}: Dig else: Upper
     if c notin want: return false
   true
 proc isSuffix(n: JNode): bool = (let (ok, s) = sOf(n); ok and s.len <= 4 and allIn(s, {'A'..'Z', '0'..'9'}))
