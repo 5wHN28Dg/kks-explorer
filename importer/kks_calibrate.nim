@@ -68,9 +68,12 @@ when isMainModule:
     for s in sheets.elems:
       if s.str("id") == sid:
         let rn = s.get("rot")
-        if rn == nil or rn.kind != jInt: die "sheets.json: sheet " & sid & " has no whole-number rot"
+        if rn == nil or rn.kind != jInt or rn.i notin [0'i64, 90, 180, 270]:
+          die "sheets.json: sheet " & sid & " has no rot of 0, 90, 180 or 270"
         rot = int(rn.i)
-        scale = num(s["scale"])
+        let sn = s.get("scale")
+        if sn == nil or sn.kind notin {jInt, jFloat}: die "sheets.json: sheet " & sid & " has no numeric scale"
+        scale = num(sn)
     if rot < 0 or scale <= 0: die "kks-calibrate: no sheet " & sid & " in sheets.json"
     var conf: seq[Confirmed]
     for t in tags.elems:
