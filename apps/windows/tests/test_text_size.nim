@@ -320,6 +320,14 @@ suite "Windows' text size":
     check int(SendMessageW(l, 0x01A1'u32, 0, 0)) < MaxRow
     fitRows(l)                                     # (again: nothing to change, the heights stay)
     check int(SendMessageW(l, 0x01A1'u32, 1, 0)) == MaxRow
+    # ... and its text drawn cut at a word with "…" (never its end lost without a mark)
+    let dc = GetDC(l)
+    SelectObject(dc, fontOf(l))
+    let shown = clipToHeight(dc, huge, int(client(l).right) - int(px(4)), MaxRow - int(px(6)))
+    check shown.endsWith("…")
+    check shown.len < huge.len
+    check clipToHeight(dc, "short", 200, 100) == "short"
+    ReleaseDC(l, dc)
     p.destroy()
     putEnv("KKS_TEST_TEXT_SCALE", "1")
     discard refreshTextScale()

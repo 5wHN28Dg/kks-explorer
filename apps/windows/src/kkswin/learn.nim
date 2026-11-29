@@ -684,6 +684,7 @@ proc makeRail(cw: CW) =
     hadFocus = GetFocus() == cw.rail
     forgetControl(cw.rail)
     DestroyWindow(cw.rail)
+    cw.rail = nil                     # (the new rail's WM_MEASUREITEM comes before it is put here)
   # LBS_OWNERDRAWVARIABLE, LBS_HASSTRINGS, LBS_DISABLENOSCROLL: the scroll bar always there, so each row is measured
   # at the width it is drawn at (with the bar appearing only once the list overflowed, the rows measured before were
   # measured wider and lost their last line, #512's second recheck)

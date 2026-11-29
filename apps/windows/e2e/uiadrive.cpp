@@ -367,7 +367,8 @@ static int fits(IUIAutomationElement *e) {
             if (why.empty() && (style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)) && (style & LBS_HASSTRINGS)) {
                 HANDLE given = GetPropW(h, L"kksRowInset");
                 bool variable = (style & LBS_OWNERDRAWVARIABLE) != 0;
-                if (given || variable) {
+                // (-1: rows on one line with an ellipsis, as released at 100 % text: not measured)
+                if ((given || variable) && (INT_PTR)given >= 0) {
                     LRESULT count = SendMessageW(h, LB_GETCOUNT, 0, 0);
                     int inset = given ? (int)(INT_PTR)given : MulDiv(8, (int)GetDpiForWindow(h), 96);
                     int pad = given ? 0 : MulDiv(3, (int)GetDpiForWindow(h), 96);

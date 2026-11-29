@@ -4,6 +4,7 @@
 ## (WS_EX_CONTROLPARENT + IsDialogMessage in the message loop).
 
 import std/[tables, strutils, os, math, times]
+from std/unicode import Rune, toRunes, isWhiteSpace, `$`
 from syncwords import uxOn
 import w32, labels, theme
 
@@ -495,6 +496,21 @@ proc lineOf(h: HWND, text: string, width: int): (int, int) =
   SelectObject(dc, old)
   ReleaseDC(h, dc)
 
+proc clipToHeight*(dc: HDC, text: string, width, height: int): string =
+  ## the text as it fits `height` px when wrapped at `width` (the DC's font): whole if it fits, else cut at a word with
+  ## "…" after it, so a row at a list box's tallest (255 px) never loses its end without a mark (#540's review)
+  if lineOfDc(dc, text, width)[1] <= height: return text
+  let rs = text.toRunes
+  var lo = 0
+  var hi = rs.len
+  while lo < hi:                       # (the most runes that fit with the mark)
+    let mid = (lo + hi + 1) div 2
+    if lineOfDc(dc, $rs[0 ..< mid] & "…", width)[1] <= height: lo = mid else: hi = mid - 1
+  var cut = lo
+  while cut > 0 and cut < rs.len and not rs[cut].isWhiteSpace and not rs[cut - 1].isWhiteSpace: dec cut
+  if cut == 0: cut = lo                # (one long word: cut inside it)
+  strutils.strip($rs[0 ..< cut], leading = false) & "…"
+
 proc rowInset(look: RowLook, item: int): (int, int) =
   ## where an owned row's text starts and how much room is kept after it, px
   if look.plain: (int(px(PlainPad)), int(px(PlainPad)))
@@ -506,7 +522,7 @@ proc rowHeight(dc: HDC, look: RowLook, item: int, text: string, width, line: int
   if not rowsWrap(): return line
   let (a, b) = rowInset(look, item)
   let (one, wrapped) = lineOfDc(dc, text, width - a - b)
-  if one <= width - a - b: return line
+  if one <= width - a - b: return (if look.plain: line + int(px(6)) else: line)   # (3 DIP above and below, as wrapped rows)
   # (a wrapped row keeps 3 DIP above and below its text, so that two wrapped rows don't run together; a list box's
   # row is at most 255 px, LB_SETITEMHEIGHT: a longer text is cut there, ten lines or more at the largest text)
   min(MaxRow, max(line, wrapped + int(px(6))))
@@ -521,7 +537,7 @@ proc fitRows*(l: HWND, redraw = true) =
   let rows = listRows.getOrDefault(l)
   var r: RECT
   GetClientRect(l, addr r)
-  if r.right <= 0: return           # (not laid out yet: layout measures it at its width)
+  if r.right < px(40): return       # (not laid out yet, still the 10 px it was made at: layout measures it at its width)
   var w = int(r.right)
   # (measured as if the scroll bar were there: rows that make the list overflow bring it, and none is cut then)
   if (uint32(GetWindowLongPtrW(l, -16)) and WS_VSCROLL) == 0: w -= int(GetSystemMetricsForDpi(2, UINT(dpi)))   # SM_CXVSCROLL
@@ -530,7 +546,8 @@ proc fitRows*(l: HWND, redraw = true) =
   for i in 0 ..< max(1, rows.len):
     let (a, b) = rowInset(look, i)
     most = max(most, a + b)
-  SetPropW(l, newWideCString("kksRowInset"), cast[pointer](most))
+  # (-1: one line per row with an ellipsis, as released, at 100 % text: `fits` leaves such rows alone)
+  SetPropW(l, newWideCString("kksRowInset"), cast[pointer](if rowsWrap(): most else: -1))
   let dc = GetDC(l)
   let old = SelectObject(dc, fontNormal)
   let line = if look.plain: lineOfDc(dc, "Ag", 100)[1] else: int(tx(26))
@@ -565,7 +582,8 @@ proc drawOwnedPlain*(dc: HDC, r: RECT, text: string, selected: bool) =
   var tr = RECT(left: r.left + px(PlainPad), top: r.top, right: r.right - px(PlainPad), bottom: r.bottom)
   let one = lineOfDc(dc, "Ag", 100)[1]
   if int(r.bottom - r.top) > one: tr.top += px(3)          # (a wrapped row: its text 3 DIP below the row's top)
-  discard DrawTextW(dc, newWideCString(text), -1, addr tr,
+  let shown = if int(r.bottom - r.top) > one: clipToHeight(dc, text, int(tr.right - tr.left), int(tr.bottom - tr.top)) else: text
+  discard DrawTextW(dc, newWideCString(shown), -1, addr tr,
                     if int(r.bottom - r.top) > one: RowWrap else: DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX)
   SelectObject(dc, oldFont)
 
@@ -910,7 +928,8 @@ proc pageProc(h: HWND, m: UINT, w: WPARAM, l: LPARAM): LRESULT {.stdcall.} =
     if di.hwndItem in ownerDraws:
       try: ownerDraws[di.hwndItem](di.hDC, di.rcItem, int(cast[int32](di.itemID)), (di.itemState and ODS_SELECTED) != 0)
       except CatchableError as e: report(e)
-      if (di.itemState and ODS_FOCUS) != 0 and (di.itemState and 0x200) == 0:     # (not ODS_NOFOCUSRECT: mouse use)
+      # (an owned list: not with ODS_NOFOCUSRECT, mouse use, as a list box; a released picture list as before)
+      if (di.itemState and ODS_FOCUS) != 0 and ((di.itemState and 0x200) == 0 or di.hwndItem notin ownedLists):
         var r = di.rcItem
         DrawFocusRect(di.hDC, addr r)
       return 1
@@ -1108,7 +1127,8 @@ proc drawRow*(dc: HDC, r: RECT, text: string, selected: bool, indent: int) =
     # (a larger text, the row's text wider than the row: wrapped onto its lines, fitRows made the row tall enough,
     # in the middle of the row)
     tr.top = r.top + int32(max(0, (int(r.bottom - r.top) - wrapped) div 2))
-    discard DrawTextW(dc, newWideCString(text), -1, addr tr, RowWrap)
+    discard DrawTextW(dc, newWideCString(clipToHeight(dc, text, int(tr.right - tr.left), int(tr.bottom - tr.top))), -1,
+                      addr tr, RowWrap)
   else:
     discard DrawTextW(dc, newWideCString(text), -1, addr tr, DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX or DT_END_ELLIPSIS)
   SelectObject(dc, oldFont)  # the DC goes back as it came (WM_DRAWITEM)
