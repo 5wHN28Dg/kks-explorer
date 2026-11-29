@@ -474,6 +474,7 @@ const
   RowWrap = DT_WORDBREAK or DT_NOPREFIX or DT_EDITCONTROL
     ## a row's text wraps at its spaces; a word wider than the row is broken rather than cut
   PlainPad = 2                       ## a plain-looking row's text from its left and right edges (DIP)
+  MaxRow* = 255                      ## a list box's tallest row (LB_SETITEMHEIGHT refuses more)
 proc SetPropW(h: HWND, name: WideCString, v: pointer): BOOL {.importc, stdcall, header: HG, discardable.}
 proc GetSystemMetricsForDpi(i: int32, d: UINT): int32 {.importc, stdcall, header: HG.}
 
@@ -506,7 +507,9 @@ proc rowHeight(dc: HDC, look: RowLook, item: int, text: string, width, line: int
   let (a, b) = rowInset(look, item)
   let (one, wrapped) = lineOfDc(dc, text, width - a - b)
   if one <= width - a - b: return line
-  if look.plain: max(line, wrapped) else: max(line, wrapped + int(px(6)))
+  # (a wrapped row keeps 3 DIP above and below its text, so that two wrapped rows don't run together; a list box's
+  # row is at most 255 px, LB_SETITEMHEIGHT: a longer text is cut there, ten lines or more at the largest text)
+  min(MaxRow, max(line, wrapped + int(px(6))))
 
 proc RemovePropW(h: HWND, name: WideCString): pointer {.importc, stdcall, header: HG, discardable.}
 
@@ -518,6 +521,7 @@ proc fitRows*(l: HWND, redraw = true) =
   let rows = listRows.getOrDefault(l)
   var r: RECT
   GetClientRect(l, addr r)
+  if r.right <= 0: return           # (not laid out yet: layout measures it at its width)
   var w = int(r.right)
   # (measured as if the scroll bar were there: rows that make the list overflow bring it, and none is cut then)
   if (uint32(GetWindowLongPtrW(l, -16)) and WS_VSCROLL) == 0: w -= int(GetSystemMetricsForDpi(2, UINT(dpi)))   # SM_CXVSCROLL
@@ -560,6 +564,7 @@ proc drawOwnedPlain*(dc: HDC, r: RECT, text: string, selected: bool) =
   SetTextColor(dc, if selected: GetSysColor(COLOR_HIGHLIGHTTEXT) else: themeColor(rText))
   var tr = RECT(left: r.left + px(PlainPad), top: r.top, right: r.right - px(PlainPad), bottom: r.bottom)
   let one = lineOfDc(dc, "Ag", 100)[1]
+  if int(r.bottom - r.top) > one: tr.top += px(3)          # (a wrapped row: its text 3 DIP below the row's top)
   discard DrawTextW(dc, newWideCString(text), -1, addr tr,
                     if int(r.bottom - r.top) > one: RowWrap else: DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX)
   SelectObject(dc, oldFont)
@@ -905,7 +910,7 @@ proc pageProc(h: HWND, m: UINT, w: WPARAM, l: LPARAM): LRESULT {.stdcall.} =
     if di.hwndItem in ownerDraws:
       try: ownerDraws[di.hwndItem](di.hDC, di.rcItem, int(cast[int32](di.itemID)), (di.itemState and ODS_SELECTED) != 0)
       except CatchableError as e: report(e)
-      if (di.itemState and ODS_FOCUS) != 0:
+      if (di.itemState and ODS_FOCUS) != 0 and (di.itemState and 0x200) == 0:     # (not ODS_NOFOCUSRECT: mouse use)
         var r = di.rcItem
         DrawFocusRect(di.hDC, addr r)
       return 1

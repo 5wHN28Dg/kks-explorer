@@ -728,7 +728,7 @@ proc railRowHeight(cw: CW, i: int): int =
   DrawTextW(dc, newWideCString(t), -1, addr m, RailText or 0x400'u32)      # DT_CALCRECT
   SelectObject(dc, old)
   ReleaseDC(cw.rail, dc)
-  int(m.bottom - m.top) + int(px(6))
+  min(255, int(m.bottom - m.top) + int(px(6)))      # (a list box's row is at most 255 px: LB_SETITEMHEIGHT)
 
 proc courseProc(h: HWND, m: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   let cw = courseWins.getOrDefault(h)
@@ -749,7 +749,7 @@ proc courseProc(h: HWND, m: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
         var r = di.rcItem
         if not cw.railWraps:          # (one line, as a plain list box's row)
           if i in 0 ..< cw.railRows.len: drawOwnedPlain(di.hDC, r, cw.railRows[i], selected)
-          if (di.itemState and 0x10) != 0: DrawFocusRect(di.hDC, addr r)      # ODS_FOCUS
+          if (di.itemState and 0x10) != 0 and (di.itemState and 0x200) == 0: DrawFocusRect(di.hDC, addr r)      # ODS_FOCUS
           return 1
         let b = CreateSolidBrush(if selected: GetSysColor(13) else: themeColor(rSurface))   # COLOR_HIGHLIGHT
         FillRect(di.hDC, addr r, b)
@@ -761,7 +761,7 @@ proc courseProc(h: HWND, m: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
           var t = RECT(left: r.left + px(4), top: r.top + px(3), right: r.right - px(4), bottom: r.bottom)
           DrawTextW(di.hDC, newWideCString(cw.railRows[i]), -1, addr t, RailText)
           SelectObject(di.hDC, old)
-        if (di.itemState and 0x10) != 0: DrawFocusRect(di.hDC, addr r)        # ODS_FOCUS
+        if (di.itemState and 0x10) != 0 and (di.itemState and 0x200) == 0: DrawFocusRect(di.hDC, addr r)        # ODS_FOCUS
         return 1
     of WM_SIZE:
       if cw != nil:

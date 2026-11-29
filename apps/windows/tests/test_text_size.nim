@@ -303,6 +303,29 @@ suite "Windows' text size":
     textScale = 1.0
     makeFonts(96)
 
+  test "a row that would need more than a list box's 255 px is given 255 px, once (#540's review)":
+    putEnv("KKS_UX", TextSizeSwitch)
+    putEnv("KKS_TEST_TEXT_SCALE", "2.25")
+    textScale = 1.0
+    makeFonts(96)
+    discard refreshTextScale()
+    check textScale == 2.25                        # (followed with the switch on: the scale itself, not only Windows')
+    let p = newPage(main)
+    MoveWindow(p.hwnd, 0, 0, px(160), 3000, 1)
+    let huge = "word ".repeat(120)
+    let l = p.list(@["short", huge], 26 * 2 + 6)
+    p.layout()
+    pump()
+    check int(SendMessageW(l, 0x01A1'u32, 1, 0)) == MaxRow     # LB_GETITEMHEIGHT: clamped, not refused
+    check int(SendMessageW(l, 0x01A1'u32, 0, 0)) < MaxRow
+    fitRows(l)                                     # (again: nothing to change, the heights stay)
+    check int(SendMessageW(l, 0x01A1'u32, 1, 0)) == MaxRow
+    p.destroy()
+    putEnv("KKS_TEST_TEXT_SCALE", "1")
+    discard refreshTextScale()
+    textScale = 1.0
+    makeFonts(96)
+
   test "a text size change while the app runs: the page's controls follow":
     putEnv("KKS_TEST_TEXT_SCALE", "1")
     textScale = 1.0
