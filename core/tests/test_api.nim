@@ -613,7 +613,7 @@ suite "screens' requests (who, leaderboard, approvals, position, hiding, floor)"
     sync(memberNode, bigNode, adopt = bigNode.root)
     let (_, sami) = member.owner
     for i in 1 .. 12:
-      check member.call(sami, "POST", "/api/submit", j("""{"kind":"equipment","payload":{"kks":"11LAB70AA5""" &
+      check member.call(sami, "POST", "/api/submit", j("""{"kind":"equipment","payload":{"kks":"11LAB79AA9""" &
         align($i, 2, '0') & """","changes":{"notes":"seen"}},"client_id":"queue-item-""" & $i & """"}""")).json["status"].s == "pending"
     sync(memberNode, bigNode)
     # one held on the manager's own device (a stale base: never written to the log)

@@ -2221,11 +2221,14 @@ class Phone(unittest.TestCase):
         self.assertTrue([c for c in main_calls() if c.startswith('/api/submissions')],
                         'no KKSMainCall for opening Approvals: the debug build does not log the main thread\'s waits')
         evidence('approvals-three-waiting')
-        slow = ('/api/submissions', '/api/state', '/api/queue', '/native/config')
+        # (no request to the plant API at all may wait on the main thread: the page's reads after a change and the
+        # decisions themselves; the drawing's own /native reads are cheap and are #539's)
+        slow = ('/api/', '/native/config')
 
         def check_none(what):
-            bad = [c for c in main_calls() if c.split(' ')[0].startswith(slow)]
-            self.assertEqual(bad, [], what + ' waited for the core on the main thread')
+            calls = main_calls()
+            bad = [c for c in calls if c.split(' ')[0].startswith(slow)]
+            self.assertEqual(bad, [], what + ' waited for the core on the main thread (all of its waits there: %r)' % calls)
         ui.adb('logcat', '-c')
         ui.tap('Approve', exact=True)
         ui.find('Select all (2)', exact=True, timeout=20)
