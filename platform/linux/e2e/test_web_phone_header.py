@@ -57,7 +57,8 @@ class WebPhoneHeader(tws.WebSystems):
     def check_size(self, page, label, w, h):
         """the phone header at this size: what stays, its sizes, nothing overlapping or wider than the window"""
         order = page.evaluate(ORDER)
-        self.assertEqual(order, ['brand', 'search', 'sheetSel', 'revBtn', 'moreBtn', 'floorChip', 'syncStatus', 'moreMenu']
+        # (the menu right after More, so Tab from More goes into it; the floor button after the menu, #483)
+        self.assertEqual(order, ['brand', 'search', 'sheetSel', 'revBtn', 'moreBtn', 'moreMenu', 'floorChip', 'syncStatus']
                          + ['menu:' + i for i in MENU], label)
         self.assertTrue(page.evaluate("document.querySelector('header').classList.contains('phonehead')"), label)
         self.assertFalse(page.is_visible('.brand'), label)
