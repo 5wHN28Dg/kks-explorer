@@ -4,7 +4,7 @@
 ## password accounts on top (it passes the signed-in account as the actor).
 
 import std/[algorithm, base64, math, sets, strutils, tables, unicode]
-import json, crypto, util, proto, replay, node, plant, progress, invites, extras, plantdata, diagnostics, relaykey
+import json, crypto, util, proto, replay, node, plant, progress, invites, extras, plantdata, diagnostics, relaykey, fieldrules
 from model import photoKind
 
 type
@@ -532,6 +532,26 @@ proc fieldsOf(kind: string, body: JNode): seq[string] =
       if k notin seen and ("custom:" & k) notin named: named.add "custom:" & k
     if named.len == 0: result.add "custom" else: result.add named
 
+proc adminValues(custom: JNode, key: string): seq[string] =
+  ## every value of a custom field in a `custom` list, in order (a second entry of the same name counts too)
+  if custom != nil and custom.kind == jArr:
+    for x in custom.elems:
+      if x.kind == jObj and x.get("k") != nil and x["k"].isStr and x["k"].s == key:
+        result.add(if x.get("v") != nil and x["v"].isStr: x["v"].s else: "")
+
+proc touchesAdminFields(a: Api, kind: string, body: JNode): bool =
+  ## would applying this change now change the live description or valve type (fieldrules)? Compared with the live
+  ## value, not the change's base: a stale copy of the custom list put back would change them too
+  if kind != "equipment" or body.get("changes") == nil or body["changes"].get("custom") == nil: return false
+  let cur = a.n.run.equipment.getOrDefault(body["kks"].s)
+  let live = if cur != nil: cur.get("custom") else: nil
+  for key in AdminFieldKeys:
+    if adminValues(live, key) != adminValues(body["changes"]["custom"], key): return true
+
+proc adminFieldsRefused(a: Api, proposer, kind: string, body: JNode): bool =
+  ## a member's proposal that an admin may no longer approve (the switch on, the proposer a member now)
+  adminFieldsOn() and not staffRole(a.n.run.role(proposer)) and a.touchesAdminFields(kind, body)
+
 proc subOut(a: Api, r: JNode, me: Actor, live: bool, idx: Table[string, string]): JNode =
   let (kind, body) = a.kindBody(r)
   let s = a.subStatus(r)
@@ -550,6 +570,9 @@ proc subOut(a: Api, r: JNode, me: Actor, live: bool, idx: Table[string, string])
     var fs = newArr()
     for f in fieldsOf(kind, body): fs.elems.add S(f)
     result["fields"] = fs
+    # an open member's proposal that would change the description or valve type: Approvals says it can only be rejected
+    if s.status in Open and r["person"].isStr and a.adminFieldsRefused(r["person"].s, kind, body):
+      result["admin_only"] = S(AdminFieldsApproveWhy)
   var requestNote = ""
   if not r["entry"].isNull:
     let eid = r["entry"].s
@@ -754,6 +777,7 @@ proc submitBody*(a: Api, me: Actor, kind: string, body, cid: JNode, requestNote:
     if dup != nil: return dup
   try: checkData(kind, body)
   except Ignore, KeyError: bad("invalid change")
+  if not mayEditAdminFields(me.role) and a.touchesAdminFields(kind, body): fail(403, AdminFieldsWhy)
   let conflicts = a.plan(kind, body)[1]
   var row = newSubRow(me, kind, cid, now)
   if me.isAdmin and conflicts.len > 0:
@@ -920,6 +944,7 @@ proc submitMany*(a: Api, me: Actor, kind: string, codes, payload, clientId, note
         bs[f] = (if shown != nil and shown.has(f): shown[f] elif cur != nil and cur.has(f): cur[f] else: defaultOf(f))
       let p = a.normalize("equipment", O(("kks", S(k)), ("changes", changes), ("base", bs)))   # lengths, fields
       bodies.add toBody("equipment", p)
+      if not mayEditAdminFields(me.role) and a.touchesAdminFields("equipment", bodies[^1]): fail(403, AdminFieldsWhy)
   # a floor sent with the photo: what it means for each code, from the state before anything is written (the codes
   # are distinct, so one code's floor doesn't change another's answer)
   var floorFor = newSeq[JNode](list.len)       # nil: write the proposal; else the "unchanged" answer
@@ -1012,6 +1037,7 @@ proc act*(a: Api, me: Actor, sid: int64, action: string, d: JNode, now: int64): 
     edit = O(("kks", fixed["kks"]), ("suffix", fixed["suffix"]), ("isa", fixed["isa"]))
     body = copy(body)
     for (k, v) in edit.fields: body[k] = v
+  if r["person"].isStr and a.adminFieldsRefused(r["person"].s, kind, body): fail(403, AdminFieldsApproveWhy)
   let conflicts = a.plan(kind, body)[1]
   if me.role != "manager":
     for c in conflicts:
@@ -1754,6 +1780,11 @@ proc publicUser*(me: Actor): JNode =
     ("created", newNull()), ("full_name", S(me.fullName)), ("position", if me.position.isNull: S("") else: me.position),
     ("person", S(me.person)))
 
+proc lockedFieldsOut*(role: string): JNode =
+  ## /api/me's "locked_fields": the custom fields this person may not change (fieldrules; [] while the switch is off)
+  result = newArr()
+  for k in lockedFieldsFor(role): result.elems.add S(k)
+
 # ---------------------------------------------------------------- routes
 
 const ProgressOnServer = "Course progress stays in this browser on a server: only your own devices hold the key to it."
@@ -1766,7 +1797,7 @@ proc route*(a: Api, me: Actor, meth, path: string, q: Table[string, string], d: 
   if meth == "GET":
     case path
     of "/api/me": return ok(O(("user", publicUser(me)), ("offline_days", I(3650)), ("transfer_offer", B(false)),
-                               ("transfer_pending", newNull())))
+                               ("transfer_pending", newNull()), ("locked_fields", lockedFieldsOut(me.role))))
     of "/api/state": return ok(a.stateOut(me))
     of "/api/submissions":
       # ?status=open|decided|all|pending|conflict|approved|rejected|withdrawn &kind=photo,equipment_photo,…

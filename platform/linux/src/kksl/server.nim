@@ -1562,7 +1562,8 @@ proc handle(s: Server, req: Request) {.async.} =
       await s.sendJson(req, 200, O(("user", s.publicUser(usr)), ("offline_days", newInt(s.cfg.offlineDays)),
         ("transfer_offer", newBool(live and tr["to"].i == usr["id"].i)),
         ("transfer_pending", if live and me.role == "manager": tr else: newNull()),
-        ("sessions", newInt(s.openSessions(usr["id"].i)))), s.renewed(req))   # web sign-ins open, this one included
+        ("sessions", newInt(s.openSessions(usr["id"].i))),     # web sign-ins open, this one included
+        ("locked_fields", lockedFieldsOut(me.role))), s.renewed(req))
       return
     of "/api/users":
       if not me.isAdmin: herr(403, "admin only")
