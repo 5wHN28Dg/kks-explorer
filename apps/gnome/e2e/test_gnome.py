@@ -826,6 +826,7 @@ class Gnome(Plant):
         self.assertEqual(ph, ['11LAC10AP001', '11LAC10AP003'])
         eq = b.req('GET', '/api/state')['equipment']
         self.assertEqual((eq['11LAC10AP001'].get('floor'), eq['11LAC10AP003'].get('floor')), ('3', '4'))
+
     def test_sheet_search(self):
         """the sheet list's filter (the 'sheet-search' switch, KKS_UX, until the owner's check): a field named "Filter
         sheets" above the list, its count, rows that don't match hidden (never rebuilt), a three-letter system code
@@ -834,7 +835,8 @@ class Gnome(Plant):
         sheets = self.boss.req('GET', '/data/sheets.json')
         n = len(sheets)
         word = lambda k: f'{k} sheet{"" if k == 1 else "s"}'
-        a = self.start_app('sheets', KKS_UX='sheet-search')
+        enter = os.path.join(self.dir, 'sheet-enter')
+        a = self.start_app('sheets', KKS_UX='sheet-search', KKS_TEST_SHEET_ENTER=enter)
         self.join(a)
         f = atspi.find(a, 'entry', name='Filter sheets', timeout=10)
         atspi.find(a, 'label', name=word(n), timeout=10)
@@ -876,19 +878,13 @@ class Gnome(Plant):
         atspi.find(a, 'label', name='1 of ' + word(n), timeout=10)
         atspi.click(atspi.find(a, 'button', name='Second sheet', timeout=10))
         atspi.find(a, 'image', name='Drawing Second sheet', timeout=15)
-        # Enter in the field opens the first sheet listed (when the field offers its activation to AT-SPI)
+        # Enter in the field opens the first sheet listed. (The headless session has no keyboard, and the AT-SPI
+        # action of GTK 4's entry doesn't reach the "activate" signal Enter emits: KKS_TEST_SHEET_ENTER emits it.)
         atspi.set_text(f, 'sample')
         atspi.find(a, 'label', name='1 of ' + word(n), timeout=10)
-        act = f.get_action_iface()
-        names = [act.get_action_name(i) for i in range(act.get_n_actions())] if act else []
-        # (keys can't be typed into the headless session; the AT-SPI action of GTK 4's entry, where it has one, is
-        # not the Enter key's "activate" signal: on 2026-11-29 it opened nothing. Enter is then not driven here.)
-        if 'activate' in names:
-            act.do_action(names.index('activate'))
-        try:
-            atspi.find(a, 'image', name='Drawing Sample sheet', timeout=5)
-        except AssertionError:
-            print('note: Enter in "Filter sheets" was not driven (no AT-SPI action reaches the activate signal)', file=sys.stderr)
+        with open(enter, 'w'):
+            pass
+        atspi.find(a, 'image', name='Drawing Sample sheet', timeout=15)
         self.assertEqual(self.criticals('sheets'), [])
 
     def test_systems(self):

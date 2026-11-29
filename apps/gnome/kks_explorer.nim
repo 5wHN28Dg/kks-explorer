@@ -820,6 +820,17 @@ proc activate(w: Win, app: W) =
         writeFile(viewerFile & ".tmp", now)
         moveFile(viewerFile & ".tmp", viewerFile)
       true)
+  # tests: Enter in the sheet list's filter. The headless session has no keyboard, and the AT-SPI action of GTK 4's
+  # search entry does not reach its "activate" signal (the one every form of the Enter key emits): when the file
+  # KKS_TEST_SHEET_ENTER names appears, the app emits that signal on the field itself, and removes the file.
+  let enterFile = getEnv("KKS_TEST_SHEET_ENTER")
+  if enterFile.len > 0:
+    timeout(100, proc (): bool =
+      if w.gone: return false
+      if w.sheetFilter != nil and fileExists(enterFile):
+        removeFile(enterFile)
+        g_signal_emit_by_name(w.sheetFilter, "activate")
+      true)
   # tests: the About dialog's pages (about.nim aboutGo). Lines written to the file KKS_TEST_ABOUT names, plus ".do",
   # are page tags to show ("legal", "acknowledgements" …, or "back"); the file itself holds
   # where the open dialog's links go (about.nim aboutTargets), one per line, then a last line "n=<lines done>

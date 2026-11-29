@@ -20,6 +20,7 @@ type
 
 proc g_signal_connect_data(inst: W, sig: cstring, cb: GCallback, data: pointer, destroy: pointer, flags: cint): culong {.importc, header: HA.}
 proc g_signal_handler_disconnect*(inst: W, id: culong) {.importc, header: HA.}
+proc g_signal_emit_by_name*(inst: W, sig: cstring) {.importc, header: HA, varargs.}
 proc g_object_ref*(o: W): W {.importc, header: HA, discardable.}
 proc g_object_unref*(o: W) {.importc, header: HA.}
 proc g_object_ref_sink*(o: W): W {.importc, header: HA, discardable.}
