@@ -2831,7 +2831,7 @@ class Gnome(Plant):
             time.sleep(1)
             if atspi.find_all(a, 'button', name=marked):
                 break
-        self.press(a, marked, ('label', 'Plant-wide (common to all blocks)'))
+        self.press(a, marked, ('label', None, 'Plant-wide (common to all blocks)'))
         name = atspi.find(a, 'label', contains='Plant-wide (common to all blocks)').get_name()
         self.assertTrue(name.startswith('J0'), name)
         self.evidence(a, 'letter-unit-panel')
