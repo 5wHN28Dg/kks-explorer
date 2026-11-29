@@ -36,10 +36,11 @@ WEEK = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
 # who may make each permit action (§15.3): done and return are the acceptor's (or another with accept and the
 # work's discipline while the acceptor is off duty or absent)
 PERMIT_AUTH = {'request': 'request', 'approve': 'approve', 'issue': 'issue', 'accept': 'accept', 'done': 'accept',
-               'return': 'accept', 'close': 'issue', 'cancel': 'approve'}
-PERMIT_TO = {'request': 1, 'approve': 2, 'issue': 4, 'accept': 5, 'done': 6, 'return': 7, 'close': 9, 'cancel': 10}
+               'return': 'accept', 'close': 'issue', 'cancel': 'approve', 'handback': 'accept'}
+PERMIT_TO = {'request': 1, 'approve': 2, 'issue': 4, 'accept': 5, 'done': 6, 'return': 7, 'close': 9, 'cancel': 10,
+             'handback': 11}
 STATE_NAMES = ('none', 'requested', 'approved', 'isolated', 'issued', 'accepted', 'done', 'returned', 'deisolated',
-               'closed', 'cancelled')
+               'closed', 'cancelled', 'handed_back')
 STEP_KINDS = ('go', 'work', 'read', 'op', 'permit', 'lock', 'unlock', 'say', 'wait', 'call', 'meet', 'choose', 'ack',
               'handover', 'remove_locks', 'ppe', 'stop', 'ride', 'sleep', 'tool', 'hand',   # (tool, hand: §2.13)
               'jsa', 'talk',    # (REALISM.md §8.6)
@@ -666,7 +667,7 @@ class Staff:
         self.people, self.person_ix = people, {}
         for i, p in enumerate(people):
             wp = f'{w}[{i}]'
-            keys(p, ('id', 'role', 'roster', 'call'), ('crew', 'routine', 'home'), wp)
+            keys(p, ('id', 'role', 'roster', 'call'), ('crew', 'routine', 'home', 'discipline'), wp)
             ident(p['id'], f'{wp}.id')
             need(p['id'] not in self.person_ix and p['id'] not in self.roles, 'dup_id',
                  f'{wp}: {p["id"]} is already a person or a role')
@@ -678,6 +679,10 @@ class Staff:
             else:
                 need('crew' not in p, 'unknown_key', f'{wp}.crew: only in a rotation')
             need(isinstance(p['call'], str) and 1 <= len(p['call']) <= 32, 'bad_type', f'{wp}.call: 1–32 characters')
+            # the post's own discipline (§16.4: a maintenance supervisor of I&C), which a task for a work of that
+            # discipline goes to first (§17.3)
+            need('discipline' not in p or p['discipline'] in ROLE_DISCIPLINES, 'bad_value',
+                 f'{wp}.discipline: one of {ROLE_DISCIPLINES}')
             self.person_ix[p['id']] = i
         # homes (§21.1): a room with a bed, one person's at most; every person has one or none does
         self.home = []
@@ -1857,6 +1862,12 @@ class StaffRun:
             for p in cands:
                 if any(same(h, p.id) for (i, j), held in self.e.locks.items() if i == iso for h in held):
                     return self.give(p, tid, prio, made_by, work, code, alarm, owner=owner, act=act, orig=orig)
+        # a task for a work goes to the people of its roles whose post has the work's discipline when one of them is
+        # on duty (§16.4, §17.3: an I&C job's JSA is the I&C maintenance supervisor's)
+        d = self.e.works[w].get('discipline') if isinstance(w, str) and w in self.e.works else None
+        own = [p for p in cands if d is not None and self.st.people[p.i].get('discipline') == d]
+        if own:
+            cands = own
         for p in cands:
             c = p.cur
             if p.aboard is None and (c is None or c['idle'] or (c['prio'] > prio and c['int'])):
@@ -2599,7 +2610,8 @@ class StaffRun:
         # a permit back to approved by itself (a suspension): its jobs (tasks with resume, given for that work) are
         # abandoned at once, held or not, so nobody works on equipment no longer isolated and the reaction to its
         # next issue offers the job again (§17.10)
-        back = {x[2] for x in evs if x[1] == 'permit' and x[3] == 'auto' and x[6] == [2]}
+        back = {x[2] for x in evs if x[1] == 'permit' and (x[3] == 'auto' and x[6] == [2] or x[3] == 'handback'
+                                                             and x[5] == 'done')}   # (handed back: §15.3)
         if back:
             for p in self.people:
                 def job(inst):
@@ -3771,7 +3783,7 @@ class StaffRun:
             wid = cur['work'] if w['permit'][0] == '$' else w['permit'][0]
             sv = e.pstate.get(wid, 0)
             want = STATE_NAMES.index(w['permit'][1])
-            gone = sv == 10
+            gone = sv in (10, 11)       # (cancelled or handed back: ended as a timeout)
             ok = not gone and want <= sv <= 9
         if ok:
             return 'next'
@@ -4166,7 +4178,7 @@ class StaffRun:
         if st is None or e.ptw.get(w) != ptw:
             return False
         to = PERMIT_TO[action]
-        return st == 10 if to == 10 else to <= st <= 9
+        return st == to if to in (10, 11) else to <= st <= 9
 
     def wo_holds(self, w, action, no):
         """A work order's action still holds (REALISM.md §2.20): the same work order (its number) at the action's state

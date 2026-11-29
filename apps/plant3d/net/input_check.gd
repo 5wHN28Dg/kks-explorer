@@ -35,7 +35,7 @@ const FORMS := {
 	"jsa": [["s", "a", "a", "zs"]], "talk": [["s", "a", "zs"]],     # (REALISM.md §8.6: lists of ids)
 	"wo": [["s", "s", "zs", "l"]],          # a work order's action and its data (REALISM.md §2.20)
 	"discuss": [["s", "s", "s"]],           # a pick at a discussion's point (REALISM.md §6.3.1)
-	"issue": [["s", "n", "s", "zs"]], "order": [["s", "n", "zs"]],     # the stores (REALISM.md §2.23)
+	"issue": [["s", "n", "s", "zs"]], "order": [["s", "n", "zs"]], "return_part": [["s", "n", "s", "zs"]],     # the stores (REALISM.md §2.23)
 }
 
 

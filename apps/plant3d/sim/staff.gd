@@ -35,11 +35,11 @@ const NO_ACTS := [null, null, null]   # a person's sp_acts with no act going on 
 const AUDIO_KINDS := ["audio", "phone"]
 const DRIVE_ACTIONS := ["wheel", "stop", "go", "auto"]     # a driver's drive input (§21.16)
 const STATE_NAMES := ["none", "requested", "approved", "isolated", "issued", "accepted", "done", "returned",
-		"deisolated", "closed", "cancelled"]
+		"deisolated", "closed", "cancelled", "handed_back"]
 const PERMIT_TO := {"request": 1, "approve": 2, "issue": 4, "accept": 5, "done": 6, "return": 7, "close": 9,
-		"cancel": 10}
+		"cancel": 10, "handback": 11}
 const PERMIT_AUTH := {"request": "request", "approve": "approve", "issue": "issue", "accept": "accept",
-		"done": "accept", "return": "accept", "close": "issue", "cancel": "approve"}
+		"done": "accept", "return": "accept", "close": "issue", "cancel": "approve", "handback": "accept"}
 
 var error := ""
 ## Per-phase timers of step() (tests/bench_staff.gd, the gate walk's STAFF_PHASES): the engine's _staff_prof_on,
@@ -1005,6 +1005,17 @@ func assign(e, role_list: Array, tid: String, prio: int, made_by, work, code, al
 				for key in e.lockers:
 					if key.x == ii and _has(e.lockers[key], people[pi]["id"]):
 						return give(e, pi, tid, prio, made_by, work, code, alarm, true, owner, act, orig)
+	# a task for a work goes to the people of its roles whose post has the work's discipline when one of them is on
+	# duty (§16.4, §17.3: an I&C job's JSA is the I&C maintenance supervisor's)
+	var wd: int = e.m.work_ix.get(w, -1) if typeof(w) == TYPE_STRING else -1
+	if wd != -1:
+		var d = e.m.works[wd].get("discipline")
+		var own := []
+		for pi in cands:
+			if d != null and people[pi].has("discipline") and people[pi]["discipline"] == d:
+				own.append(pi)
+		if not own.is_empty():
+			cands = own
 	for pi in cands:
 		var c = e.sp_cur[pi]
 		if e.sp_aboard[pi] == -1 and (c == null or c["idle"] or (c["prio"] > prio and c["int"])):
@@ -1536,7 +1547,7 @@ func react(e, n: int) -> void:
 	# issue offers the job again (§17.10)
 	var back := {}
 	for x in evs:
-		if x[1] == "permit" and x[3] == "auto" and x[6] == [2]:
+		if x[1] == "permit" and (x[3] == "auto" and x[6] == [2] or x[3] == "handback" and x[5] == "done"):
 			back[x[2]] = true
 	if not back.is_empty():
 		for pi in people.size():
@@ -3685,7 +3696,7 @@ func wait(e, cur: Dictionary, w: Dictionary) -> String:
 		var wid = cur["work"] if w["permit"][0] == "$" else w["permit"][0]
 		var sv: int = e.pstate[e.m.work_ix[wid]] if wid != null and e.m.work_ix.has(wid) else 0
 		var want := STATE_NAMES.find(w["permit"][1])
-		gone = sv == 10
+		gone = sv == 10 or sv == 11     # (cancelled or handed back: ended as a timeout)
 		ok = not gone and want <= sv and sv <= 9
 	if ok:
 		return "next"
@@ -4204,7 +4215,7 @@ func _permit_holds(e, w, action: String, num) -> bool:
 		return false
 	var st: int = e.pstate[wi]
 	var to: int = PERMIT_TO[action]
-	return st == 10 if to == 10 else (to <= st and st <= 9)
+	return st == to if to >= 10 else (to <= st and st <= 9)
 
 
 ## A lock still in place by them under that work; an unlocked point still unlocked.

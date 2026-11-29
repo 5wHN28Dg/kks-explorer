@@ -35,6 +35,10 @@ CONTROLS = [
     ('inform_ccr', 'Control room told before and after; the instrument\'s trips and alarms checked with them',
      'HSG250'),
     ('lift_secured', 'Cab and counterweight secured; brake held before work in the shaft', 'OSHA3071'),
+    # (2026-11-29: live 4–20 mA loop work is not dead working, so an instrument loop's job has its own control in
+    # place of the voltage tester and the insulated tools; appended, so no earlier index moves)
+    ('loop_drawing', 'Loop drawing at hand: meters only on the terminals it shows (mA at the test terminals); one wire '
+                     'lifted at a time, taped', 'IEC62382'),
 ]
 
 HAZARDS = [
@@ -62,6 +66,8 @@ HAZARDS = [
     ('flammable', 'Paint and solvent catching fire', ['no_ignition'], 'HSG250'),
     ('process_trip', 'A trip or a false signal while the instrument is out of service', ['inform_ccr'], 'HSG250'),
     ('lift_moves', 'The lift\'s cab or counterweight moving', ['lift_secured', 'loto'], 'OSHA3071'),
+    ('live_loop', 'A short or an earth on the live 4–20 mA loop: a false signal, a blown loop fuse or a trip',
+     ['loop_drawing', 'inform_ccr'], 'HSG85'),
 ]
 
 JOBS = [
@@ -79,12 +85,12 @@ JOBS = [
                                                                        'manual', 'slips']),
     ('fan_service', 'A cooling tower fan\'s bearings serviced', ['height', 'windmilling', 'dropped', 'hot_surface',
                                                                  'slips']),
-    ('transmitter', 'A pressure transmitter calibrated or put right', ['process_trip', 'stored_pressure', 'elec_shock',
+    ('transmitter', 'A pressure transmitter calibrated or put right', ['process_trip', 'stored_pressure', 'live_loop',
                                                                        'noise']),
     ('level_thaw', 'A frozen impulse line thawed and heat tracing fitted', ['process_trip', 'stored_pressure',
                                                                             'elec_shock', 'slips']),
     ('vib_transmitter', 'A fan\'s vibration transmitter checked or replaced', ['height', 'windmilling', 'process_trip',
-                                                                               'elec_shock']),
+                                                                               'live_loop']),
     ('gt_filters', 'The gas turbine\'s intake filter cartridges replaced', ['height', 'dust', 'dropped', 'manual']),
     ('lift_drive', 'The service lift\'s drive repaired', ['lift_moves', 'elec_shock', 'height', 'pinch']),
     ('wtp_resin', 'A mixed bed\'s underdrain repaired and resin topped up', ['confined', 'chemicals', 'manual',

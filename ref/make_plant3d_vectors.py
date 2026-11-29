@@ -575,6 +575,8 @@ def apply(e, item, slot=None):
         e.issue(item[2], item[3], item[4], item[5], slot=slot)          # (the stores, REALISM.md §2.23)
     elif kind == 'order':
         e.order(item[2], item[3], item[4], slot=slot)
+    elif kind == 'return_part':
+        e.return_part(item[2], item[3], item[4], item[5], slot=slot)      # (REALISM.md §2.24, 2026-11-29)
     elif kind in ('lock', 'unlock'):
         getattr(e, kind)(item[2], item[3], item[4], slot=slot)
     elif kind == 'remove_lock':

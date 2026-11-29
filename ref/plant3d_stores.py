@@ -231,6 +231,52 @@ def issue(e, item, npc=False):
     return 'done'
 
 
+def return_part(e, item, npc=False):
+    """[n, "return_part", part, qty, work, person] in step 1 (§2.24, 2026-11-29): a part issued against a work and not
+    fitted (the look-alike drawn by mistake) handed back over the counter; its event [n, "return_part", part, qty, work,
+    person, result, [reasons]] at once. The reasons, in this order: `authority`, `where` and `storekeeper` as an
+    issue's, `qty` (not a whole number from 1 to 9,999), `issued` (the work holds fewer of the part). Done: the work
+    holds qty fewer, the shelf qty more."""
+    from ref.plant3d_hands import person_of
+    part, qty, work, person = (list(item) + [None] * 4)[1:5]
+    st = e.stores
+    if not (st is not None and isinstance(part, str) and part in st['ix'] and isinstance(work, str)
+            and work in e.works):
+        e.ev('return_part', part, qty, work, person, 'unknown', [])
+        return 'unknown'
+    k = st['ix'][part]
+    store = st['stores'][st['store_ix'][st['parts'][k]['store']]]
+    why = []
+    if e._authority(person, npc, None):
+        why.append('authority')
+    sr = e.staff
+    if sr is not None and person is not None:
+        place = sr.st.pix[store['place']]
+        p = person_of(e, person)
+        if p is not None and p.pos != place:
+            why.append('where')
+        if not store['self_service'] and not keeper_at(e, place):
+            why.append('storekeeper')
+    held = e.issued.get(work, {})
+    if not _qty_ok(qty):
+        why.append('qty')
+    elif qty > held.get(part, 0):
+        why.append('issued')
+    if why:
+        e.ev('return_part', part, qty, work, person, 'refused', why)
+        return 'refused'
+    q = int(qty)
+    held[part] -= q
+    if not held[part]:
+        del held[part]
+        if not held:
+            del e.issued[work]
+    e.stock[k] += q
+    _write(e, k, part)
+    e.ev('return_part', part, qty, work, person, 'done', [])
+    return 'done'
+
+
 def order_qty(e, part):
     """An NPC's order step without a qty (§2.23): up to the part's max, max - stock - due, when the input is made."""
     st = e.stores

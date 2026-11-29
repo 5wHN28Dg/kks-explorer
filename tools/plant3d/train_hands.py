@@ -274,7 +274,11 @@ def store_nodes():
     return [['cpt2_spare_shelf', {'cmp': [f'{SPARE}_stock', '>=', 1]}],
             ['cpt2_wo_planned', {'cmp': [f'{w}_wo', '>=', 2]}],
             ['cpt2_wo_live', {'cmp': [f'{w}_wo', '<=', 4]}],
-            ['cpt2_wo_open', {'and': ['cpt2_wo_planned', 'cpt2_wo_live']}]]
+            ['cpt2_wo_open', {'and': ['cpt2_wo_planned', 'cpt2_wo_live']}],
+            # (the long wait for parts, the user's decision of 2026-11-29, §2.24: the permit handed back unfinished,
+            # the transmitter kept isolated by operations; a spare on the shelf then asks for a new permit)
+            ['cpt2_handed_back', {'cmp': [f'{w}_permit', '>=', 11]}],
+            ['cpt2_resume', {'and': ['cpt2_spare_shelf', 'cpt2_handed_back']}]]
 
 
 def job_steps():
@@ -378,6 +382,10 @@ def close_steps():
 JOB = 'job_cond_p2_fix'
 END, TX, FIT, ISSUE = f'{JOB}_end', f'{JOB}_tx', f'{JOB}_fit', 'issue_cond_p2_fix'
 SWAP, SEEN = f'{JOB}_swap', 'issue_cond_p2_fix_seen'      # (part 4, 2026-11-16: the spare in hand first)
+# (the long wait for parts, the user's decision of 2026-11-29: "Hand back, ops keep it isolated")
+HOLD, OPS_TAKE = f'{JOB}_hold', 'ops_take_cond_p2_fix'
+RESUME, OPS_FREE = 'resume_cond_p2_fix', 'ops_free_cond_p2_fix'
+RELEASE = f'{JOB}_release'
 ISSUE_DO = 'issue_cond_p2_fix_do'
 
 
@@ -397,9 +405,12 @@ def tx_steps():
             {'wait': dict(spare, minutes=60, **{'else': 7})}, {'choose': [[1, SWAP]]},
             {'say': 'held_for_parts', 'to': 'maint_sup'},
             {'wait': dict(spare, minutes=60, **{'else': 10})}, {'choose': [[1, SWAP]]},
-            {'wait': {'until': 'cpt2_spare_shelf'}}, {'wait': {'until': 'cpt2_wo_open'}},
+            # a spare on the shelf with nobody to issue it (the storekeeper away): held at the counter as before, the
+            # lock on overnight (a short hold, §17.10); none on the shelf: a long wait for a delivery, so the job is
+            # handed back (HOLD: the user's decision of 2026-11-29)
+            {'wait': {'until': 'cpt2_spare_shelf', 'minutes': 1, 'else': 16}}, {'wait': {'until': 'cpt2_wo_open'}},
             {'call': {'role': 'store', 'task': ISSUE}}, {'go': STORE_FRONT},
-            {'wait': dict(spare)}, {'choose': [[1, SWAP]]}]
+            {'wait': dict(spare)}, {'choose': [[1, SWAP]]}, {'choose': [[1, HOLD]]}]
 
 
 def swap_steps():
@@ -423,6 +434,29 @@ def fit_steps():
             {'work': 1}, _hand('set_range', 'hart', value=URV), _hand('connect_dmm', 'dmm'), {'work': 1},
             {'read': CP2, 'via': 'cpt2_pv', 'tol': TOL}, {'read': CP2, 'via': 'cpt2_status', 'tol': TOL}] + \
         close_steps() + [{'choose': [[1, END]]}]
+
+
+def hold_steps():
+    """The long wait for parts (the user's decision of 2026-11-29, REALISM.md §2.24): the technician makes the
+    transmitter tidy (the leads off, the cover on) and calls the shift supervisor, whose lock goes on first
+    (operations keep it isolated, the channel inhibited); the supervisor then calls the technician back to take their
+    own lock off (RELEASE: a handover's order, §15.1) and hand the permit back unfinished. Meanwhile the job waits for
+    the hand-back (held overnight with its lock if it comes late, §17.10); the hand-back ends it."""
+    return [{'go': {'kks': CP2}}, _hand('disconnect_dmm', 'dmm'), _hand('disconnect_hart', 'hart'),
+            {'wait': {'until': 'cpt2_clear', 'minutes': 1}}, _hand('close_cover'),
+            {'call': {'role': 'shift_sup', 'task': OPS_TAKE}}, {'wait': {'until': 'cpt2_handed_back'}}]
+
+
+def release_steps():
+    """The technician's lock off once the supervisor's is on, the tools back, the permit handed back unfinished."""
+    return [{'go': {'kks': CP2}}, {'unlock': {'work': '$', 'point': 0}}, {'say': 'handed_back', 'to': 'shift_sup'},
+            {'go': TOOLBOX}, {'tool': 'off'}, {'permit': {'work': '$', 'action': 'handback'}}]
+
+
+def reactions():
+    """(2026-11-29) A spare on the shelf while the job is handed back: the maintenance supervisor asks for a new
+    permit (appended after every earlier reaction)."""
+    return [{'on': {'value': 'cpt2_resume'}, 'roles': ['maint_sup'], 'task': RESUME}]
 
 
 def end_steps():
@@ -456,7 +490,25 @@ def tasks():
             dict({'id': SWAP, 'title': 'The spare in hand: take the old transmitter off and fit the new one',
                   'steps': swap_steps()}, **kw),
             {'id': SEEN, 'title': 'No spare to issue: one is on the work order already, or the failed one is replaced', 'priority': 2,
-             'work': w, 'steps': [{'work': 1, 'anim': 'write'}]}]
+             'work': w, 'steps': [{'work': 1, 'anim': 'write'}]},
+            # (2026-11-29, appended: no earlier index moves) the hand-back for a long wait, the shift supervisor's
+            # lock on it, the new permit asked for once a spare is on the shelf, and the supervisor's lock off once
+            # the technician's own is on again under the new permit (accepted: the job's own lock task, given when it
+            # is approved, came first)
+            dict({'id': HOLD, 'title': 'Waiting for parts: hand the job back, operations keep it isolated',
+                  'steps': hold_steps()}, **kw),
+            {'id': OPS_TAKE, 'title': 'Keep the transmitter isolated under your own lock while it waits for parts',
+             'priority': 2, 'work': w, 'steps': [{'go': {'kks': CP2}}, {'lock': {'work': '$', 'point': 0}},
+                                                 {'call': {'role': 'ic_tech', 'task': RELEASE}}]},
+            dict({'id': RELEASE, 'title': 'Operations\' lock is on: take yours off and hand the permit back',
+                  'priority': 2, 'steps': release_steps()}, **kw),
+            {'id': RESUME, 'title': 'The spare is in: ask for a new permit for the transmitter', 'priority': 2,
+             'work': w, 'steps': [{'go': {'kind': 'table', 'room': 'maint_office'}},
+                                  {'permit': {'work': '$', 'action': 'request'}, 'else': 4},
+                                  {'wait': {'permit': ['$', 'accepted']}},
+                                  {'call': {'role': 'shift_sup', 'task': OPS_FREE}}, {'work': 1}]},
+            {'id': OPS_FREE, 'title': 'The job has its permit again: take your lock off the transmitter',
+             'priority': 2, 'work': w, 'steps': [{'go': {'kks': CP2}}, {'unlock': {'work': '$', 'point': 0}}]}]
 
 
 TX_SEED, VAC_SEED = 6, 7     # (distinct from every other scenario's; 6 draws the blocked line)

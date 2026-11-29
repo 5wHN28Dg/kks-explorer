@@ -190,6 +190,50 @@ static func issue(e, item: Array, npc: bool) -> String:
 	return "done"
 
 
+## [return_part, part, qty, work, person] in step 1 (§2.24, 2026-11-29): a part issued against a work and not fitted
+## handed back over the counter; its event [n, "return_part", part, qty, work, person, result, [reasons]] at once.
+static func return_part(e, item: Array, npc: bool) -> String:
+	var part = item[1] if item.size() > 1 else null
+	var qty = item[2] if item.size() > 2 else null
+	var work = item[3] if item.size() > 3 else null
+	var person = item[4] if item.size() > 4 else null
+	var st = e._sr
+	if st == null or typeof(part) != TYPE_STRING or not st["ix"].has(part) or typeof(work) != TYPE_STRING \
+			or not e.m.work_ix.has(work):
+		e._ev(["return_part", part, qty, work, person, "unknown", []])
+		return "unknown"
+	var k: int = st["ix"][part]
+	var store: Dictionary = st["stores"][st["store_ix"][st["parts"][k]["store"]]]
+	var why := []
+	if e._authority(person, npc, ""):
+		why.append("authority")
+	var sm = e._sm
+	if sm != null and person != null:
+		var place: int = sm.pix[store["place"]]
+		if typeof(person) == TYPE_STRING and sm.person_ix.has(person) and e.sp_pos[sm.person_ix[person]] != place:
+			why.append("where")
+		if not store["self_service"] and not keeper_at(e, place):
+			why.append("storekeeper")
+	var held: Dictionary = e.sr_issued.get(work, {})
+	if not _qty_ok(qty):
+		why.append("qty")
+	elif float(qty) > float(held.get(part, 0)):
+		why.append("issued")
+	if not why.is_empty():
+		e._ev(["return_part", part, qty, work, person, "refused", why])
+		return "refused"
+	var q := int(qty)
+	held[part] -= q
+	if held[part] == 0:
+		held.erase(part)
+		if held.is_empty():
+			e.sr_issued.erase(work)
+	e.sr_stock[k] += q
+	_write(e, k)
+	e._ev(["return_part", part, qty, work, person, "done", []])
+	return "done"
+
+
 ## An NPC's order step without a qty (§2.23): up to the part's max, max - stock - due, when the input is made.
 static func order_qty(e, part: String) -> int:
 	var k: int = e._sr["ix"][part]

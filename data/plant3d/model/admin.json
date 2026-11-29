@@ -92,6 +92,8 @@
   ["cpt2_spare_shelf", {"cmp": ["pt_unit_a3_stock", ">=", 1]}],
   ["cpt2_wo_planned", {"cmp": ["wo_cond_p2_fix_wo", ">=", 2]}],
   ["cpt2_wo_live", {"cmp": ["wo_cond_p2_fix_wo", "<=", 4]}],
-  ["cpt2_wo_open", {"and": ["cpt2_wo_planned", "cpt2_wo_live"]}]
+  ["cpt2_wo_open", {"and": ["cpt2_wo_planned", "cpt2_wo_live"]}],
+  ["cpt2_handed_back", {"cmp": ["wo_cond_p2_fix_permit", ">=", 11]}],
+  ["cpt2_resume", {"and": ["cpt2_spare_shelf", "cpt2_handed_back"]}]
  ]
 }

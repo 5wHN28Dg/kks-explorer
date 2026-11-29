@@ -28,7 +28,7 @@ DISCIPLINES = ('mech', 'elec', 'inst', 'chem', 'civil')                         
 PERMIT_KINDS = ('general', 'electrical', 'hot', 'confined')
 # a permit's states (§15.3) and the actions that move it: the states each is taken in, and where it goes
 PERMIT_STATES = ('none', 'requested', 'approved', 'isolated', 'issued', 'accepted', 'done', 'returned', 'deisolated',
-                 'closed', 'cancelled')
+                 'closed', 'cancelled', 'handed_back')      # (handed_back: §15.3, the user's decision of 2026-11-29)
 LIFT_DWELL = 50     # steps a lift's cab stands at a landing it has served before it leaves for another call (§20.1)
 LIFT_AHEAD = 1.0    # metres: a call made while the cab travels is served on the way when its landing lies this far ahead
 NO_OWNER = object()      # a removal by authority that names no owner: the point's earliest lock (§15.1)
@@ -39,8 +39,9 @@ def same_person(a, b):
     return type(a) is type(b) and a == b
 
 
-PERMIT_ACTIONS = {'request': ((0, 9, 10), 1), 'approve': ((1,), 2), 'issue': ((3,), 4), 'accept': ((4,), 5),
-                  'done': ((5,), 6), 'return': ((6,), 7), 'close': ((8,), 9), 'cancel': ((1, 2, 3), 10)}
+PERMIT_ACTIONS = {'request': ((0, 9, 10, 11), 1), 'approve': ((1,), 2), 'issue': ((3,), 4), 'accept': ((4,), 5),
+                  'done': ((5,), 6), 'return': ((6,), 7), 'close': ((8,), 9), 'cancel': ((1, 2, 3), 10),
+                  'handback': ((4, 5), 11)}
 GROUPS = ('water', 'steam', 'air', 'gas', 'oil', 'chemicals', 'flue_gas')
 OP_DO = ('open', 'close', 'stop_travel', 'start', 'stop', 'close_breaker', 'open_breaker', 'set', 'reset',
          'acknowledge')
@@ -2428,6 +2429,10 @@ class Engine:
         """Parts drawn from the stores against a work (REALISM.md §2.23)."""
         self._q(('issue', part, qty, work, person), slot)
 
+    def return_part(self, part, qty, work, person=None, slot=None):
+        """A part issued against a work and not fitted handed back to the stores (REALISM.md §2.24)."""
+        self._q(('return_part', part, qty, work, person), slot)
+
     def order(self, part, qty, person=None, slot=None):
         """A purchase order for a part (REALISM.md §2.23)."""
         self._q(('order', part, qty, person), slot)
@@ -2667,12 +2672,14 @@ class Engine:
         why = []
         from ref.plant3d_staff import PERMIT_AUTH
         if self._authority(person, npc, PERMIT_AUTH[action],
-                           w['discipline'] if action in ('accept', 'done', 'return') else None,
-                           action in ('done', 'return'), work):
+                           w['discipline'] if action in ('accept', 'done', 'return', 'handback') else None,
+                           action in ('done', 'return', 'handback'), work):
             why.append('authority')
         if self.pstate[work] not in frm:
             why.append('state')
-        if action == 'request' and iso is not None and self.holder[iso] is not None:
+        # (a work handed back keeps its isolation, held under operations' locks, for its next permit: §15.3)
+        if action == 'request' and iso is not None and self.holder[iso] is not None \
+                and not (self.holder[iso] == work and self.pstate[work] == 11):
             why.append('iso_busy')
         if action == 'issue':
             from ref import plant3d_hse as HS      # REALISM.md §8.6: no issue without the work's JSA
@@ -2695,9 +2702,9 @@ class Engine:
             dones.append(work)
             from ref import plant3d_wo as WO      # an NPC's write-up in step 3 (REALISM.md §2.20)
             WO.note_done(self, work, person, npc)
-        elif action in ('cancel', 'close') and iso is not None and self.n_locked(iso) == 0:
+        elif action in ('cancel', 'close', 'handback') and iso is not None and self.n_locked(iso) == 0:
             self.holder[iso] = None
-        if action in ('cancel', 'close'):
+        if action in ('cancel', 'close', 'handback'):
             from ref import plant3d_hse as HS      # the JSA and the talk's attendance end with the permit (§8.6)
             HS.cleared(self, work)
         self.ev('permit', work, action, person, 'done', [])
@@ -2727,9 +2734,9 @@ class Engine:
         if kind == 'lock':
             ok = st in (2, 3) or bool(held)     # an added lock (a handover's) at any state that holds the isolation
         elif kind == 'unlock':
-            ok = st in (2, 3, 7, 10) or st in (4, 5, 6) and any(not same_person(x, person) for x in held)
+            ok = st in (2, 3, 7, 10, 11) or st in (4, 5, 6) and any(not same_person(x, person) for x in held)
         else:
-            ok = st in (2, 3, 4, 5, 6, 7, 10)
+            ok = st in (2, 3, 4, 5, 6, 7, 10, 11)
         if not ok or self.holder[iso] != work:
             why.append('state')
         if kind == 'lock':
@@ -2762,8 +2769,8 @@ class Engine:
         k = self.n_locked(iso)
         self.cur[self.ix[iso + '_locked']] = float(k)
         self.cur[self.ix[iso + '_complete']] = 1.0 if k == len(self.isos[iso]['points']) else 0.0
-        if kind != 'lock' and st == 10 and k == 0:
-            self.holder[iso] = None     # a cancelled work lets its isolation go with its last lock
+        if kind != 'lock' and st in (10, 11) and k == 0:
+            self.holder[iso] = None     # a cancelled or handed-back work lets its isolation go with its last lock
         self.ev(kind, work, point, person, 'done', [], *tail)
         return 'done'
 
@@ -2890,10 +2897,10 @@ class Engine:
                 r = WO.wo_input(self, item, npc)
                 if npc:
                     self._npc_result(item[3], r, k0)
-            elif kind in ('issue', 'order'):
-                from ref import plant3d_stores as SR    # the stores (REALISM.md §2.23)
+            elif kind in ('issue', 'order', 'return_part'):
+                from ref import plant3d_stores as SR    # the stores (REALISM.md §2.23, §2.24)
                 k0 = len(self.events)
-                r = (SR.issue if kind == 'issue' else SR.order)(self, item, npc)
+                r = {'issue': SR.issue, 'order': SR.order, 'return_part': SR.return_part}[kind](self, item, npc)
                 if npc:
                     self._npc_result(item[-1], r, k0)
             elif kind in ('board', 'alight') and npc and self.session and isinstance(item[2], str) \

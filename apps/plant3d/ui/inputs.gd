@@ -103,6 +103,11 @@ func issue(part: String, qty: int, work: String, person_id) -> int:
 	return send(["issue", part, qty, work, person_id])
 
 
+## A part issued against a work and not fitted handed back over the counter (REALISM.md §2.24).
+func return_part(part: String, qty: int, work: String, person_id) -> int:
+	return send(["return_part", part, qty, work, person_id])
+
+
 ## A purchase order for a part (REALISM.md §2.23).
 func order(part: String, qty: int, person_id) -> int:
 	return send(["order", part, qty, person_id])

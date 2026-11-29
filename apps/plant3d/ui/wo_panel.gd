@@ -455,11 +455,35 @@ func _form(e, w: Dictionary) -> void:
 	var pb := W.button("Open its permit", func(): ui.open_permits(wid))
 	pb.name = "to_permit"
 	body.add_child(pb)
-	if e._sr != null:           # its issued parts, and the counter (REALISM.md §2.23)
-		var held := StoresPanel.issued_words(e, wid)
-		var il := W.label("Parts issued: %s" % (held if held != "" else "none"), 17, W.DIM)
+	if e._sr != null:           # its parts, and the counter (REALISM.md §2.23, §2.24)
+		var ph := StoresPanel.parts_history(e, wid)
+		var held: String = ph[0]
+		var il := W.label("Parts issued, not yet fitted: %s" % (held if held != "" else "none"), 17, W.DIM)
 		il.name = "issued"
 		body.add_child(il)
+		for k in [[1, "fitted", "Fitted"], [2, "returned", "Returned to the stores"]]:
+			if ph[k[0]] != "":
+				var hl := W.label("%s: %s" % [k[2], ph[k[0]]], 17, W.DIM)
+				hl.name = k[1]
+				body.add_child(hl)
+		# at the counter, before the old part comes off: the plate read against the data sheet, and a part drawn by
+		# mistake handed back (2026-11-29)
+		for pid in (e.sr_issued.get(wid, {}) as Dictionary).keys():
+			var part := StoresPanel.part_of(e, pid)
+			var chk := StoresPanel.plate_check(e, wid, pid)
+			if chk != "":
+				var cb := W.button("Check the plate of %s against the data sheet" % part["number"], func():
+					ui.toast(chk, 8.0))
+				cb.name = "plate_" + pid
+				body.add_child(cb)
+			var n: int = int(e.sr_issued[wid][pid])
+			var rb := W.button("Return %d × %s to the stores" % [n, part["number"]], func():
+				if not ui.stores.at_counter():
+					ui.toast("Return it at the store counter: the storekeeper takes it back")
+					return
+				ui.inputs.return_part(pid, n, wid, ui.me()))
+			rb.name = "return_" + pid
+			body.add_child(rb)
 		var cr := StoresPanel.copy_row(ui, StoresPanel.issued_numbers(e, wid), "copy_issued_")   # (C1)
 		if cr != null:
 			body.add_child(cr)

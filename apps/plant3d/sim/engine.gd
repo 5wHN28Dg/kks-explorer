@@ -44,8 +44,9 @@ enum {K_GE, K_GT, K_LE, K_LT, K_OF, K_PRODUCT, K_AND, K_SUM, K_NOT, K_DIFF, K_MA
 		K_HOLD, K_LAG, K_INTEGRATE, K_RAMP, K_TIMER, K_LATCH, K_DELAY, K_WRAP, K_WEAR, K_COUNT}
 const FIRST_STATEFUL := K_LAG
 # a permit's actions (§15.3): the states each is taken in, and where it goes
-const PERMIT_ACTIONS := {"request": [[0, 9, 10], 1], "approve": [[1], 2], "issue": [[3], 4], "accept": [[4], 5],
-		"done": [[5], 6], "return": [[6], 7], "close": [[8], 9], "cancel": [[1, 2, 3], 10]}
+const PERMIT_ACTIONS := {"request": [[0, 9, 10, 11], 1], "approve": [[1], 2], "issue": [[3], 4], "accept": [[4], 5],
+		"done": [[5], 6], "return": [[6], 7], "close": [[8], 9], "cancel": [[1, 2, 3], 10],
+		"handback": [[4, 5], 11]}     # (handback: §15.3, the user's decision of 2026-11-29)
 
 var m                               # PlantModel
 var sc: Dictionary                  # the scenario
@@ -862,6 +863,11 @@ func issue(part, qty, work, person = null, slot = null) -> void:
 	_q(["issue", part, qty, work, person], slot)
 
 
+## A part issued against a work and not fitted handed back to the stores (REALISM.md §2.24).
+func return_part(part, qty, work, person = null, slot = null) -> void:
+	_q(["return_part", part, qty, work, person], slot)
+
+
 ## A purchase order for a part (REALISM.md §2.23).
 func order(part, qty, person = null, slot = null) -> void:
 	_q(["order", part, qty, person], slot)
@@ -1070,6 +1076,8 @@ func apply_input(item: Array) -> void:
 			issue(item[2], item[3], item[4], item[5], slot)
 		"order":
 			order(item[2], item[3], item[4], slot)
+		"return_part":
+			return_part(item[2], item[3], item[4], item[5], slot)
 		"role", "arrive", "leave", "pick", "get_on", "audio", "phone":
 			_q([item[1], item[2]], slot)
 		"drive":
@@ -1289,13 +1297,14 @@ func _permit(work, action, person, dones: Array, npc := false) -> String:
 	var iso: int = _wk[wi][1]
 	var spec: Array = PERMIT_ACTIONS[action]
 	var why := []
-	var acc_action: bool = action == "accept" or action == "done" or action == "return"
+	var acc_action: bool = action == "accept" or action == "done" or action == "return" or action == "handback"
 	if _authority(person, npc, Staff.PERMIT_AUTH[action], m.works[wi]["discipline"] if acc_action else null,
-			action == "done" or action == "return", work):
+			action == "done" or action == "return" or action == "handback", work):
 		why.append("authority")
 	if not spec[0].has(pstate[wi]):
 		why.append("state")
-	if action == "request" and iso != -1 and holder[iso] != -1:
+	# (a work handed back keeps its isolation, held under operations' locks, for its next permit: §15.3)
+	if action == "request" and iso != -1 and holder[iso] != -1 and not (holder[iso] == wi and pstate[wi] == 11):
 		why.append("iso_busy")
 	if action == "issue" and Hse.issue_refused(self, wi):     # REALISM.md §8.6: no issue without the work's JSA
 		why.append("jsa")
@@ -1315,9 +1324,9 @@ func _permit(work, action, person, dones: Array, npc := false) -> String:
 	elif action == "done":
 		dones.append(wi)
 		WorkOrders.note_done(self, work, person, npc)     # an NPC's write-up in step 3 (REALISM.md §2.20)
-	elif (action == "cancel" or action == "close") and iso != -1 and _n_locked(iso) == 0:
+	elif (action == "cancel" or action == "close" or action == "handback") and iso != -1 and _n_locked(iso) == 0:
 		holder[iso] = -1
-	if action == "cancel" or action == "close":     # the JSA and the talk's attendance end with the permit (§8.6)
+	if action == "cancel" or action == "close" or action == "handback":     # the JSA and the talk's attendance end with the permit (§8.6)
 		Hse.cleared(self, work)
 	_ev(["permit", work, action, person, "done", []])
 	return "done"
@@ -1430,14 +1439,14 @@ func _lock(kind: String, work, point, person, vals: PackedFloat64Array, npc := f
 	if kind == "lock":
 		ok = st == 2 or st == 3 or not held.is_empty()   # an added lock (a handover's) at any state that holds it
 	elif kind == "unlock":
-		ok = st == 2 or st == 3 or st == 7 or st == 10
+		ok = st == 2 or st == 3 or st == 7 or st == 10 or st == 11
 		if not ok and (st == 4 or st == 5 or st == 6):
 			for x in held:
 				if not _same_person(x, person):
 					ok = true           # a lock of another person stays (a handover's second half)
 					break
 	else:
-		ok = (st >= 2 and st <= 7) or st == 10
+		ok = (st >= 2 and st <= 7) or st == 10 or st == 11
 	if not ok or holder[k] != wi:
 		why.append("state")
 	if kind == "lock":
@@ -1477,8 +1486,8 @@ func _lock(kind: String, work, point, person, vals: PackedFloat64Array, npc := f
 	var c := _n_locked(k)
 	cur[_iso[k][2]] = float(c)
 	cur[_iso[k][3]] = 1.0 if c == _iso[k][1].size() else 0.0
-	if kind != "lock" and st == 10 and c == 0:
-		holder[k] = -1      # a cancelled work lets its isolation go with its last lock
+	if kind != "lock" and (st == 10 or st == 11) and c == 0:
+		holder[k] = -1      # a cancelled or handed-back work lets its isolation go with its last lock
 	_ev([kind, work, point, person, "done", []] + tail)
 	return "done"
 
@@ -2001,9 +2010,10 @@ func _step() -> void:
 			if npc:
 				_npc_result(item[3], r, k0)
 			continue
-		if kind == "issue" or kind == "order":     # the stores (REALISM.md §2.23)
+		if kind == "issue" or kind == "order" or kind == "return_part":     # the stores (REALISM.md §2.23, §2.24)
 			var k0 := events.size()
-			var r := Stores.issue(self, item, npc) if kind == "issue" else Stores.order(self, item, npc)
+			var r := Stores.issue(self, item, npc) if kind == "issue" else (Stores.order(self, item, npc)
+					if kind == "order" else Stores.return_part(self, item, npc))
 			if npc:
 				_npc_result(item[item.size() - 1], r, k0)
 			continue

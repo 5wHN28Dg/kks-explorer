@@ -90,7 +90,7 @@ HSE_JOBS = [
     ('running_checks', 'Readings and grease on a running machine', ['rotating', 'hot_surface', 'noise', 'slips']),
     ('valve_packing', 'A valve\'s stem packing renewed', ['stored_pressure', 'valve_stroke', 'manual', 'pinch',
                                                           'slips']),
-    ('probe_check', 'A turbine vibration probe\'s gap and wiring checked', ['process_trip', 'elec_shock',
+    ('probe_check', 'A turbine vibration probe\'s gap and wiring checked', ['process_trip', 'live_loop',
                                                                             'hot_surface', 'noise']),
     ('alarm_change', 'An alarm limit changed in the control system', ['process_trip']),
 ]
@@ -500,7 +500,8 @@ def tasks():
                  [{'discuss': d['id']}], interruptible=False)
 
     def ask(work, last):
-        return [{'permit': {'work': work, 'action': 'request'}, 'else': last}]
+        # (the work order raised: its planning asks for the permit, train_staff's plan_wo)
+        return [{'wo': {'work': work, 'action': 'notify'}, 'else': last}]
 
     def outcome(tid, title, steps):
         """An agreement's outcome: it runs in place of the rest of the lead's task, for the lead's role alone."""

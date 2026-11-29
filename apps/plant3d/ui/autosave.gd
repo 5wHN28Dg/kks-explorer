@@ -709,7 +709,7 @@ static func _engine_contents(fresh, d: Dictionary) -> String:
 	# permits and isolations (PLANT3D §15): states, holders and locks the engine indexes with, and that agree
 	if d.has("pstate"):
 		for s in d["pstate"]:
-			if s < 0 or s > 10:
+			if s < 0 or s > 11:
 				return "a permit in a state that doesn't exist"
 	if d.has("holder"):
 		for h in d["holder"]:

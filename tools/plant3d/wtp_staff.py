@@ -346,10 +346,10 @@ def tasks(models):
     reacts.append({'on': {'value': 'dm_l'}, 'roles': ['ccr_op'], 'task': 'call_wtp_demin'})
     # the WTP's works: the WTP operator asks for the permit of a fault's work; the week's calibrations by the I&C
     # maintenance supervisor (train_staff's plan_ tasks); the equipment taken out of service for its isolation
-    task('request_permit_wtp', 'Ask for a permit for the fault\'s work', [
-        DESK, {'permit': {'work': '$', 'action': 'request'}}, say('request', 'shift_sup')], priority=2)
+    task('notify_fault_wtp', 'Raise the work order for the fault\'s work', [
+        DESK, {'wo': {'work': '$', 'action': 'notify'}}], priority=2)
     # (one reaction for all of them, the work that repairs each: PLANT3D §16.7, milestone AG2)
-    reacts.append({'on': {'fault': list(FAULT_WORK)}, 'roles': ['wtp_op'], 'task': 'request_permit_wtp', 'work': '$'})
+    reacts.append({'on': {'fault': list(FAULT_WORK)}, 'roles': ['wtp_op'], 'task': 'notify_fault_wtp', 'work': '$'})
     return T, reacts
 
 

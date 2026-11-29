@@ -359,6 +359,55 @@ static func copy_row(u, numbers: Array, prefix := "copy_") -> HFlowContainer:
 	return row
 
 
+## The parts a work order has had, in words (REALISM.md §2.24): issued and not yet fitted (the ledger), fitted and
+## returned to the stores (from the run's events: an issue adds, a return takes off, the rest of what was drawn and is
+## no longer held went into the plant). [held words, fitted words, returned words], each "" for none.
+static func parts_history(e, wid: String) -> Array:
+	var drawn := {}
+	var back := {}
+	for ev in e.events:
+		if ev.size() > 6 and ev[6] == "done" and String(ev[4]) == wid:
+			if ev[1] == "issue":
+				drawn[ev[2]] = int(drawn.get(ev[2], 0)) + int(ev[3])
+			elif ev[1] == "return_part":
+				back[ev[2]] = int(back.get(ev[2], 0)) + int(ev[3])
+	var held: Dictionary = e.sr_issued.get(wid, {}) if e._sr != null else {}
+	var fit := PackedStringArray()
+	var ret := PackedStringArray()
+	for p in e._sr["parts"]:
+		var pid: String = p["id"]
+		var f: int = int(drawn.get(pid, 0)) - int(back.get(pid, 0)) - int(held.get(pid, 0))
+		if f > 0:
+			fit.append("%d × %s %s" % [f, p["number"], p["title"]])
+		if int(back.get(pid, 0)) > 0:
+			ret.append("%d × %s %s" % [int(back[pid]), p["number"], p["title"]])
+	return [issued_words(e, wid), "; ".join(fit), "; ".join(ret)]
+
+
+## The plate of a part a work holds read against the data sheet at the counter (REALISM.md §2.24, 2026-11-29: before
+## the old part comes off): for each fitting on the work's code that needs a part, whether this one is it, or the
+## look-alike's sentence. "" when no fitting on the code needs a part.
+static func plate_check(e, wid: String, pid: String) -> String:
+	var wi: int = e.m.work_ix.get(wid, -1)
+	if wi == -1 or e._sr == null:
+		return ""
+	var code: String = e.m.works[wi]["kks"]
+	var sr = e._sr
+	var p := part_of(e, pid)
+	for x in e.m.hands:
+		if String(x.get("kks", "")) != code or not x.has("part"):
+			continue
+		var need := part_of(e, String(x["part"]))
+		if x["part"] == pid:
+			return "The plate of %s reads as the data sheet asks: %s. It fits." % [p["number"], need["title"]]
+		if (sr["looked_by"].get(x["part"], []) as Array).has(pid):
+			var s: String = sr["differs"].get(String(x["part"]) + "|" + pid, sr["differs"].get(pid + "|" + String(x["part"]), ""))
+			return "%s is not %s%s. Return it and draw %s." % [p["number"], need["number"],
+					(": " + s) if s != "" else "", need["number"]]
+		return "%s is not the part this job fits (%s, %s)." % [p["number"], need["number"], need["title"]]
+	return ""
+
+
 ## The numbers of the parts a work holds (its issued parts), in the file's order.
 static func issued_numbers(e, wid: String) -> Array:
 	var out: Array = []
@@ -426,10 +475,17 @@ static func event_text(e, ev: Array, past := false) -> String:
 		return "Delivered: %d × %s %s (%s)" % [int(ev[4]), dp.get("number", ""), dp.get("title", str(ev[3])), ev[2]]
 	var p := part_of(e, str(ev[2]))
 	var name: String = ("%s %s" % [p["number"], p["title"]]) if not p.is_empty() else str(ev[2])
-	var res: String = ev[6] if ev[1] == "issue" else ev[5]
-	var why: Array = ev[7] if ev[1] == "issue" else ev[6]
+	var res: String = ev[6] if ev[1] == "issue" or ev[1] == "return_part" else ev[5]
+	var why: Array = ev[7] if ev[1] == "issue" or ev[1] == "return_part" else ev[6]
 	if res == "unknown":
 		return "Not a part or work order of this plant"
+	if ev[1] == "return_part":     # [n, "return_part", part, qty, work, person, result, reasons] (§2.24)
+		if res == "done":
+			return "Returned to the stores: %s × %s from %s" % [str(ev[3]), name, _work_words(e, str(ev[4]))]
+		var rs := PackedStringArray()
+		for r in why:
+			rs.append("the work order doesn't hold that many of it" if r == "issued" else ISSUE_WHY.get(r, r))
+		return "Return of %s refused: %s" % [name, "; ".join(rs)]
 	if ev[1] == "issue":
 		if res == "done":
 			return "Issued: %s × %s against %s" % [str(ev[3]), name, _work_words(e, str(ev[4]))]

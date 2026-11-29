@@ -28,7 +28,8 @@
   {"id": "no_ignition", "title": "No hot work or other ignition near; tins kept closed", "source": "HSG250"},
   {"id": "housekeeping", "title": "Spills cleaned up at once; walkways kept clear", "source": "INDG163"},
   {"id": "inform_ccr", "title": "Control room told before and after; the instrument's trips and alarms checked with them", "source": "HSG250"},
-  {"id": "lift_secured", "title": "Cab and counterweight secured; brake held before work in the shaft", "source": "OSHA3071"}
+  {"id": "lift_secured", "title": "Cab and counterweight secured; brake held before work in the shaft", "source": "OSHA3071"},
+  {"id": "loop_drawing", "title": "Loop drawing at hand: meters only on the terminals it shows (mA at the test terminals); one wire lifted at a time, taped", "source": "IEC62382"}
  ],
  "hazards": [
   {"id": "elec_shock", "title": "Electric shock from a live conductor", "controls": ["loto", "test_dead", "insulated_tools"], "source": "OSHA3071"},
@@ -54,7 +55,8 @@
   {"id": "fumes", "title": "Paint solvent fumes", "controls": ["respirator"], "source": "OSHA3071"},
   {"id": "flammable", "title": "Paint and solvent catching fire", "controls": ["no_ignition"], "source": "HSG250"},
   {"id": "process_trip", "title": "A trip or a false signal while the instrument is out of service", "controls": ["inform_ccr"], "source": "HSG250"},
-  {"id": "lift_moves", "title": "The lift's cab or counterweight moving", "controls": ["lift_secured", "loto"], "source": "OSHA3071"}
+  {"id": "lift_moves", "title": "The lift's cab or counterweight moving", "controls": ["lift_secured", "loto"], "source": "OSHA3071"},
+  {"id": "live_loop", "title": "A short or an earth on the live 4–20 mA loop: a false signal, a blown loop fuse or a trip", "controls": ["loop_drawing", "inform_ccr"], "source": "HSG85"}
  ],
  "jobs": [
   {"id": "elec_motor", "title": "A motor's windings and terminals checked", "hazards": ["elec_shock", "arc_flash", "rotating", "noise"]},
@@ -66,9 +68,9 @@
   {"id": "limit_switch", "title": "A valve's limit switch replaced", "hazards": ["elec_shock", "valve_stroke", "process_trip", "noise"]},
   {"id": "fan_gearbox", "title": "A cooling tower fan's gear reducer overhauled", "hazards": ["height", "windmilling", "lifting", "dropped", "manual", "slips"]},
   {"id": "fan_service", "title": "A cooling tower fan's bearings serviced", "hazards": ["height", "windmilling", "dropped", "hot_surface", "slips"]},
-  {"id": "transmitter", "title": "A pressure transmitter calibrated or put right", "hazards": ["process_trip", "stored_pressure", "elec_shock", "noise"]},
+  {"id": "transmitter", "title": "A pressure transmitter calibrated or put right", "hazards": ["process_trip", "stored_pressure", "live_loop", "noise"]},
   {"id": "level_thaw", "title": "A frozen impulse line thawed and heat tracing fitted", "hazards": ["process_trip", "stored_pressure", "elec_shock", "slips"]},
-  {"id": "vib_transmitter", "title": "A fan's vibration transmitter checked or replaced", "hazards": ["height", "windmilling", "process_trip", "elec_shock"]},
+  {"id": "vib_transmitter", "title": "A fan's vibration transmitter checked or replaced", "hazards": ["height", "windmilling", "process_trip", "live_loop"]},
   {"id": "gt_filters", "title": "The gas turbine's intake filter cartridges replaced", "hazards": ["height", "dust", "dropped", "manual"]},
   {"id": "lift_drive", "title": "The service lift's drive repaired", "hazards": ["lift_moves", "elec_shock", "height", "pinch"]},
   {"id": "wtp_resin", "title": "A mixed bed's underdrain repaired and resin topped up", "hazards": ["confined", "chemicals", "manual", "slips"]},
@@ -79,7 +81,7 @@
   {"id": "painting", "title": "Pipework painted by running plant", "hazards": ["fumes", "flammable", "noise", "debris"]},
   {"id": "running_checks", "title": "Readings and grease on a running machine", "hazards": ["rotating", "hot_surface", "noise", "slips"]},
   {"id": "valve_packing", "title": "A valve's stem packing renewed", "hazards": ["stored_pressure", "valve_stroke", "manual", "pinch", "slips"]},
-  {"id": "probe_check", "title": "A turbine vibration probe's gap and wiring checked", "hazards": ["process_trip", "elec_shock", "hot_surface", "noise"]},
+  {"id": "probe_check", "title": "A turbine vibration probe's gap and wiring checked", "hazards": ["process_trip", "live_loop", "hot_surface", "noise"]},
   {"id": "alarm_change", "title": "An alarm limit changed in the control system", "hazards": ["process_trip"]}
  ]
 }

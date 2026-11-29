@@ -240,6 +240,9 @@ MESSAGES = {
     # milestone WM2 (REALISM.md §2.24): the transmitter's replacement waiting for its spare
     'held_for_parts': 'Job held for parts: no spare transmitter issued against the work order yet, the old one stays in '
                       'until it is',
+    # (2026-11-29: the long wait for parts handed back, the user's decision)
+    'handed_back': 'Job handed back for parts: your lock keeps the transmitter isolated and its channel inhibited '
+                   'until the spare comes',
 }
 
 
@@ -359,7 +362,8 @@ def roles():
                 'ppe': field_ppe if ppe is None else ppe, 'routine': routine, 'play': play}
     return [
         role('shift_sup', 'Shift supervisor', 'ops', ['operate_screen', 'request', 'approve', 'issue', 'lock_process',
-                                                       'remove_lock', 'stop_work', 'plan_work', 'close_work'],
+                                                       'remove_lock', 'stop_work', 'plan_work', 'close_work',
+                                                       'lock_instrument'],     # (2026-11-29: a job handed back)
              'sup_shift', True, 'coverall_ops_white'),
         dict(role('ccr_op', 'Control room operator', 'ops', ['operate_screen', 'request', 'lock_process'],
                   'ccr_shift', True, 'coverall_ops', ['helmet', 'boots']),
@@ -421,7 +425,7 @@ def people():
         out.append({'id': f'ic{i}', 'role': 'ic_tech', 'roster': 'day', 'call': f'I&C technician {i}'})
     for k, name in (('mech', 'mechanical'), ('elec', 'electrical'), ('ic', 'I&C')):
         out.append({'id': f'ms_{k}', 'role': 'maint_sup', 'roster': 'day', 'call': f'Maintenance super, {name}',
-                    'routine': f'ms_{k}'})
+                    'routine': f'ms_{k}', 'discipline': {'ic': 'inst'}.get(k, k)})
     for i in (1, 2):
         out.append({'id': f'hse{i}', 'role': 'hse_officer', 'roster': 'day', 'call': f'Safety {i}',
                     'routine': f'hse_days{i}'})
@@ -546,8 +550,10 @@ def tasks(models):
     # from the week's list), approved and issued by the shift supervisor, isolated by the people whose kind of point
     # it is, given to a technician of the work's discipline by a maintenance supervisor, accepted, worked and handed
     # back, de-isolated (each lock removed by its owner), closed
-    task('request_permit', 'Ask for a permit for the fault\'s work', [
-        {'go': 'cr_sup'}, {'permit': {'work': '$', 'action': 'request'}}], priority=2)
+    # (the fault's work order raised: the maintenance supervisor plans it and asks for its permit, plan_wo below, so a
+    # permit is never asked for before its work order is planned: REALISM.md §2.21's fix of 2026-11-29)
+    task('notify_fault', 'Raise the work order for the fault\'s work', [
+        {'go': 'cr_sup'}, {'wo': {'work': '$', 'action': 'notify'}}], priority=2)
     task('approve_permit', 'Approve the permit', [{'go': 'cr_sup'}, {'permit': {'work': '$', 'action': 'approve'}}],
          priority=2)
     task('issue_permit', 'Issue the permit', [{'go': 'cr_sup'}, {'permit': {'work': '$', 'action': 'issue'}},
@@ -565,8 +571,8 @@ def tasks(models):
     for k, items in WEEK_LIST.items():
         for w, _ in items:
             title = next(x['title'] for x in works if x['id'] == w)
-            task(f'plan_{w[3:]}', f'The week\'s list: ask for the permit of "{title}"', [
-                ms_desk, {'permit': {'work': w, 'action': 'request'}, 'else': 2}, {'work': 1}])
+            task(f'plan_{w[3:]}', f'The week\'s list: raise the work order for "{title}"', [
+                ms_desk, {'wo': {'work': w, 'action': 'notify'}, 'else': 2}, {'work': 1}])
     # each work names its isolate, deisolate and assign tasks (works_tasks): one reaction per permit state gives them
     # for every work (PLANT3D §16.7, milestone AG2)
     ageing_works = set(train_ageing.fault_work().values())
@@ -637,9 +643,9 @@ def tasks(models):
     # the contractors (S2, STAFF.md §1, §4): their permits hosted by the mechanical maintenance supervisor, accepted
     # by their own supervisor, who sets a team of four on; each contractor may take the work's shortcut, 1 in 12, an
     # unsafe act until the safety walk finds it; handed back at 15:00
-    task('host_contractors', 'Host the contractors: ask for their permits',
-         [ms_desk] + [{'permit': {'work': w, 'action': 'request'}, 'else': 2 + k} for k, w in enumerate(CONTRACT)]
-         + [{'say': 'request', 'to': 'shift_sup'}])
+    task('host_contractors', 'Host the contractors: raise their work orders',
+         [ms_desk] + [{'wo': {'work': w, 'action': 'notify'}, 'else': 2 + k} for k, w in enumerate(CONTRACT)]
+         + [{'work': 1}])
     task('permit_check', 'A look at the contractors\' work sites', [
         s for w in CONTRACT for s in ({'go': {'kks': next(x['kks'] for x in works if x['id'] == w)}},
                                       {'work': 5, 'anim': 'inspect'})])
@@ -724,7 +730,7 @@ def reactions(model_reacts):
            {'on': {'unsafe': '*'}, 'roles': ['hse_officer'], 'task': 'stop_unsafe', 'seen': True}]
     # a fault that makes a corrective work: the supervisor asks for the permit of the work that repairs it (one
     # reaction for every such fault, PLANT3D §16.7, milestone AG2)
-    out.append({'on': {'fault': list(FAULT_WORK)}, 'roles': ['shift_sup'], 'task': 'request_permit', 'work': '$'})
+    out.append({'on': {'fault': list(FAULT_WORK)}, 'roles': ['shift_sup'], 'task': 'notify_fault', 'work': '$'})
     return out + model_reacts
 
 
@@ -777,7 +783,7 @@ def staff(models, layout):
             'tasks': T + camp_staff.tasks() + AUDIO_TASKS + WO_TASKS + train_discussions.tasks() + train_stores.tasks()
             + train_hands.tasks(),      # (WM2: the transmitter's replacement, REALISM.md §2.24)
             'reactions': reactions(model_reacts) + AUDIO_REACTIONS + WO_REACTIONS + train_discussions.reactions()
-            + train_stores.reactions(),
+            + train_stores.reactions() + train_hands.reactions(),
             'vehicles': camp_staff.vehicles(),
             'messages': MESSAGES, 'put_right': {'ppe': 'put_on_ppe', 'permit': 'ask_permit',
                                                 'unsafe': 'leave_shortcut', 'audio': 'music_off',

@@ -9,19 +9,22 @@ extends RefCounted
 const W = preload("res://ui/widgets.gd")
 
 const STATE_WORDS := ["No permit", "Requested", "Approved", "Isolated", "Issued", "Accepted: work may start",
-		"Work done", "Returned", "De-isolated", "Closed", "Cancelled"]
+		"Work done", "Returned", "De-isolated", "Closed", "Cancelled",
+		"Handed back unfinished: kept isolated by operations until the parts come"]
 const SHORT := ["", "REQUESTED", "APPROVED", "ISOLATED", "ISSUED", "ACCEPTED", "DONE", "RETURNED", "DE-ISOLATED",
-		"CLOSED", "CANCELLED"]
+		"CLOSED", "CANCELLED", "HANDED BACK"]
 # the actions in the order the form offers them, each with the states it is taken in (§15.3)
-const ACTIONS := [["request", [0, 9, 10]], ["approve", [1]], ["issue", [3]], ["accept", [4]], ["done", [5]],
-		["return", [6]], ["close", [8]], ["cancel", [1, 2, 3]]]
+const ACTIONS := [["request", [0, 9, 10, 11]], ["approve", [1]], ["issue", [3]], ["accept", [4]], ["done", [5]],
+		["return", [6]], ["close", [8]], ["cancel", [1, 2, 3]], ["handback", [4, 5]]]
 const ACTIONS_TO := {"request": 1, "approve": 2, "issue": 4, "accept": 5, "done": 6, "return": 7, "close": 9,
-		"cancel": 10}
+		"cancel": 10, "handback": 11}
 const ACTION_WORDS := {"request": "Request the permit", "approve": "Approve", "issue": "Issue the permit",
 		"accept": "Accept the permit", "done": "Work done", "return": "Hand the permit back",
-		"close": "Close the permit", "cancel": "Cancel the permit", "auto": "Moved by itself"}
+		"close": "Close the permit", "cancel": "Cancel the permit",
+		"handback": "Hand it back unfinished (waiting for parts)", "auto": "Moved by itself"}
 const DONE_WORDS := {"request": "requested", "approve": "approved", "issue": "issued", "accept": "accepted",
-		"done": "work done", "return": "handed back", "close": "closed", "cancel": "cancelled"}
+		"done": "work done", "return": "handed back", "close": "closed", "cancel": "cancelled",
+		"handback": "handed back unfinished"}
 const DISCIPLINES := {"mech": "mechanical", "elec": "electrical", "inst": "instrument (I&C)", "chem": "chemistry",
 		"civil": "civil"}
 const PERMIT_KINDS := {"general": "General permit to work", "electrical": "Electrical permit to work",
