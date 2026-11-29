@@ -261,7 +261,7 @@ class WebOffline(unittest.TestCase):
             page.goto(self.base + '/?kks=' + A)
             page.wait_for_function("k => typeof selTag !== 'undefined' && selTag && full(selTag) === k", arg=A, timeout=30000)
             self.assertEqual(page.evaluate("K.outbox.map(i => i.kind).sort()"), ['equipment', 'equipment', 'equipment', 'photo'])
-            expect(page.locator('#syncStatus')).to_contain_text('4 queued')
+            expect(page.locator('#syncStatus')).to_contain_text('4 changes waiting to be sent')
             expect(page.locator('#pendingSec')).to_contain_text('queued offline')
             # nothing the pages asked for was missing offline (the server's own API can't answer, of course). A load the
             # page cancelled itself (the photo file above, once its decoded copy is shown) is no failure, but what it
@@ -278,7 +278,7 @@ class WebOffline(unittest.TestCase):
             page.clock.set_fixed_time(now + datetime.timedelta(days=29, hours=12))
             errors.leave(); page.reload()
             page.wait_for_function(SHEET_SHOWN, timeout=30000)
-            expect(page.locator('#syncStatus')).to_contain_text('Offline · 0 days left · 4 queued')
+            expect(page.locator('#syncStatus')).to_contain_text('Offline · 4 changes waiting to be sent · 0 days left')
             page.clock.set_fixed_time(now + datetime.timedelta(days=31))
             errors.leave(); page.reload()
             expect(page.locator('#kov .box')).to_contain_text('Offline access on this device expired (it lasts 30 days after the last sign-in check)', timeout=15000)

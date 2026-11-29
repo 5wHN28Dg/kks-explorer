@@ -1,13 +1,16 @@
 ## The offline state and the changes waiting to be sent (#372; PROTOCOL-v2 §15c), the same words on every client:
-## the desktop apps use these; Android (ui/Status.kt) and the tests (tests/test_sync_words.py) hold the same sentences.
+## the desktop apps use these; Android (ui/Status.kt), the web (common.js K.syncWords) and the tests
+## (tests/test_sync_words.py, tests/test_syncwords.nim) hold the same sentences.
 
 import std/[os, strutils]
 import kks/json
 
 const
   OfflineAfter* = 300          ## s without a successful sync with any device before a device says it is offline
-  UxOn*: seq[string] = @[]     ## switched changes a release has turned on (the UI and UX policy's 8.5)
+  UxOn*: seq[string] = @["offline-state"]   ## switched changes a release has turned on (the UI and UX policy's 8.5)
   OfflineWord* = "Offline"
+  OnlineWord* = "Online"
+  LookingWord* = "Looking for the plant's devices…"   ## before the first sync round has finished
   OfflineHelp* = "Changes are kept on this device and sent when it reaches another device of the plant."
   WaitingShownAfter* = 15_000  ## ms a change waits while online before it is shown (each edit is sent within seconds)
 
@@ -36,6 +39,34 @@ proc isOffline*(snap: JNode, nowS: int64): bool =
   let last = snap.get("last_ok")
   let after = try: parseInt(getEnv("KKS_OFFLINE_AFTER", $OfflineAfter)) except ValueError: OfflineAfter   # (tests)
   last == nil or last.kind != jInt or nowS - last.i >= after
+
+proc stateWord*(snap: JNode, nowS: int64): string =
+  ## the state, in the same word on every client: looking (before the first round has finished), offline or online
+  let rounds = snap.get("rounds")
+  if rounds == nil or rounds.kind != jBool or not rounds.b: LookingWord
+  elif isOffline(snap, nowS): OfflineWord
+  else: OnlineWord
+
+proc stateLine*(state, waiting: string): string =
+  ## "Offline · 3 changes waiting to be sent", or the state alone when nothing is shown waiting; while still looking,
+  ## no count (as on Android, whose line keeps one height: the count follows within the first round)
+  if waiting.len == 0 or state == LookingWord: state else: state & " · " & waiting
+
+proc bannerWords*(state, waiting: string): string =
+  ## GNOME's banner: offline always; online, the count once it is shown; nothing while still looking (the subtitle says
+  ## so) or with nothing waiting
+  if state == OfflineWord or (waiting.len > 0 and state != LookingWord): stateLine(state, waiting) else: ""
+
+proc statusHead*(state, waiting: string, syncing: bool, lastSync: string): tuple[text: string, final: bool] =
+  ## Windows' status line up to its internet part: "Online · Last sync 10:30", "Offline · 3 changes … · Syncing…"
+  ## (`final`: nothing follows); still looking, the state alone with the last sync, never "Syncing…" or "Not synced
+  ## yet" as well. `state` "" (switched off): the line as before, "Syncing…", "Last sync 10:30", "Not synced yet".
+  let head = if state.len == 0: "" else: stateLine(state, waiting) & " · "
+  let looking = state == LookingWord
+  if syncing and not looking: return (head & "Syncing…", true)
+  if lastSync.len > 0: (head & "Last sync " & lastSync, false)
+  elif looking: (LookingWord, false)
+  else: (head & "Not synced yet", false)
 
 proc shownWaiting*(snap: JNode, offline: bool, since: var int64, nowMs: int64): int64 =
   ## the changes to show: all of them offline; online only once they have waited WaitingShownAfter (so an edit sent

@@ -221,13 +221,45 @@ class Sinks(unittest.TestCase):
             self.assertIn(f'(finding devices: {EVIL}).', pg.text_content('#kov .list p'))
         self.each(run)
 
+    def test_sync_words(self):
+        """#487: switched on (offline-state, the apps' switch), the status line says the apps' words, the count right
+        after the state ("Offline · 3 changes waiting to be sent"; a refused change waits for the person, not to be
+        sent); ?ux=offline-state switches it on; switched off, the line is as before"""
+        def run(pg):
+            # (the switched-off path, still there until the switch is removed: K.UX_ON emptied, as before the release)
+            js = """(ux) => { localStorage.setItem('kks-ux', ux); if (!ux) K.UX_ON = []; K.cfg = {}; K.converting = null;
+              const q = n => Array.from({length: n}, () => ({kind: 'equipment'}));
+              const say = (online, outbox, o = {}) => { K.online = online; K.outbox = outbox; K.reauth = !!o.reauth;
+                K.lease = o.days ? Date.now() + o.days * 864e5 : null; K.renderStatus(); return document.getElementById('syncStatus').textContent };
+              return [say(false, q(3)), say(false, [...q(2), {kind: 'photo', refused: 'x'}]), say(true, q(1)), say(true, []),
+                      say(true, q(1834), {reauth: true}), say(false, []), say(false, q(1), {days: 2.5})] }"""
+            self.assertEqual(pg.evaluate(js, 'offline-state'), [
+                '● Offline · 3 changes waiting to be sent', '● Offline · 2 changes waiting to be sent · 1 refused',
+                '● Online · 1 change waiting to be sent', '● Online', '● Sign in again · 1,834 changes waiting to be sent',
+                '● Offline', '● Offline · 1 change waiting to be sent · 2 days left'])
+            self.assertEqual(pg.evaluate(js, ''), [
+                '● Offline · 3 queued', '● Offline · 3 queued · 1 refused', '● Online · 1 queued', '● Online',
+                '● Sign in again · 1834 queued', '● Offline', '● Offline · 2 days left · 1 queued'])
+            pg.evaluate("localStorage.removeItem('kks-ux')")
+            # switched on by the release (K.UX_ON): the apps' words by default, with no ?ux= and nothing kept
+            pg.goto(ORIGIN + '/page')
+            pg.add_script_tag(path=os.path.join(REPO, 'common.js'))
+            self.assertEqual(pg.evaluate("K.UX_ON"), ['offline-state'])
+            self.assertEqual(pg.evaluate("""() => { K.cfg = {}; K.online = false; K.outbox = [{kind: 'equipment'}, {kind: 'equipment'}]; K.renderStatus();
+              return document.getElementById('syncStatus').textContent }"""), '● Offline · 2 changes waiting to be sent')
+            pg.goto(ORIGIN + '/page?ux=offline-state')
+            pg.add_script_tag(path=os.path.join(REPO, 'common.js'))
+            self.assertTrue(pg.evaluate("K.ux('offline-state')"), 'a link switches it on, as the apps\' KKS_UX does')
+            pg.evaluate("localStorage.removeItem('kks-ux')")
+        self.each(run)
+
     def test_status_progress_ask(self):
         """the status line (peer, signed out, online), the progress bar, the question box and the Undo bar"""
         def run(pg):
             pg.evaluate("""() => { K.cfg = {mode: 'peer'}; K.syncStatus = {reachable: 2, last_sync: 0, internet: true}; K.renderStatus() }""")
             self.assertEqual(pg.text_content('#syncStatus'), '● 2 devices reachable · synced never · Internet ✓')
             pg.evaluate("""() => { K.cfg = {}; K.reauth = true; K.outbox = [1, 2]; K.renderStatus() }""")
-            self.assertEqual(pg.text_content('#syncStatus'), '● Sign in again · 2 queued')
+            self.assertEqual(pg.text_content('#syncStatus'), '● Sign in again · 2 changes waiting to be sent')   # (offline-state, on)
             self.assertEqual(pg.get_attribute('#syncStatus a', 'href'), '/page')
             pg.evaluate("""() => { K.reauth = false; K.online = false; K.outbox = []; K.renderStatus() }""")
             self.assertEqual(pg.text_content('#syncStatus'), '● Offline')

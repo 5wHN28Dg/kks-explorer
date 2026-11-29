@@ -302,10 +302,10 @@ class WebPhoneHeader(tws.WebSystems):
         page.evaluate("STATE.queue = 3; updateQueueBadge()")
         aria.append('--- 3 waiting for approval\n' + page.locator('header').aria_snapshot())
         with open(os.path.join(SHOTS, f'phone-header-{label}-aria.txt'), 'w') as f: f.write('\n'.join(aria) + '\n')
-        # offline, three changes queued (the line wraps, the controls stay)
+        # offline, three changes waiting to be sent (the line wraps, the controls stay)
         page.evaluate("""K.online = false; K.flushSoon = () => {}; K.outbox = K.outbox.concat([{kind: 'equipment', payload: {}},
             {kind: 'equipment', payload: {}}, {kind: 'equipment', payload: {}}]); K.renderStatus()""")
-        page.wait_for_function("() => /Offline.*3 queued/.test(document.getElementById('syncStatus').textContent)")
+        page.wait_for_function("() => /Offline · 3 changes waiting to be sent/.test(document.getElementById('syncStatus').textContent)")
         page.screenshot(path=os.path.join(SHOTS, f'phone-header-{label}-offline.png'))
         # long names, an Arabic name with a code in it, hostile text, large counts
         page.evaluate("""(() => {
