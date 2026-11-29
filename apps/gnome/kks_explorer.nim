@@ -319,6 +319,7 @@ proc sideRoot(w: Win): W =
     w.sheetCount = label("", "dim-label")
     w.sheetFilter.on("search-changed", proc () = w.applySheetFilter(announce = true))
     w.sheetFilter.on("activate", proc () =        # Enter: the first sheet listed
+      w.applySheetFilter()      # (from the text as it is now: "search-changed" comes a moment after typing)
       if w.sheetFirst.len > 0: w.showSheet(w.sheetFirst))
     w.sheetFilter.on("stop-search", proc () =     # Escape: the field empties
       if text(w.sheetFilter).len > 0: gtk_editable_set_text(w.sheetFilter, ""))

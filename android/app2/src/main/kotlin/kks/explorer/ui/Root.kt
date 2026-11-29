@@ -613,7 +613,9 @@ private fun Drawings(ui: Ui, snack: SnackbarHostState) {
                         if (q.isNotEmpty() && shown.isEmpty())
                             Text("No sheet matches “$q”. Try part of the name, or a system code like LAB.", Modifier.padding(16.dp))
                     }
-                    LazyColumn(Modifier.weight(1f)) {
+                    val sheetScroll = androidx.compose.foundation.lazy.rememberLazyListState()
+                    LaunchedEffect(q) { if (filtering) sheetScroll.scrollToItem(0) }   // (the first match, which Search opens, in view)
+                    LazyColumn(Modifier.weight(1f), state = sheetScroll) {
                         // (switched off, the title scrolls with the rows, as before; no keys: sheet ids aren't checked unique)
                         if (!filtering) item { Text("Sheets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp)) }
                         items(shown) { (s, via) ->

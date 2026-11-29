@@ -189,6 +189,16 @@ class WebSheets(unittest.TestCase):
             self.assertFalse(page.is_visible('#sheetsDrawer'))
             self.assertEqual(page.evaluate("document.activeElement.id"), 'sheetsBtn')
             self.assertEqual(page.evaluate("cur.id"), 'p0500')
+            # a new query starts at its first match (the one Enter opens), wherever the list was scrolled
+            page.click('#sheetsBtn')
+            self.filter(page, '')
+            page.evaluate("document.getElementById('sheetsBody').scrollTop = 1e6")
+            self.assertGreater(page.evaluate("document.getElementById('sheetsBody').scrollTop"), 0)
+            self.filter(page, 'pumps')
+            self.assertEqual(page.evaluate("document.getElementById('sheetsBody').scrollTop"), 0)
+            page.keyboard.press('Escape')
+            page.keyboard.press('Escape')
+            self.assertFalse(page.is_visible('#sheetsDrawer'))
             # the time per keystroke over all the sheets: filter and list (the field's own wait left out)
             ms = page.evaluate("""() => { const Q = document.getElementById('sheetsQ'); document.getElementById('sheetsBtn').click();
               const times = []; for (const q of ['p', 'pu', 'pum', 'pump', 'pumps', '', 'م', 'مي', 'ميا', 'مياه', 'qxb', '']) {

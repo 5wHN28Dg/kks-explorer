@@ -142,6 +142,7 @@ proc drawingsTab(w: Win, p: Page) =
       (shownIds, rows) = w.filteredSheets
       sl.setRows(rows)
       selectShown()
+      SendMessageW(sl, 0x0197'u32, 0, 0)       # LB_SETTOPINDEX: the first match (Enter opens it) in view
       countL.setText(w.sheetsCount(shownIds.len))
       kksLiveChanged(countL))                  # read out, the focus staying in the field
     sendText(sheetQ, EM_SETCUEBANNER, 1, "Name or system code, e.g. LAB")
@@ -151,7 +152,8 @@ proc drawingsTab(w: Win, p: Page) =
       if sheetQ.text.len > 0: sheetQ.setText(""))
     countL = p.dim(w.sheetsCount(shownIds.len))
     discard kksLiveRegion(countL)
-  sl = p.list(rows, 26 * min(10, max(1, rows.len)) + 6, onSelect = proc (i: int) =
+  # (its height from every sheet, not the rows a filter kept: the side is made again with the filter kept)
+  sl = p.list(rows, 26 * min(10, max(1, max(rows.len, w.m.sheets.len))) + 6, onSelect = proc (i: int) =
     if i < shownIds.len: w.showSheet(shownIds[i]))
   selectShown()
   # floors in use (R5)

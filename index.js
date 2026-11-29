@@ -1358,13 +1358,15 @@ const sheetList=(()=>{
     'aria-expanded':'false',title:'Choose a drawing: the sheet list, with a filter'},h('span',{class:'vh'},'Sheet: '),name);
   $('#sheetSel').style.display='none'; $('#sheetSel').before(btn); D.hidden=false;
   DRAWER_BTN.sheetsDrawer='#sheetsBtn';
-  let idx=null, t=0, first=null;
+  let idx=null, t=0, first=null, shownQ=null;
   const words=n=>`${n} tag${n===1?'':'s'}`;
   function render(){
     clearTimeout(t); const q=Q.value.trim();
     const v=KSys.sheetsView(SHEETS,idx||(idx=KSys.sheetIndex(TAGS.map(eff).filter(Boolean))),q);
     first=v[0]||null; $('#sheetsCount').dataset.q=q;
     $('#sheetsCount').textContent=q?`${v.length} of ${SHEETS.length} sheet${SHEETS.length===1?'':'s'}`:`${SHEETS.length} sheet${SHEETS.length===1?'':'s'}`;
+    if(q!==shownQ){ shownQ=q; const b=$('#sheetsBody'); b.replaceChildren(); b.scrollTop=0 }   // (a new query: its first match, which Enter
+                                         // opens, in view; emptied first, so the scroll doesn't lay the old rows out)
     put($('#sheetsBody'),v.length?v.map(s=>{
       const here=cur&&cur.id===s.id, nm=K.userText(s.name||s.id);
       const sub=[here?'Shown now':'',words(s.tags),s.via.length?'has '+s.via.join(' and ')+' tags':''].filter(Boolean).join(' · ');
@@ -1373,7 +1375,7 @@ const sheetList=(()=>{
       :h('div',{class:'sub'},q?`No sheet matches “${q}”. Try part of the name, or a system code like LAB.`:'No sheets yet.'));
   }
   function choose(id){ closeDrawer(D,true); closePanel(); openSheet(id) }
-  function open(){ idx=null; openDrawer('sheetsDrawer'); showClr(); render(); Q.focus(); Q.select();
+  function open(){ idx=null; shownQ=null; openDrawer('sheetsDrawer'); showClr(); render(); Q.focus(); Q.select();
     D.querySelector('.sheetrow[aria-current="true"]')?.scrollIntoView({block:'nearest'}) }
   btn.onclick=()=>D.classList.contains('open')?closeDrawer(D,false):open();
   D.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target!==Q){ e.preventDefault(); e.stopPropagation(); closeDrawer(D,true) } });   // (from a row)
@@ -1381,7 +1383,7 @@ const sheetList=(()=>{
   clr.onclick=()=>{ Q.value=''; showClr(); render(); Q.focus() };
   Q.oninput=()=>{ showClr(); clearTimeout(t); t=setTimeout(render,120) };
   Q.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){ e.preventDefault(); render(); if(first&&Q.value.trim()) choose(first.id) }   // (an empty field opens nothing)
+    if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); render(); if(first&&Q.value.trim()) choose(first.id) }   // (an empty field opens nothing)
     else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); if(Q.value){ Q.value=''; showClr(); render() } else closeDrawer(D,true) } });
   return {on:true, render, loaded(){ idx=null; this.shown() },
     shown(){ name.textContent=cur?(cur.name||cur.id):'Sheets';   // (before any drawing arrives: the list's name)
