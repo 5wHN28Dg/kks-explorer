@@ -123,10 +123,11 @@ Walkdown Plant can be played with a keyboard and mouse, a gamepad, or touch. Its
 
 On Windows and Linux, its menus and panels are named for screen readers (Narrator, Orca); a UI audit tool reads what they read on Linux.
 
+Lightning flashes at most once every 2 seconds, also in fast-forward. A notice at the first start says so and has a No lightning flashes box; Settings has it again under About flashing light, and Reduced motion turns it on too.
+
 Known gaps:
 
 - Android: no screen reader support yet, because the Godot Engine has none there. It is checked again with each engine update.
-- Lightning in fast-forward may flash more than three times a second; it has not been measured yet. If flashing light affects you, don't fast-forward in a storm ([#443](https://github.com/5wHN28Dg/kks-explorer/issues/443)).
 - The Workshop's panels are missing for screen readers, and its Info text can't be scrolled with a keyboard or gamepad ([#418](https://github.com/5wHN28Dg/kks-explorer/issues/418)).
 - The Settings panel can run off the screen, with its Close out of reach ([#381](https://github.com/5wHN28Dg/kks-explorer/issues/381)).
 - On phones, the alarm rows on the screens are small to tap ([#423](https://github.com/5wHN28Dg/kks-explorer/issues/423)), and a drag that starts on a button doesn't scroll ([#425](https://github.com/5wHN28Dg/kks-explorer/issues/425)).
