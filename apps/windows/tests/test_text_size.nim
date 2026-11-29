@@ -186,11 +186,21 @@ suite "fonts after a scale change":
     makeFonts(96)
 
 suite "Windows' text size":
-  test "switched off, the text size is 1 (as released)":
+  test "switched off (KKS_UX_OFF), the text size is 1 (the path it replaced)":
+    putEnv("KKS_UX_OFF", TextSizeSwitch)
     putEnv("KKS_TEST_TEXT_SCALE", "1.5")
     check systemTextScale() == 1.0
     check not refreshTextScale()
     check textScale == 1.0
+    delEnv("KKS_UX_OFF")
+
+  test "on as released (#516: UxOn lists it): Windows' text size followed with no KKS_UX":
+    delEnv("KKS_UX")
+    putEnv("KKS_TEST_TEXT_SCALE", "1.5")
+    check systemTextScale() == 1.5
+    putEnv("KKS_TEST_TEXT_SCALE", "1")
+    discard refreshTextScale()
+    textScale = 1.0
 
   test "at 100 % text the heights are as before":
     check tx(28) == px(28)
