@@ -20,7 +20,7 @@ import test_web_systems as tws   # (not its class by name: unittest would run it
 from test_web_systems import SHOTS
 from test_web_v2 import CSP_WATCH
 
-# the header's controls on main, in order (the switch off, and any window wider than a phone with it on)
+# the header's controls in order on any window wider than a phone
 DESKTOP = ['brand', 'search', 'sysBtn', 'covBtn', 'sheetSel', 'floorSel', 'procBtn', 'revBtn', 'linksBtn', 'notesBtn',
            'syncStatus', 'learnBtn', 'aboutBtn', 'manageBtn']
 MENU = ['sysBtn', 'covBtn', 'floorSel', 'procBtn', 'linksBtn', 'notesBtn', 'learnBtn', 'aboutBtn', 'manageBtn']
@@ -449,6 +449,7 @@ class WebPhoneHeader(tws.WebSystems):
                 ctx.close()
                 with open(os.path.join(SHOTS, 'phone-header-cls.txt'), 'w') as f:
                     f.write(f'412 x 846, Chromium: CLS {v:.4f}; shifts {shifts}\n')
+                print(f'phone header CLS at 412 x 846 in Chromium: {v:.4f} (#481 measured 0.1808; the old phone page 0.2980)')
                 self.assertLessEqual(v, 0.2980 + 0.001, 'the phone header shifts more than the old phone page')
             # a desktop window: the desktop's header
             ctx, page, errors = self.page_at(browser, 1200, 800, 1)
