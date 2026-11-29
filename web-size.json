@@ -83,7 +83,7 @@
    "icon-192.png": 709,
    "icon-512.png": 3047,
    "icon.svg": 303,
-   "index.html": 27855,
+   "index.html": 27865,
    "index.js": 117994,
    "kks-wasm-worker.js": 822,
    "kks-wasm.js": 3590,
@@ -97,6 +97,6 @@
    "vendor/kks/kks-simd-dec.js": 7079,
    "vendor/kks/kks-simd-dec.wasm": 741170
   },
-  "total": 1231004
+  "total": 1231014
  }
 }

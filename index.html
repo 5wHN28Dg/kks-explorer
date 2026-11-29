@@ -210,9 +210,9 @@ header.phonehead .sync{white-space:normal;flex:1 1 auto;min-width:0;min-height:1
    the sheet (taking what is left), Review and More at the right end; the floor button on a row of its own under them,
    then the sync line. Below 320 px the sheet has its own row, Review and More the next (More still at the right end). */
 @media (max-width:720px){
-  /* (Review gives way before More at a large text: its words end in an ellipsis, its name stays whole; More stays) */
+  /* (Review gives way before More at a large text: its words are cut at its right end, its name stays whole; More stays) */
   header.phonehead{display:grid;grid-template-columns:minmax(0,1fr) minmax(48px,auto) auto;align-items:center}
-  header.phonehead #revBtn{min-width:48px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  header.phonehead #revBtn{min-width:48px;max-width:100%;overflow:hidden;white-space:nowrap;justify-content:flex-start}
   header.phonehead .search,header.phonehead .sync,header.phonehead #floorChip{grid-column:1/-1}
   header.phonehead #sheetSel{width:auto}
   header.phonehead #floorChip{justify-self:start;max-width:100%}
