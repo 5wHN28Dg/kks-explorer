@@ -2,7 +2,7 @@
 
 Stage: **live** · Owner budget: **60 minutes a month** (both: the user, 2026-11-19, in the session (the question tool), confirming #442's
 options with "Yes but that doesn't mean the web app stops working on apple devices, we do what we can without apple devices on hand to test on"; see "Owner items") · Profile version 3 · Review: both passes on PR #444 (version 1) and on PR #451 (version 2: the
-owner's decisions, iPhones dropped) and on the PR that pinned the rulebook 4.14 (version 3: #442's items 3, 4 and 6), posted there as comments (1.7).
+owner's decisions, iPhones dropped) and on PR #522 (version 3: #442's items 3, 4 and 6), posted there as comments (1.7).
 
 The rulebook is the user's `global/UI-UX-POLICY.md`, version 4.14 (where to read it: [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md) section 1); project rules and the
 user's carried-over decisions are in [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md). Section numbers below (1.1, 8.5 …)
