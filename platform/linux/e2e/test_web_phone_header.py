@@ -300,6 +300,26 @@ class WebPhoneHeader(tws.WebSystems):
         page.wait_for_function("() => document.getElementById('moreMenu').hidden")
         self.assertFalse((page.evaluate("history.state") or {}).get('kksMenu'), label)
 
+    def large_text(self, page, label, w):
+        """the header's text at twice its size (as a phone's largest text, or a text-only zoom of 200 %, makes it) at
+        320 px with long counts: Review and More stay whole, 48 px and inside the window (#555's adversarial review)"""
+        page.evaluate("""() => { const r = document.getElementById('revCount'); r.dataset.n = 1234; r.textContent = 1234;
+            STATE.queue = 128; updateQueueBadge();
+            const els = [document.querySelector('header'), ...document.querySelectorAll('header *')];
+            const sizes = els.map(e => parseFloat(getComputedStyle(e).fontSize));
+            els.forEach((e, i) => { e.style.fontSize = (sizes[i] * 2) + 'px' }) }""")
+        page.wait_for_timeout(300)
+        for i in ('revBtn', 'moreBtn'):
+            x, y, bw, bh = page.evaluate(BOX, i)
+            self.assertGreaterEqual(min(bw, bh), 48, f'{label} large text: {i} {bw}x{bh}')
+            self.assertGreaterEqual(x, -0.5, f'{label} large text: {i} starts outside the window')
+            self.assertLessEqual(x + bw, w + 0.5, f'{label} large text: {i} ends outside the window at {x + bw}')
+        self.assertTrue(page.evaluate("(() => { const b = document.getElementById('moreBtn'); return b.scrollWidth <= b.clientWidth + 1 })()"),
+                        f"{label} large text: More's content is cut")
+        page.screenshot(path=os.path.join(SHOTS, f'phone-header-{label}-large-text.png'))
+        page.reload()
+        page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
+
     def more_place(self, page, label, w):
         """#483: More's place in the header is the same with or without long counts and the floor button"""
         page.evaluate("""for (const [v, t] of [['8', 'Floor 8'], ['9', 'Floor 9: the north pipe rack, upper walkway beside the drum']])
@@ -404,6 +424,8 @@ class WebPhoneHeader(tws.WebSystems):
                 self.check_size(page, f'{label}-{name}', w, h)
                 if label in ('320', '412-200'):
                     self.more_place(page, f'{label}-{name}', w)
+                if label == '320':
+                    self.large_text(page, f'{label}-{name}', w)
                 if label in ('320', 'landscape'):
                     self.evidence(page, f'{label}-{name}', w)
                 if label == '412':
