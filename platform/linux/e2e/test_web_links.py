@@ -37,6 +37,12 @@ TAGS = [tag('a:1', 'a', '11LAB70AA500', 40), tag('b:1', 'b', '11LAB70AA502', 40)
 DRAWN = "id => cur && cur.id === id && document.getElementById('layer').dataset.sheet === id"
 
 
+def pick_sheet(page, sid):
+    """another drawing, the way a person picks it: the Sheets button, then the sheet's row in its drawer"""
+    page.click('#sheetsBtn')
+    page.click('#sheetsBody .sheetrow[data-sheet="%s"]' % sid)
+
+
 class WebLinks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -107,9 +113,9 @@ class WebLinks(unittest.TestCase):
             self.assertEqual(page.get_attribute('#layer .conn.sel', 'data-label'), 'C16')
             self.assertEqual(page.get_attribute(conn % 'C16', 'aria-label'), 'Connector C16, continues on Sheet A')
             # only on the sheet it was followed to: another sheet and back, no longer bold
-            page.select_option('#sheetSel', 'c')
+            pick_sheet(page, 'c')
             page.wait_for_function("() => cur.id === 'c'")
-            page.select_option('#sheetSel', 'b')
+            pick_sheet(page, 'b')
             drawn('b')
             self.assertEqual(page.locator('#layer .conn.sel').count(), 0)
             page.click(conn % 'C16')                                     # back to a's C16, then to b's again
@@ -120,7 +126,7 @@ class WebLinks(unittest.TestCase):
             mid = page.evaluate("(() => { const r = document.querySelector('#layer .conn.sel').getBoundingClientRect(), v = document.getElementById('viewer').getBoundingClientRect(); return [r.left + r.width / 2 - v.left, v.width] })()")
             self.assertAlmostEqual(mid[0], (mid[1] - 430) / 2, delta=3)
             # several: asked which, numbered when one sheet has the code twice
-            page.select_option('#sheetSel', 'a')
+            pick_sheet(page, 'a')
             drawn('a')
             page.click(conn % 'D2')
             page.wait_for_selector('dialog[open]')
@@ -135,7 +141,7 @@ class WebLinks(unittest.TestCase):
             self.assertEqual(page.evaluate("document.querySelector('#layer .conn.sel').style.left"), '597px')
             self.assertEqual(toast(), 'Connector D2 on Sheet B')
             # the list: "Connectors on this sheet", the same choices; elsewhere on the same sheet
-            page.select_option('#sheetSel', 'a')
+            pick_sheet(page, 'a')
             drawn('a')
             page.click('#linksBtn')
             self.assertEqual(page.locator('#linksBody .connrow').count(), 5)
@@ -149,13 +155,13 @@ class WebLinks(unittest.TestCase):
             page.wait_for_function("() => cur.id === 'b'")
             page.wait_for_function("() => document.activeElement?.classList.contains('connrow')")   # focus back in the rebuilt list
             self.assertEqual(page.locator('#linksBody .connrow').count(), 3, 'the list follows the open sheet')
-            page.select_option('#sheetSel', 'c')
+            pick_sheet(page, 'c')
             drawn('c')
             self.assertEqual(page.text_content('#linksBody'), 'No connectors to other drawings on this sheet.')
             self.assertEqual(page.locator('#layer .conn').count(), 0)
             page.click('#linksDrawer [data-close]')
             # selecting tags: a click on a circle doesn't follow it
-            page.select_option('#sheetSel', 'a')
+            pick_sheet(page, 'a')
             drawn('a')
             page.click('#zpick')
             page.evaluate("document.getElementById('toast').textContent = ''")
@@ -185,14 +191,14 @@ class WebLinks(unittest.TestCase):
             page.route(re.compile(r'/data/sheets/c\.png(\?|$)'), lambda route: held.append(route))
             page.goto(self.base + '/')
             page.wait_for_function(DRAWN, arg='a', timeout=30000)
-            page.select_option('#sheetSel', 'b')
+            pick_sheet(page, 'b')
             page.wait_for_function(DRAWN, arg='b')
             self.assertEqual(page.locator('#layer .conn').count(), 3)
             b = page.locator('#layer .conn[data-label="C16"]').bounding_box()
             # the switch and the look in one task: a sync's redraw (K.onChange, at any moment) can't come between them
             at = [b['x'] + b['width'] / 2, b['y'] + b['height'] / 2]          # where b's C16 is
-            seen = page.evaluate("""([x, y]) => { const s = document.getElementById('sheetSel'); s.value = 'c';
-                s.dispatchEvent(new Event('change', {bubbles: true}));
+            seen = page.evaluate("""([x, y]) => { document.getElementById('sheetsBtn').click();
+                document.querySelector('#sheetsBody .sheetrow[data-sheet="c"]').click();
                 const L = document.getElementById('layer'), e = document.elementFromPoint(x, y);
                 return {cur: cur.id, conn: L.querySelectorAll('.conn').length, hs: L.querySelectorAll('.hs').length,
                         under: e?.closest('#layer button')?.className ?? ''} }""", at)

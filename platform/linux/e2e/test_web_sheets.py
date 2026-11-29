@@ -1,8 +1,7 @@
-"""index.html's Sheets drawer (the 'sheet-search' switch until the owner's check) in all three engines, against the Nim
+"""index.html's Sheets drawer (the 'sheet-search' switch, on since the owner's OK) in all three engines, against the Nim
 server with a large invented plant of 1,370 sheets (Latin, accented and Arabic names, one
 very long) published through `kks-server publish-data`:
-  - switched off (the default), the sheet <select> is main's and there is no drawer;
-  - switched on, a button names the sheet shown and opens the drawer: the field "Filter sheets" has the focus, the count
+  - on by default (K.UX_ON): a button names the sheet shown and opens the drawer: the field "Filter sheets" has the focus, the count
     is a polite status ("1370 sheets"; "12 of 1370 sheets" while filtering), each row is "Open <name>, …" and the sheet
     shown is marked;
   - the filter: every word in the name or id, any case, accents and Arabic letter forms alike; a three-letter system
@@ -100,12 +99,11 @@ class WebSheets(unittest.TestCase):
     def run_engine(self, name):
         with sync_playwright() as p:
             browser = getattr(p, name).launch()
-            # switched off: main's select, no drawer
+            # on by default (K.UX_ON, since the owner's OK): the button instead of the select, even with ?ux= empty
             ctx, page, errors = self.page(browser, '')
-            self.assertTrue(page.is_visible('#sheetSel'))
-            self.assertEqual(page.locator('#sheetsBtn').count(), 0)
+            self.assertFalse(page.is_visible('#sheetSel'))
+            self.assertTrue(page.is_visible('#sheetsBtn'))
             self.assertFalse(page.is_visible('#sheetsDrawer'))
-            self.assertEqual(page.locator('#sheetSel option').count(), N)
             ctx.close()
 
             ctx, page, errors = self.page(browser, 'sheet-search')

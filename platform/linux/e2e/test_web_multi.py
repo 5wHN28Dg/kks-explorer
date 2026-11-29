@@ -44,6 +44,11 @@ TAGS = [tag('a:1', '11LAB70AA500', 50), tag('a:2', '11HAD70CT109', 150, 'R', 'TI
 PW = 'a long password'
 
 
+def pick_sheet(page, sid):
+    """another drawing, the way a person picks it: the Sheets button, then the sheet's row in its drawer"""
+    page.click('#sheetsBtn')
+    page.click('#sheetsBody .sheetrow[data-sheet="%s"]' % sid)
+
 
 class Client:
     def __init__(self, base):
@@ -354,13 +359,13 @@ class WebMulti(unittest.TestCase):
             toast('12LBA20AA101 is already selected')
             self.assertEqual(count(), '2 selected')
             # the selection survives a change of drawing: Sheet B rings its tag, Sheet A's again on the way back
-            page.select_option('#sheetSel', 'b')
+            pick_sheet(page, 'b')
             page.wait_for_function("() => cur.id === 'b' && document.querySelector('#layer .hs[data-id=\"b:1\"]')?.classList.contains('picked')")
             self.assertEqual(count(), '2 selected')
             self.assertEqual(btn.get_attribute('aria-pressed'), 'true')
             hs('b:3').click()            # 11LAB70AA500, which is on Sheet A too
             self.assertEqual(count(), '3 selected')
-            page.select_option('#sheetSel', 'a')
+            pick_sheet(page, 'a')
             page.wait_for_function("() => cur.id === 'a' && document.querySelector('#layer .hs[data-id=\"a:1\"]')?.classList.contains('picked')")
             self.assertTrue(page.evaluate("document.querySelector('#layer .hs[data-id=\"a:6\"]').classList.contains('picked')"))
             # the List: codes typed or pasted; one that is on no drawing is named and not added

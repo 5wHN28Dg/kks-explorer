@@ -21,7 +21,7 @@ from test_web_systems import SHOTS
 from test_web_v2 import CSP_WATCH
 
 # the header's controls on main, in order (the switch off, and any window wider than a phone with it on)
-DESKTOP = ['brand', 'search', 'sysBtn', 'covBtn', 'sheetSel', 'floorSel', 'procBtn', 'revBtn', 'linksBtn', 'notesBtn',
+DESKTOP = ['brand', 'search', 'sysBtn', 'covBtn', 'sheetsBtn', 'sheetSel', 'floorSel', 'procBtn', 'revBtn', 'linksBtn', 'notesBtn',
            'syncStatus', 'learnBtn', 'aboutBtn', 'manageBtn']
 MENU = ['sysBtn', 'covBtn', 'floorSel', 'procBtn', 'linksBtn', 'notesBtn', 'learnBtn', 'aboutBtn', 'manageBtn']
 ORDER = """[...document.querySelector('header').children].map(e => e.id || e.className)
@@ -57,11 +57,11 @@ class WebPhoneHeader(tws.WebSystems):
     def check_size(self, page, label, w, h):
         """the phone header at this size: what stays, its sizes, nothing overlapping or wider than the window"""
         order = page.evaluate(ORDER)
-        self.assertEqual(order, ['brand', 'search', 'sheetSel', 'revBtn', 'floorChip', 'moreBtn', 'syncStatus', 'moreMenu']
+        self.assertEqual(order, ['brand', 'search', 'sheetsBtn', 'sheetSel', 'revBtn', 'floorChip', 'moreBtn', 'syncStatus', 'moreMenu']
                          + ['menu:' + i for i in MENU], label)
         self.assertTrue(page.evaluate("document.querySelector('header').classList.contains('phonehead')"), label)
         self.assertFalse(page.is_visible('.brand'), label)
-        boxes = {i: page.evaluate(BOX, i) for i in ('q', 'sheetSel', 'revBtn', 'moreBtn')}
+        boxes = {i: page.evaluate(BOX, i) for i in ('q', 'sheetsBtn', 'revBtn', 'moreBtn')}
         for i, (x, y, bw, bh) in boxes.items():
             self.assertGreaterEqual(bh, 48, f'{label}: {i} {bw}x{bh}')
             self.assertGreaterEqual(bw, 48, f'{label}: {i} {bw}x{bh}')
@@ -309,11 +309,11 @@ class WebPhoneHeader(tws.WebSystems):
         page.screenshot(path=os.path.join(SHOTS, f'phone-header-{label}-offline.png'))
         # long names, an Arabic name with a code in it, hostile text, large counts
         page.evaluate("""(() => {
-            document.querySelector('#sheetSel option:checked').textContent = 'Feedwater and condensate, train north, pumps 1 to 4, discharge to 14.5 m (sheet 3 of 7)';
+            document.querySelector('#sheetsBtn .nm').textContent = 'Feedwater and condensate, train north, pumps 1 to 4, discharge to 14.5 m (sheet 3 of 7)';
             document.getElementById('who').replaceChildren(K.userText('تالا المهندسة 11LAB70AA500 <b>x</b>\u202e reversed\u202c 🙂 ' + 'W'.repeat(40)));
             document.getElementById('revCount').textContent = '1234';
             STATE.queue = 128; updateQueueBadge() })()""")
-        for i in ('q', 'sheetSel', 'revBtn', 'moreBtn'):
+        for i in ('q', 'sheetsBtn', 'revBtn', 'moreBtn'):
             x, y, bw, bh = page.evaluate(BOX, i)
             self.assertGreaterEqual(min(bw, bh), 48, f'{label}: {i} with long text')
             self.assertLessEqual(x + bw, w + 0.5, f'{label}: {i} with long text')
