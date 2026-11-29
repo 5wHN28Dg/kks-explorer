@@ -307,6 +307,9 @@ jobs:
       - name: The phone header and its More menu, switched on (test_web_phone_header, #367)
         env: {KKS_SERVER: /tmp/kkslinux/kks_server}
         run: .venv/bin/python platform/linux/e2e/test_web_phone_header.py -v -k ${{ matrix.engine }}
+      - name: Descriptions and valve types set by admins only, switched on (test_web_admin_fields)
+        env: {KKS_SERVER: /tmp/kkslinux/kks_server, KKS_IMPORTER: /tmp/kksimp/kks_import}
+        run: .venv/bin/python platform/linux/e2e/test_web_admin_fields.py -v -k ${{ matrix.engine }}
       - name: The Coverage drawer in index.html (test_web_coverage)
         env: {KKS_SERVER: /tmp/kkslinux/kks_server}
         run: .venv/bin/python platform/linux/e2e/test_web_coverage.py -v -k ${{ matrix.engine }}

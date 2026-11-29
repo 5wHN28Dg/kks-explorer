@@ -530,6 +530,13 @@ function parseDesc(j){   // core model.parseDescriptions: a string = the text; t
   return out;
 }
 const customOf=(e,key)=>((e&&e.custom||[]).find(c=>c.k===key)||{}).v||'';
+// Who may change descriptions and valve types (core fieldrules, the switch admin-fields; the server or the app's node
+// says it in /api/me's locked_fields): a member sees this line in place of Confirm and Edit, and the custom-field
+// editor keeps those fields as they are
+const LOCKED_WHY='Only an admin or the manager can change descriptions and valve types. To say how to find it, use How to find it under Location; anything else, Notes.';
+const lockedKeys=()=>K.me?.locked_fields||[];
+const mayEditKey=k=>!lockedKeys().includes(k);
+const lockedLine=()=>h('p',{class:'sub lockedWhy'},LOCKED_WHY);
 function descriptionOf(t){
   const k=full(t); if(!k) return null;
   const live=eq(k), have=customOf(live,DESC_KEY), draft=DESC[k]||(t.suffix?DESC[t.kks]:null)||null;
@@ -544,6 +551,7 @@ function descSec(t){
   const d=descriptionOf(t), k=full(t); if(!d) return null;
   const pe=myPendingEq(k), waiting=!!pe.custom&&customOf(pe,DESC_KEY)!==customOf(eq(k),DESC_KEY);   // your confirmation or edit, not live yet
   const tools=waiting?h('div',{class:'sub',style:'margin-top:6px'},'Your change to the description is awaiting approval.')
+    :!mayEditKey(DESC_KEY)?lockedLine()
     :h('div',{style:'margin-top:8px'},d.status==='draft'?[h('button',{class:'primary',onclick:()=>confirmDesc(t)},'Confirm'),' ']:null,
       h('button',{class:'ghost',onclick:()=>editDesc(t,d.text)},'Edit'));
   const basis=d.basis?h('div',{class:'sub'},'Basis: '+d.basis):null;
@@ -553,7 +561,7 @@ function descSec(t){
         d.draft_differs?h('div',{class:'sub'},'Differs from the drafted text.'):null],
     tools);
 }
-async function confirmDesc(t){ const d=descriptionOf(t); if(d?.status!=='draft') return;
+async function confirmDesc(t){ const d=descriptionOf(t); if(d?.status!=='draft'||!mayEditKey(DESC_KEY)) return;
   if(await send(d.confirm.kind,d.confirm.payload,full(t)+': description confirmed')) reselect() }
 // the open panel again, at the same scroll position (after a change made from it: focus is still in it)
 function reselect(){ const P=$('#panel'); if(!selTag||!P.classList.contains('open')) return; const sc=P.scrollTop; select(eff(TAGS.find(x=>x.id===selTag.id)||selTag)); P.scrollTop=sc }
@@ -662,7 +670,8 @@ function select(t){
           h('div',{class:'lk'},h('div',{id:'cfs',style:'flex:1'},cf.length?cf.map(c=>cfRow(c.k,c.v,true,byLine(B['custom:'+c.k]))):null,
             cf.some(c=>c.k!==DESC_KEY)?null:h('div',{class:'sub cfnone'},'None')),
             h('button',{class:'pen',onclick:()=>unlockCustom(),title:'Edit custom fields','aria-label':'Edit custom fields'},'✎')),
-          h('button',{class:'ghost',id:'cfAdd',style:'display:none',onclick:()=>$('#cfs').append(cfRow('',''))},'+ Custom field')),
+          h('button',{class:'ghost',id:'cfAdd',style:'display:none',onclick:()=>$('#cfs').append(cfRow('',''))},'+ Custom field'),
+          h('div',{id:'cfErr',class:'warn','aria-live':'polite',style:'display:none'})),
         h('div',{id:'eqSave',style:'margin-top:10px;display:none'},
           canApprove()?null:h('input',{id:'f_rnote',maxlength:500,placeholder:'Note for the approver (optional)',style:'width:100%;margin-bottom:8px'}),
           h('button',{class:'primary',onclick:()=>saveEq(k)},'Save'),' ',h('button',{class:'ghost',onclick:()=>{ const f=$('#eqSave');
@@ -689,10 +698,11 @@ function valveSec(t,vt){
     return sec }
   sec.append(h('div',{class:'sub'},'Read from the valve symbol drawn next to the tag (outlined on the drawing)'+
     (vt.conf!=null?', '+Math.round(vt.conf*100)+' % sure':'')+'. Confirm it, or correct it if the symbol says otherwise.'));
-  if(!vt.confirm){ sec.append(h('div',{class:'warn'},'This equipment already has 100 custom fields: remove one to save the valve type.')); return sec }
   // your own proposal of a type, not live yet (a member's waits for approval): said, and no second one offered
   const mine=(myPendingEq(k).custom||[]).find(x=>x&&x.k===KSys.VALVE_KEY&&x.v);
   if(mine){ sec.append(h('div',{class:'sub',id:'vtMine'},'Your valve type “'+mine.v+'” is waiting for approval.')); return sec }
+  if(!mayEditKey(KSys.VALVE_KEY)){ sec.append(lockedLine()); return sec }
+  if(!vt.confirm){ sec.append(h('div',{class:'warn'},'This equipment already has 100 custom fields: remove one to save the valve type.')); return sec }
   const done=r=>{ if(r){ const x=TAGS.find(y=>y.id===t.id); select(x?eff(x)||t:t) } };
   // one proposal at a time: every button of the section waits for the answer (a second one would clash with the
   // first), and none while another form of the panel is open (the rebuild after sending would lose what is typed there)
@@ -730,7 +740,15 @@ function fld(id,label,val,o={}){
 }
 function unlock(id){ const el=document.getElementById(id); el.readOnly=false; el.placeholder=el.dataset.ph||''; el.closest('.field').classList.add('editing'); el.focus(); $('#eqSave').style.display='' }
 function unlockCustom(){ const c=$('#cfs'); c.closest('.field').classList.add('editing'); c.querySelector('.cfnone')?.remove();
-  c.querySelectorAll('input').forEach(i=>i.readOnly=false); c.querySelectorAll('.x').forEach(b=>b.style.display=''); $('#cfAdd').style.display=''; $('#eqSave').style.display='' }
+  // a field this person may not change (a member: the description and the valve type) stays as it is
+  const open=[...c.querySelectorAll('.cf')].filter(r=>mayEditKey(r.children[0].value.trim()));
+  open.forEach(r=>{ r.querySelectorAll('input').forEach(i=>i.readOnly=false); r.querySelector('.x').style.display='' });
+  $('#cfAdd').style.display=''; $('#eqSave').style.display='' }
+// a member's custom fields that would change a description or valve type: refused at the field, nothing is sent
+function lockedCustom(k,custom){
+  const was=P0(k).custom||[], vals=(l,key)=>JSON.stringify(l.filter(c=>c.k===key).map(c=>c.v));
+  return lockedKeys().filter(key=>vals(custom,key)!==vals(was,key));
+}
 function closePanel(){ $('#panel').classList.remove('open'); selId=null; selTag=null; drawTags() }
 // The phone's Back button (Android app): close what is open first, one thing at a time; false = nothing left to close.
 K.back = () => {
@@ -772,6 +790,9 @@ async function saveEq(k){
   // so the server can merge edits to different fields and flag real clashes
   const {P,changes,was}=eqDiff(k,now);
   if(!Object.keys(changes).length){ toast('Nothing changed'); return }
+  const err=$('#cfErr');
+  if(changes.custom&&lockedCustom(k,now.custom).length){ if(err){ err.textContent=LOCKED_WHY; err.style.display='' } return }
+  if(err){ err.textContent=''; err.style.display='none' }
   const note=document.getElementById('f_rnote');
   const r=await send('equipment',{kks:k,changes,base:was},k,note?.value.trim());
   if(r){ panelEq={k,live:r.status==='approved'?{...P.live,...changes}:P.live,shown:{...P.shown,...changes}}; if(note) note.value='' }   // (the note went with it)
