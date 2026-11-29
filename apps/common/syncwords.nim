@@ -7,7 +7,7 @@ import kks/json
 
 const
   OfflineAfter* = 300          ## s without a successful sync with any device before a device says it is offline
-  UxOn*: seq[string] = @[]     ## switched changes a release has turned on (the UI and UX policy's 8.5)
+  UxOn*: seq[string] = @["offline-state"]   ## switched changes a release has turned on (the UI and UX policy's 8.5)
   OfflineWord* = "Offline"
   OnlineWord* = "Online"
   LookingWord* = "Looking for the plant's devices…"   ## before the first sync round has finished

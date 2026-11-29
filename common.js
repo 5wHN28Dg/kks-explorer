@@ -9,7 +9,7 @@ const K = {me: null, online: true, reauth: false, outbox: [], listeners: []};
 // A switched change stays off until a release lists it in K.UX_ON. To try one before that, open any page once with
 // ?ux=NAME (several: ?ux=a,b); this browser keeps it until a page is opened with ?ux= and nothing after it. Only the
 // names in K.UX_KNOWN are kept (a link can't switch on anything else).
-K.UX_ON = [];
+K.UX_ON = ['offline-state'];
 K.UX_KNOWN = ['phone-header', 'offline-state'];
 K.ux = name => {
   try {

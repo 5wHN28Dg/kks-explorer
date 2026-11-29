@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 /** Switched changes waiting for the owner's check (the UI and UX policy's tier 2, its 8.5): off unless a release lists
  *  them in ON, a build for the check sets -PkksUx=name, or (debug builds) the DEBUG_UX broadcast turns them on. */
 object Ux {
-    val ON: List<String> = emptyList()
+    val ON: List<String> = listOf("offline-state")
     fun on(ctx: Context, name: String): Boolean = name in ON || name in BuildConfig.KKS_UX.split(',') ||
         name in (ctx.getSharedPreferences("ux", Context.MODE_PRIVATE).getString("on", "") ?: "").split(',')
 }

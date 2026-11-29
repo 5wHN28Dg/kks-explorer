@@ -1,7 +1,7 @@
 ## #372, #487: the desktop apps' sync state words (apps/common/syncwords.nim), the same as Android's ui/Status.kt and
 ## the web's K.syncWords (tests/test_sync_words.py compares the sentences).
 ##   nim r --hints:off --path:core/src --path:apps/common tests/test_syncwords.nim
-import std/unittest
+import std/[os, unittest]
 import kks/json
 import syncwords
 
@@ -39,3 +39,6 @@ suite "the sync state in the same words on every client":
     check statusHead("", "", true, "10:30") == ("Syncing…", true)
     check statusHead("", "", false, "10:30") == ("Last sync 10:30", false)
     check statusHead("", "", false, "") == ("Not synced yet", false)
+  test "switched on by the release (UxOn), with no KKS_UX":
+    delEnv("KKS_UX")
+    check uxOn("offline-state")

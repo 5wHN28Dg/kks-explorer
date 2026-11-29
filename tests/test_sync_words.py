@@ -41,5 +41,15 @@ class SyncWords(unittest.TestCase):
             self.assertIn('"offline-state"', read(*path), path)
 
 
+    def test_switched_on(self):
+        # the release turns offline-state on in every client's list at once (#488: after the server runs #484)
+        nim = read('apps', 'common', 'syncwords.nim')
+        kt = read('android', 'app2', 'src', 'main', 'kotlin', 'kks', 'explorer', 'ui', 'Status.kt')
+        js = read('common.js')
+        self.assertIn('"offline-state"', re.search(r'UxOn\*: seq\[string\] = @\[([^\]]*)\]', nim).group(1))
+        self.assertIn('"offline-state"', re.search(r'val ON: List<String> = listOf\(([^)]*)\)', kt).group(1))
+        self.assertIn("'offline-state'", re.search(r'K\.UX_ON = \[([^\]]*)\]', js).group(1))
+
+
 if __name__ == '__main__':
     unittest.main()
