@@ -1,0 +1,9 @@
+# Evidence for PR #544
+scripts' commit: 9780deed
+commands: web: KKS_SERVER=<this branch's server> KKS_SHOTS=DIR platform/linux/e2e/test_web_letter_unit.py (chromium, firefox, webkit; 1200x800; the panel of a J0 tag)
+data: synthetic (the test fixtures; invented J0 codes)
+
+sha256 per image:
+6f63ea0479cc7d14f25d7d06b4348af52d51a9bbbfcea54efaff47ca291170c6  letter-unit-panel-chromium.png
+5ae719ebb9983bac740faa1324c71de30f23d818eab98fbf6161bbf28eae8905  letter-unit-panel-firefox.png
+60ab26cccd731a4f574d3a9b25c6064594eda0113fc86a51df156f27820b52ce  letter-unit-panel-webkit.png
