@@ -316,7 +316,7 @@ func _place(ps: PackedScene) -> void:
 	_say.outline_size = 8
 	_say.modulate = Color(1, 0.55, 0.5)
 	_say.width = 900
-	W.wrap_text(_say)
+	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_say.no_depth_test = true
 	_say.visible = false
 	scene.add_child(_say)

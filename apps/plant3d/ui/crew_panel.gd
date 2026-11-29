@@ -25,6 +25,7 @@ const W = preload("res://ui/widgets.gd")
 const SimClock = preload("res://ui/sim_clock.gd")
 const Debrief = preload("res://ui/debrief.gd")
 const Discussions = preload("res://ui/discussions.gd")     # the discussion panel and its radio lines (REALISM.md §6.3.1)
+const Permits = preload("res://ui/permits.gd")
 const WoPanel = preload("res://ui/wo_panel.gd")            # a work order step's words
 const StoresPanel = preload("res://ui/stores_panel.gd")    # the jump's rule, the store counter (REALISM.md §2.23)
 

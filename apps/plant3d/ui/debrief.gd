@@ -566,7 +566,7 @@ static func drive_text(sm, ev: Array) -> String:
 			"auto": "let the engine drive"}.get(str(ev[4]), "")
 	if str(ev[4]) == "stop":
 		var at: int = sm.pix.get(ev[5], -1) if typeof(ev[5]) == TYPE_STRING else -1
-		what = "stopped and opened the doors at %s" % (String(sm.places[at].get("name", sm.places[at]["id"])) if at != -1
+		what = "stopped and opened the doors at %s" % (Names.place(sm, String(sm.places[at]["id"])) if at != -1
 				else str(ev[5]))
 	if what == "":
 		what = str(ev[4])
