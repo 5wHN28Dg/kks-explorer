@@ -302,5 +302,63 @@ const KSys = (() => {
     return ls.findIndex(l => l.label === label && Math.abs(l.x0 - x0) < 0.01 && Math.abs(l.y0 - y0) < 0.01);
   }
 
-  return {decode, photoCover, photoCovers, systemsView, located, pct, coverageView, valveType, withValveType, VALVE_KEY, linksView, findLink};
+  // ---- the sheet list's filter (core model.foldText, sheetMatches, views.sheetsView); sheets-vectors.json checks it
+  const LATIN = [
+    ['a', 'àáâãäåāăąǎÀÁÂÃÄÅĀĂĄǍ'], ['c', 'çćĉċčÇĆĈĊČ'], ['d', 'ďđĎĐ'], ['e', 'èéêëēĕėęěÈÉÊËĒĔĖĘĚ'],
+    ['g', 'ĝğġģĜĞĠĢ'], ['h', 'ĥħĤĦ'], ['i', 'ìíîïĩīĭįıÌÍÎÏĨĪĬĮİ'], ['j', 'ĵĴ'], ['k', 'ķĶ'], ['l', 'ĺļľŀłĹĻĽĿŁ'],
+    ['n', 'ñńņňÑŃŅŇ'], ['o', 'òóôõöøōŏőÒÓÔÕÖØŌŎŐ'], ['r', 'ŕŗřŔŖŘ'], ['s', 'śŝşšŚŜŞŠ'], ['t', 'ţťŧŢŤŦ'],
+    ['u', 'ùúûüũūŭůűųÙÚÛÜŨŪŬŮŰŲ'], ['w', 'ŵŴ'], ['y', 'ýÿŷÝŸŶ'], ['z', 'źżžŹŻŽ']];
+  const latin = new Map();
+  for (const [b, cs] of LATIN) for (const c of cs) latin.set(c, b);
+  // text as search compares it: ASCII case, Latin accents, Arabic letter forms (أ إ آ ٱ → ا, ة → ه, ى → ي; harakat,
+  // the dagger alif, tatweel and combining marks dropped; Arabic-Indic digits → 0–9). The same on every client.
+  function fold(s) {
+    let o = '';
+    for (const ch of String(s || '')) {
+      const c = ch.codePointAt(0);
+      if (c < 0x80) o += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : ch;
+      else if ((c >= 0x300 && c <= 0x36F) || (c >= 0x64B && c <= 0x65F) || c === 0x670 || c === 0x640) continue;
+      else if (c === 0x622 || c === 0x623 || c === 0x625 || c === 0x671) o += '\u0627';
+      else if (c === 0x629) o += '\u0647';
+      else if (c === 0x649) o += '\u064A';
+      else if (c >= 0x660 && c <= 0x669) o += String(c - 0x660);
+      else if (c >= 0x6F0 && c <= 0x6F9) o += String(c - 0x6F0);
+      else o += latin.get(ch) || ch;
+    }
+    return o;
+  }
+  const searchWords = q => fold(q).split(/[ \t\v\r\n\f]+/).filter(Boolean);   // core model.searchWords
+  // per sheet id: {tags, review, systems} from the effective tags, once per load (core model.merge's sheetStats)
+  function sheetIndex(tags) {
+    const out = new Map();
+    for (const t of tags || []) {
+      let st = out.get(t.sheet); if (!st) out.set(t.sheet, st = {tags: 0, review: 0, systems: new Set()});
+      st.tags++; if (t.status === 'review') st.review++;
+      const d = /^\d{2}([A-Z]{3})\d{2}[A-Z]{2}\d{3}$/.exec(t.kks || ''); if (d) st.systems.add(d[1]);
+    }
+    return out;
+  }
+  // the sheets a filter keeps, in its order: every word in the name or id, or (three letters) a system code of one of
+  // the sheet's tags; name matches first, then the ones found by a system code, each in the plant's order
+  // -> [{id, name, tags, review, via: [system codes it was found by]}]
+  function sheetsView(sheets, index, q = '') {
+    const words = searchWords(q), first = [], later = [];
+    for (const s of sheets || []) {
+      const st = (index && index.get(typeof s.id === 'string' ? s.id : '')) || {tags: 0, review: 0, systems: new Set()};
+      const id = typeof s.id === 'string' ? s.id : '', nm = typeof s.name === 'string' ? s.name : '';   // core parseSheets
+      const row = via => ({id, name: nm, tags: st.tags, review: st.review, via});
+      if (!words.length) { first.push(row([])); continue }
+      const hay = fold(nm) + '\n' + fold(id), via = [];
+      let ok = true;
+      for (const w of words) {
+        if (hay.includes(w)) continue;
+        if (/^[a-z]{3}$/.test(w) && st.systems.has(w.toUpperCase())) { if (!via.includes(w.toUpperCase())) via.push(w.toUpperCase()); continue }
+        ok = false; break;
+      }
+      if (ok) (via.length ? later : first).push(row(via));
+    }
+    return first.concat(later);
+  }
+
+  return {decode, photoCover, fold, sheetIndex, sheetsView, photoCovers, systemsView, located, pct, coverageView, valveType, withValveType, VALVE_KEY, linksView, findLink};
 })();

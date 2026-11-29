@@ -64,6 +64,9 @@ jobs:
       - name: The links vectors still match core views.linksView (systems.js KSys.linksView is checked against them)
         working-directory: core
         run: nim r --hints:off --path:src ../tests/web/make_links_vectors.nim | diff -u ../tests/web/links-vectors.json -
+      - name: The sheet-list vectors still match core views.sheetsView (systems.js KSys.sheetsView is checked against them)
+        working-directory: core
+        run: nim r --hints:off --path:src ../tests/web/make_sheets_vectors.nim | diff -u ../tests/web/sheets-vectors.json -
 
   platform-linux:
     runs-on: ubuntu-26.04
@@ -366,6 +369,8 @@ jobs:
         run: .venv/bin/python tests/web/test_systems.py -v -k ${{ matrix.engine }}
       - name: systems.js KSys.linksView against core views.linksView's vectors (tests/web)
         run: .venv/bin/python tests/web/test_links.py -v -k ${{ matrix.engine }}
+      - name: systems.js KSys.sheetsView against core views.sheetsView's vectors (tests/web)
+        run: .venv/bin/python tests/web/test_sheets.py -v -k ${{ matrix.engine }}
       - name: systems.js's coverageView against core views.coverageView (tests/web)
         run: .venv/bin/python tests/web/test_coverage.py -v -k ${{ matrix.engine }}
       - if: failure()
