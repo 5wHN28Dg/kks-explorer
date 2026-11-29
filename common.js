@@ -10,7 +10,7 @@ const K = {me: null, online: true, reauth: false, outbox: [], listeners: []};
 // ?ux=NAME (several: ?ux=a,b); this browser keeps it until a page is opened with ?ux= and nothing after it. Only the
 // names in K.UX_KNOWN are kept (a link can't switch on anything else).
 K.UX_ON = [];
-K.UX_KNOWN = ['phone-header'];
+K.UX_KNOWN = ['phone-header', 'sheet-search'];
 K.ux = name => {
   try {
     const q = new URLSearchParams(location.search);
