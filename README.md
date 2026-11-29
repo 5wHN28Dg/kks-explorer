@@ -103,7 +103,7 @@ Samsung Galaxy Note 9 is the oldest phone it is tuned for. Decision `docs/decisi
 
 Its guides and pictures are on the wiki: [Walkdown Plant](https://github.com/5wHN28Dg/kks-explorer/wiki/Walkdown-Plant).
 
-**Reporting a problem.** Where it is switched on, Settings → About → Report a problem shows the whole report before
+**Reporting a problem.** Settings → About → Report a problem shows the whole report before
 anything leaves your device: the app's version, your device's model, processor, memory, operating system and graphics,
 the window and UI size, the scenario and its plant time, and the app's last log lines; the run's inputs only if you
 tick the box for them. Player names, session codes, network addresses and your folders are left out. Nothing is sent
@@ -134,4 +134,4 @@ Known gaps:
 - Some buttons that reset or remove sit close to others, the codes on the control room screens are small on phones, panels can cover the look stick, and the HUD's text has no backing ([#412](https://github.com/5wHN28Dg/kks-explorer/issues/412)).
 - Graphics below the minimum Walkdown Plant needs get a slower renderer: about 12 frames a second on Intel HD Graphics 4400. Smooth play on Windows with the graphics it asks for is not checked: there is no such computer to test on ([#457](https://github.com/5wHN28Dg/kks-explorer/issues/457)).
 
-To report a barrier, open an issue at <https://github.com/5wHN28Dg/kks-explorer/issues> (Walkdown Plant has no Report a problem in the app yet: [#446](https://github.com/5wHN28Dg/kks-explorer/issues/446)). A reported barrier counts as a major problem until it has been looked at.
+To report a barrier, use Settings → About → Report a problem in Walkdown Plant, or open an issue at <https://github.com/5wHN28Dg/kks-explorer/issues>. A reported barrier counts as a major problem until it has been looked at.

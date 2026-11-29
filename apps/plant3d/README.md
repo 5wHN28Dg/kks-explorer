@@ -318,7 +318,8 @@ minutes and more). `ui/autosave.gd` saves the whole run to `user://run.save`:
   says so.
 - **After an update** (issue #447; a tier-2 change of the UI and UX policy, 8.5, **on since the owner's OK** of
   2026-11-23 on #474: the project setting `walkdown/carry_saves_over`, removed in the first release after that OK;
-  until then an `override.cfg` beside the exe with `[walkdown]` and `carry_saves_over=false` turns it off; off, the offer is plant-v0.3.0's, which refuses a save of another
+  until then an `override.cfg` beside a raw export's exe (not the MSIX or Flatpak, whose folders are read-only, nor
+  Android, which needs a build) with `[walkdown]` and `carry_saves_over=false` turns it off; off, the offer is plant-v0.3.0's, which refuses a save of another
   build and replaces it at New run; `tests/save_offer_shots.gd` makes the screenshots of both): a save of another build (another app version or other content) is offered too,
   and says which version saved it. Continue makes the run again in this build (`ui/run_migrate.gd`): the engine is
   deterministic and every change a run makes to the plant is an input in its log, so a fresh engine of this build is
@@ -446,8 +447,9 @@ instance when the app already runs.
   anyway or Quit, and "Don't show this again" (`[graphics] min_gpu_notice_off` in `user://settings.cfg`). Escape and
   gamepad B mean Continue anyway. Not on phones, and not for a scripted start (`walk=`, `shot=`, `mp=`, `probe=` and the like: `SCRIPTED` in the script). **On
   since the owner's OK** of 2026-11-23 on #455 (the UI and UX policy's tier 2, 8.5): the project setting
-  `walkdown/min_gpu_message`, removed in the first release after that OK; until then an `override.cfg` beside the
-  exe with `[walkdown]` and `min_gpu_message=false` turns it off.
+  `walkdown/min_gpu_message`, removed in the first release after that OK; until then an `override.cfg` beside a
+  raw export's exe (not the MSIX or Flatpak: read-only folders) with `[walkdown]` and `min_gpu_message=false` turns
+  it off.
 
 ## Quality tiers (R9)
 

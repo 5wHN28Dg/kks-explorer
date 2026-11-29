@@ -9,7 +9,7 @@
 ## - an issue's link carries the report, or, when too long, says it was copied;
 ## - a script error says once where to report it;
 ## - on by default (the project setting, since the owner's OK on #505);
-## - switched off: no button, no view, no log kept (the app as before).
+## - switched off: no button and no view (the app as before).
 extends RefCounted
 
 const App = preload("res://tests/ui_app.gd")

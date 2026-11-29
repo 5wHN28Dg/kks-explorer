@@ -8,8 +8,8 @@
 ##
 ## Behind a switch (the user's UI and UX policy 8.5: a tier-2 change merges behind a switch that is off), on since the
 ## owner's OK of 2026-11-23 (#455): the project setting `walkdown/min_gpu_message` (project.godot). The switch goes in
-## the first release after that OK; until then an override.cfg beside the exe ([walkdown] min_gpu_message=false)
-## turns the message off.
+## the first release after that OK; until then an override.cfg beside a raw export's exe ([walkdown]
+## min_gpu_message=false) turns the message off.
 ##
 ## Keys: Tab and the arrows move between the box and the buttons, Enter or Space presses; Escape and gamepad B mean
 ## Continue anyway (they close the message, as they close any layer: the rulebook's N2; quitting is always a press).
