@@ -279,7 +279,8 @@ None (the old Workshop exception is a Plant budget now).
 
 The checklist of duties per place is the owner's (T0). Places offered: GitHub releases (Android APK, Windows MSIX,
 Flatpak bundle) and the plant's own server; no app store. Until the owner writes the checklist, every T0 question is
-an owner-check item, and the change it belongs to doesn't merge until the owner answers (#442).
+an owner-check item, and the change it belongs to doesn't merge until the owner answers (#442). The draft, for the
+owner to read: [t0-checklist.md](t0-checklist.md) (the plant server, Walkdown's relay and GitHub releases).
 
 ## Owner items (only the owner settles these)
 
