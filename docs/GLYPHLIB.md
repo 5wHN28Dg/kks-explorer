@@ -36,5 +36,18 @@ The vectors are stored exactly as the original pickle held them.
 
 **Version 1 content** (2026-10-01): 13,794 glyphs, 49 labels. The gzip file is 9.4 MB; the pickle is 35 MB.
 
-Adding glyphs today means writing new rows into this file (a calibration tool for that is on the backlog). Write it
-deterministically: gzip level 9, mtime 0.
+**Adding glyphs** means appending rows to this file, written deterministically: gzip level 9, mtime 0
+(`saveGlyphLib` in fontlib.nim). The calibration tool does it from tags a person confirmed:
+
+    kks-calibrate --data-dir plant-data --sheet ID [--sheet ID ...] [--labels CHARS] [--glyphs IN.kgl] --out OUT.kgl
+
+For each tag on those sheets whose status is `verified` or `confirmed` and that sits on a paired box, it reads the box
+again. Where the reading has as many characters as the confirmed code (each glyph one character), every character read
+wrong becomes a new row labelled with the confirmed character. `--labels` keeps only those characters. A row the
+library already holds is not added again, and a row identical to one with another label is refused. No rule changes:
+the reader only gets more examples. Then run the reader's regression on every sheet before using the new library
+(importer/README, "Changing the glyph library").
+
+**Changes since version 1:**
+- 2026-11-29: G samples from the hand-verified boxes of Block 1's closed cooling water system sheet, where the small
+  font's G was read as 6 (`kks-calibrate --sheet b1ccwsys --labels G`).
