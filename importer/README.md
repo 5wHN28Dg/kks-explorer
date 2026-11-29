@@ -10,7 +10,7 @@ history) and **read exactly what that importer read**. That was the gate of deci
 
     kks-import DRAWING.pdf "Display name" [SHEET_ID] [--rotate auto|0|90|180|270] [--replace]
                [--data-dir plant-data] [--glyphs importer/fontlib.kgl] [--effort 7] [--legend auto|hrsg|none]
-               [--reader auto|glyphs|text] [--unit NN]
+               [--reader auto|glyphs|text] [--unit UNIT]
 
 The last output line is `RESULT {json}` (with `links`: the connectors found). Formats: docs/PATHSTORE.md (the files), docs/GLYPHLIB.md (the glyph
 library).
@@ -46,8 +46,8 @@ files as the glyph reader's (`.kkp`, overview pyramid, sheets.json, tags.json, c
 - **A unit of a letter and a digit** (`J0`, which the plant's documents print for plant-wide equipment) is read from
   text only (the owner's choice, 2026-11-29). The glyph reader keeps two digits: it reads a 1 as I or J, so a letter
   there is far more often a misread 1 than a real letter unit.
-- **Unit number left out:** some drawings write `LLLDD` over `LLDDD` and give the unit only in the title block.
-  Such tags go to the review queue (`suspect`, with a note), or, with `--unit NN` (two digits, or a letter and a digit), get that number and a note saying so.
+- **Unit left out:** some drawings write `LLLDD` over `LLDDD` and give the unit only in the title block.
+  Such tags go to the review queue (`suspect`, with a note), or, with `--unit UNIT` (two digits, or a letter and a digit), get that unit and a note saying so.
 - **Boxes:** the runs' union, 1 pt around, in the same frame as the glyph reader's. Ids are `t<n>` in page order (top to
   bottom, then left to right). The same code twice on a sheet is flagged as by the glyph reader.
 - **Orientation:** the turn (0/90/180/270) with the best score: characters reading left to right or up the page (a
