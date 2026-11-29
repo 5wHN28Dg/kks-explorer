@@ -192,7 +192,7 @@ suite "descriptions and valve types: only an admin or the manager (switch admin-
     check s["status"].s == "conflict" and s["admin_only"].s == AdminFieldsApproveWhy
     check mgrApi.call(mgr, "POST", "/api/submissions/" & $s["id"].i & "/approve", j("""{"force":true}""")).status == 403
     # switched off, the same proposal can be forced through as before
-    setCoreUx([])
+    setCoreUx(["-admin-fields"])
     check openSub().get("admin_only") == nil
     check mgrApi.call(mgr, "POST", "/api/submissions/" & $s["id"].i & "/approve", j("""{"force":true}""")).status == 200
     check liveCustom() == custom(("Description", "Stop valve, feed water"), ("Size", "DN80"))
