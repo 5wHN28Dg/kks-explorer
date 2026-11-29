@@ -1434,7 +1434,7 @@ const phoneHeader=(()=>{
   menu.addEventListener('focusout',away); btn.addEventListener('focusout',away);
   function apply(){
     const on=PHONE.matches, f=document.activeElement, keep=f&&items.includes(f); hdr.classList.toggle('phonehead',on);
-    // (the floor button after More: when there is no room for it, it takes a row of its own and More stays put, #483)
+    // (the floor button after More: on a phone held upright it has a row of its own, and More stays put, #483)
     if(on){ menu.append(...items); $('#revBtn').after(btn); btn.after(chip); hdr.append(menu) }
     else { close(false); items.forEach((el,i)=>marks[i].after(el)); btn.remove(); chip.remove(); menu.remove() }
     label()
