@@ -158,14 +158,16 @@ proc runBatch(w: Win, action: string, chosen: seq[JNode]) =
   pickShow()       # (both buttons off while it runs; nothing if their page has gone)
   # one proposal per turn of the message loop, saying how far it got: the window stays live during a long batch
   var done, i = 0
-  var held, competing, failed: seq[string]
+  var held, competing, locked, failed: seq[string]
   var step: proc ()
   step = proc () =
     if i < chosen.len:
       let sub = chosen[i]
       inc i
       let id = sub["id"].i
-      if action == "approve" and sub["status"].s == "conflict":
+      if action == "approve" and s(sub, "admin_only").len > 0:
+        locked.add "#" & $id      # a member's change to a description or valve type: it can only be rejected
+      elif action == "approve" and sub["status"].s == "conflict":
         held.add "#" & $id
       elif action == "approve" and id in pickCompeting:
         competing.add "#" & $id
@@ -186,6 +188,9 @@ proc runBatch(w: Win, action: string, chosen: seq[JNode]) =
     if held.len > 0:
       msg.add " Not approved: " & held.join(", ") & (if held.len == 1: " clashes" else: " clash") &
               " with the value as it is now; decide " & (if held.len == 1: "it on its" else: "them on their") & " own."
+    if locked.len > 0:
+      msg.add " Not approved: " & locked.join(", ") & ": members can no longer change descriptions and valve types; " &
+              "reject " & (if locked.len == 1: "it" else: "them") & "."
     if competing.len > 0:
       msg.add " Not approved: " & competing.join(", ") & ": several photos of one kind compete for " &
               (if competing.len == 1: "its" else: "their") & " code; choose with “Use this one”."
@@ -279,6 +284,10 @@ proc approvals(w: Win, p: Page) =
                     (if s(sub, "request_note").len > 0: " · note: " & s(sub, "request_note") else: ""))
               for (lab2, v) in proposalRows(sub): p.field(lab2, v, readonly = true)
               if conflict: p.field("Held", "It clashes with the current value or another proposal: " & s(sub, "note"), readonly = true)
+              # a member's change to a description or valve type (core fieldrules, the switch admin-fields): it can
+              # only be rejected, and this line in place of Approve says why
+              let adminOnly = s(sub, "admin_only")
+              if adminOnly.len > 0: p.label(adminOnly)
               if w.isAdmin:
                 let cb = p.check("Select #" & $id, id in picked, proc (on: bool) =
                   if on:
@@ -303,7 +312,7 @@ proc approvals(w: Win, p: Page) =
                       w.rebuildSide())
                   specs.add ("Add", proc () =
                     if w.act(id, "approve", newObj(), "Added"): w.rebuildSide())
-                else:
+                elif adminOnly.len == 0:
                   specs.add ((if conflict: "Approve anyway" else: "Approve"), proc () =
                     if w.act(id, "approve", newObj(@[("force", newBool(conflict))]), "Approved"): w.rebuildSide())
                 specs.add ("Reject", proc () =

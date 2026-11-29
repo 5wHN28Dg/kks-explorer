@@ -175,6 +175,12 @@ proc isAdmin*(w: Win): bool =
   let (ok, me) = w.a.me
   ok and me.isAdmin
 
+proc role*(w: Win): string =
+  ## the person's own role ("user" = a member, "admin", "manager"; "" before joining): what the core's field rules
+  ## (kks/fieldrules) decide by
+  let (ok, me) = w.a.me
+  if ok: me.role else: ""
+
 proc trySubmit*(w: Win, kind: string, payload: JNode, what: string, note = "", clientId = ""): (string, string) =
   ## Propose a change (members) or make it (admins) and say how it went. -> (status, error): status "approved",
   ## "pending" or "conflict", or "" with the reason. `clientId`: the core returns the first submission for a repeat

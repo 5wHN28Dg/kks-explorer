@@ -832,6 +832,7 @@ proc runningElsewhere(id: string): bool =
   g_object_unref_p(bus)
 
 proc main() =
+  handCoreUx()      # the core's switched rules (admin-fields) read KKS_UX as the app's own switches do
   if getEnv("KKS_TIMING").len > 0: viewer.startedAt = epochTime()
   timing("main")
   # one instance per user; a separate data folder (tests, a second profile) is its own application, with its own ID

@@ -493,6 +493,7 @@ proc showMain() =
   w.resumePhotos()          # the photos left from before (a crash, a kill, a logout) go first, in their order
 
 proc main() =
+  handCoreUx()      # the core's switched rules (admin-fields) read KKS_UX as the app's own switches do
   # a walkdown:// link on the command line (MSIX's protocol activation, decision 0058): the first one is taken
   var link = ""
   for p in commandLineParams():
