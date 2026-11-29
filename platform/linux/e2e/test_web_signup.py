@@ -91,6 +91,8 @@ class WebSignup(unittest.TestCase):
             sctx = browser.new_context(viewport={'width': 320, 'height': 400}, device_scale_factor=2)
             s = sctx.new_page()
             s.goto(self.base + '/')
+            sbox = s.locator('#kov form #forgotHow summary').bounding_box()   # (the 48 px target at phone width too)
+            self.assertTrue(sbox['height'] >= 48 and sbox['width'] >= 48, sbox)
             s.locator('#kov form #forgotHow summary').click()          # (opened: the details are in reach too)
             for sel in ('#kov form h1', '#kov form #forgotPw', '#kov form #forgotHow p', '#kov form #signinAbout'):
                 s.locator(sel).scroll_into_view_if_needed()
