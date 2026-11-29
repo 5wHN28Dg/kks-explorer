@@ -2957,7 +2957,7 @@ class Phone(unittest.TestCase):
         self.server.send_signal(signal.SIGSTOP)
         self.addCleanup(self.server.send_signal, signal.SIGCONT)
         ui.find('Offline', exact=True, timeout=60)
-        scale = ui.sh('settings', 'get', 'system', 'font_scale').strip() or '1.0'
+        scale = ui.sh('settings', 'get', 'system', 'font_scale').strip().replace('null', '') or '1.0'
         self.addCleanup(ui.sh, 'settings', 'put', 'system', 'font_scale', scale)
         self.addCleanup(ui.sh, 'wm', 'size', 'reset')
         self.addCleanup(ux, '--ei', 'waiting', '-1')

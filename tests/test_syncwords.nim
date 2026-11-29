@@ -23,3 +23,19 @@ suite "the sync state in the same words on every client":
     check stateLine(LookingWord, waitingWords(0)) == "Looking for the plant's devices…"
     check stateLine(OnlineWord, "") == "Online"
     check stateLine(LookingWord, waitingWords(3)) == "Looking for the plant's devices…"   # (no count while looking)
+  test "GNOME's banner: offline always, online the count, nothing while looking":
+    check bannerWords(OfflineWord, "") == "Offline"
+    check bannerWords(OfflineWord, waitingWords(2)) == "Offline · 2 changes waiting to be sent"
+    check bannerWords(OnlineWord, waitingWords(1)) == "Online · 1 change waiting to be sent"
+    check bannerWords(OnlineWord, "") == ""
+    check bannerWords(LookingWord, waitingWords(3)) == ""        # (the subtitle says it is looking)
+  test "Windows' status line: the state first; still looking, not Syncing or Not synced yet as well":
+    check statusHead(OnlineWord, "", false, "10:30") == ("Online · Last sync 10:30", false)
+    check statusHead(OfflineWord, waitingWords(3), true, "10:30") == ("Offline · 3 changes waiting to be sent · Syncing…", true)
+    check statusHead(LookingWord, waitingWords(3), true, "") == (LookingWord, false)
+    check statusHead(LookingWord, "", false, "10:30") == ("Looking for the plant's devices… · Last sync 10:30", false)
+    check statusHead(OnlineWord, "", false, "") == ("Online · Not synced yet", false)
+  test "Windows' status line switched off: as before":
+    check statusHead("", "", true, "10:30") == ("Syncing…", true)
+    check statusHead("", "", false, "10:30") == ("Last sync 10:30", false)
+    check statusHead("", "", false, "") == ("Not synced yet", false)

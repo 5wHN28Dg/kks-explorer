@@ -52,6 +52,22 @@ proc stateLine*(state, waiting: string): string =
   ## no count (as on Android, whose line keeps one height: the count follows within the first round)
   if waiting.len == 0 or state == LookingWord: state else: state & " · " & waiting
 
+proc bannerWords*(state, waiting: string): string =
+  ## GNOME's banner: offline always; online, the count once it is shown; nothing while still looking (the subtitle says
+  ## so) or with nothing waiting
+  if state == OfflineWord or (waiting.len > 0 and state != LookingWord): stateLine(state, waiting) else: ""
+
+proc statusHead*(state, waiting: string, syncing: bool, lastSync: string): tuple[text: string, final: bool] =
+  ## Windows' status line up to its internet part: "Online · Last sync 10:30", "Offline · 3 changes … · Syncing…"
+  ## (`final`: nothing follows); still looking, the state alone with the last sync, never "Syncing…" or "Not synced
+  ## yet" as well. `state` "" (switched off): the line as before, "Syncing…", "Last sync 10:30", "Not synced yet".
+  let head = if state.len == 0: "" else: stateLine(state, waiting) & " · "
+  let looking = state == LookingWord
+  if syncing and not looking: return (head & "Syncing…", true)
+  if lastSync.len > 0: (head & "Last sync " & lastSync, false)
+  elif looking: (LookingWord, false)
+  else: (head & "Not synced yet", false)
+
 proc shownWaiting*(snap: JNode, offline: bool, since: var int64, nowMs: int64): int64 =
   ## the changes to show: all of them offline; online only once they have waited WaitingShownAfter (so an edit sent
   ## within seconds neither shows nor is read out). `since` keeps when they began to wait (0 = nothing waits).

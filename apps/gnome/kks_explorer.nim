@@ -168,7 +168,7 @@ proc showSyncState(w: Win) =
   # the same line as the other clients' ("Offline · 3 changes waiting to be sent", "Online · 3 changes …", #487);
   # online with nothing shown waiting, or still looking (the subtitle says so), no banner
   let state = stateWord(snap, nowMs() div 1000)
-  let say = if offline or (wt.len > 0 and state != LookingWord): stateLine(state, wt) else: ""
+  let say = bannerWords(state, wt)
   # the drawing's banner always; the sheets' only when the window is too narrow to show both pages (one says it)
   let narrow = w.split != nil and adw_navigation_split_view_get_collapsed(w.split) != 0
   for i, b in w.offlineBanners:
