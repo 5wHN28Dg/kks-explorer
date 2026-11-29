@@ -4,6 +4,8 @@
 ##     [--pseudo]   the texts pseudo-localised (accented and 40 % longer: labels that must grow)
 ##     [--phone]    at the phone's UI scale (1.35, the Note 9's), at 150 % (its default size) and 200 %; run it at the
 ##                  phone's window, --resolution 2220x1080
+##     [--hold=SECONDS] only the first start's notice at 100 %, held that long and not saved (for the screen reader's
+##                  tree: tools/ui_audit/plant_a5_script.py)
 ## At the window's size, at UI sizes 100 %, 150 % and 200 %: the first start's notice (the focus on Continue, then Tab
 ## to the box, the box ticked), with Reduced motion on (the box fixed on), and as opened again from the settings (Close;
 ## over a stand-in for the dimmed plant). Its controls' rectangles are printed (the UI-UX policy's evidence pack).
@@ -22,7 +24,10 @@ func _run() -> void:
 	var out := "user://flash_notice_shots"
 	var pseudo := false
 	var phone := false
+	var hold := 0.0
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hold="):
+			hold = a.substr(7).to_float()
 		if a == "--phone":
 			phone = true
 		if a.begins_with("--out="):
@@ -38,6 +43,15 @@ func _run() -> void:
 	var under := ColorRect.new()      # a stand-in for the plant under the notice opened from the settings
 	under.color = Color(0.35, 0.45, 0.55)
 	under.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if hold > 0.0:
+		W.apply_ui_size(root, 1.0)
+		var held = FlashNotice.new(ConfigFile.new())
+		root.add_child(held)
+		await create_timer(hold).timeout
+		held.free()
+		under.free()
+		quit()
+		return
 	for f in ([1.5, 2.0] if phone else [1.0, 1.5, 2.0]):
 		W.apply_ui_size(root, f)
 		for kind in ["first", "reduced", "again"]:
