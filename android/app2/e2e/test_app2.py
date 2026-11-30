@@ -2248,6 +2248,22 @@ class Phone(unittest.TestCase):
         self.wait_server(lambda: all(x['status'] == 'approved' for x in omar.req('GET', '/api/submissions?status=all')['submissions']),
                          'Approve selected never reached the server')
         check_none('Approve selected and the reload after it')
+        # Devices' invite: making it and ending it (Close) wait for the core off the main thread too (an accept
+        # certifies the device: a log write). Devices' own first read is at once, on the main thread (#539): the log
+        # is cleared after it
+        ui.sh('input', 'keyevent', '4')
+        ui.tap('Devices', exact=True)
+        ui.scroll_to('Show an invite', exact=True)
+        time.sleep(1)
+        ui.adb('logcat', '-c')
+        ui.tap('Show an invite', exact=True)
+        ui.find('Waiting for a device…', exact=True, timeout=20)
+        check_none('Making an invite')
+        ui.adb('logcat', '-c')
+        ui.tap('Close', exact=True)
+        ui.find('Show an invite', exact=True, timeout=10)
+        time.sleep(1)       # (the cancel is sent as the dialog closes; an invite lives on this phone, not the server)
+        check_none('Closing an invite')
 
     def test_panel_keyboard(self):
         """the UI/UX audit of #363 (R3): with the keyboard up in the tag panel's form, upright and on its side, the
