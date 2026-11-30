@@ -186,11 +186,21 @@ suite "fonts after a scale change":
     makeFonts(96)
 
 suite "Windows' text size":
-  test "switched off, the text size is 1 (as released)":
+  test "switched off (KKS_UX_OFF), the text size is 1 (the path it replaced)":
+    putEnv("KKS_UX_OFF", TextSizeSwitch)
     putEnv("KKS_TEST_TEXT_SCALE", "1.5")
     check systemTextScale() == 1.0
     check not refreshTextScale()
     check textScale == 1.0
+    delEnv("KKS_UX_OFF")
+
+  test "on as released (#516: UxOn lists it): Windows' text size followed with no KKS_UX":
+    delEnv("KKS_UX")
+    putEnv("KKS_TEST_TEXT_SCALE", "1.5")
+    check systemTextScale() == 1.5
+    putEnv("KKS_TEST_TEXT_SCALE", "1")
+    discard refreshTextScale()
+    textScale = 1.0
 
   test "at 100 % text the heights are as before":
     check tx(28) == px(28)
@@ -247,6 +257,82 @@ suite "Windows' text size":
     check boldAt(7)
     check not boldAt(1)
     p.destroy()
+    makeFonts(96)
+
+  test "a list's rows wrap at a larger text, never cut by an ellipsis (#514)":
+    putEnv("KKS_UX", TextSizeSwitch)
+    let long = "11LAB70AA500   Valve · A sample sheet with a rather long name · equipment and tag plate photos"
+    proc rows(scale: string): (seq[int], seq[int], int, int) =
+      ## (the picture list's row heights, the plain list's, the room each list's rows have for their text)
+      putEnv("KKS_TEST_TEXT_SCALE", scale)
+      textScale = 1.0
+      makeFonts(96)
+      discard refreshTextScale()
+      let p = newPage(main)
+      MoveWindow(p.hwnd, 0, 0, px(380), 3000, 1)
+      let pl = p.pictureList(@["Nothing long", long], (proc (dc: HDC, r: RECT, item: int, selected: bool) =
+        drawRow(dc, r, (if item == 0: "Nothing long" else: long), selected, int(px(26)))), 26 * 2 + 6,
+        indent = proc (item: int): int = int(px(26)))
+      let l = p.list(@["Nothing long", long], 26 * 2 + 6)
+      p.layout()
+      pump()
+      for h in [pl, l]:
+        check (GetWindowLongPtrW(h, -16) and 0x20) != 0             # LBS_OWNERDRAWVARIABLE: each row its own height
+      for k in 0 .. 1:
+        result[0].add int(SendMessageW(pl, 0x01A1'u32, WPARAM(k), 0))   # LB_GETITEMHEIGHT
+        result[1].add int(SendMessageW(l, 0x01A1'u32, WPARAM(k), 0))
+      result[2] = int(client(pl).right) - int(px(26)) - int(px(4))
+      result[3] = int(client(l).right) - int(px(4))
+      # every row as tall as its text wrapped at the room it has (`fits` measures the same in the e2e)
+      for (h, room, hs) in [(pl, result[2], result[0]), (l, result[3], result[1])]:
+        let dc = GetDC(h)
+        SelectObject(dc, fontOf(h))
+        var m = RECT(left: 0, top: 0, right: int32(room), bottom: 0)
+        discard DrawTextW(dc, newWideCString(long), -1, addr m, 0x400'u32 or 0x10'u32 or 0x800'u32 or 0x2000'u32)
+        ReleaseDC(h, dc)
+        if scale != "1": check hs[1] >= int(m.bottom)
+      p.destroy()
+    let (pic1, plain1, _, _) = rows("1")
+    check pic1 == @[26, 26]                      # at 100 %: one line, as released (the long one ends in an ellipsis)
+    check plain1[0] == plain1[1]
+    let (pic15, plain15, _, _) = rows("1.5")
+    check pic15[0] == int(tx(26))                # a row that fits: one line
+    check pic15[1] > pic15[0]                    # the long one: on as many lines as it needs
+    check plain15[1] > plain15[0]
+    putEnv("KKS_TEST_TEXT_SCALE", "1")
+    textScale = 1.0
+    makeFonts(96)
+
+  test "a row taller than 255 px: its height, or 255 px and its text cut with a mark, and no change on the next layout":
+    putEnv("KKS_UX", TextSizeSwitch)
+    putEnv("KKS_TEST_TEXT_SCALE", "2.25")
+    textScale = 1.0
+    makeFonts(96)
+    discard refreshTextScale()
+    check textScale == 2.25                        # (followed with the switch on: the scale itself, not only Windows')
+    let p = newPage(main)
+    MoveWindow(p.hwnd, 0, 0, px(160), 3000, 1)
+    let huge = "word ".repeat(120)
+    let l = p.list(@["short", huge], 26 * 2 + 6)
+    p.layout()
+    pump()
+    let tall = int(SendMessageW(l, 0x01A1'u32, 1, 0))          # LB_GETITEMHEIGHT: the row's own, or 255 if refused
+    check tall >= MaxRow
+    check int(SendMessageW(l, 0x01A1'u32, 0, 0)) < MaxRow
+    fitRows(l)                                     # (again: nothing to change, the heights stay)
+    check int(SendMessageW(l, 0x01A1'u32, 1, 0)) == tall
+    # ... and its text drawn cut at a word with "…" (never its end lost without a mark)
+    let dc = GetDC(l)
+    SelectObject(dc, fontOf(l))
+    let shown = clipToHeight(dc, huge, int(client(l).right) - int(px(4)), MaxRow - int(px(6)))
+    check shown.endsWith("…")
+    check shown.len < huge.len
+    check clipToHeight(dc, "short", 200, 100) == "short"
+    ReleaseDC(l, dc)
+    p.destroy()
+    putEnv("KKS_TEST_TEXT_SCALE", "1")
+    discard refreshTextScale()
+    textScale = 1.0
     makeFonts(96)
 
   test "a text size change while the app runs: the page's controls follow":

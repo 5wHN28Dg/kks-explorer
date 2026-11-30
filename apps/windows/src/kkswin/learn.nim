@@ -684,10 +684,15 @@ proc makeRail(cw: CW) =
     hadFocus = GetFocus() == cw.rail
     forgetControl(cw.rail)
     DestroyWindow(cw.rail)
+    cw.rail = nil                     # (the new rail's WM_MEASUREITEM comes before it is put here)
   # LBS_OWNERDRAWVARIABLE, LBS_HASSTRINGS, LBS_DISABLENOSCROLL: the scroll bar always there, so each row is measured
   # at the width it is drawn at (with the bar appearing only once the list overflowed, the rows measured before were
   # measured wider and lost their last line, #512's second recheck)
-  let wrap = if textScale > 1.0: 0x0020'u32 or 0x0040'u32 or 0x1000'u32 else: 0'u32
+  # With the dark colours at 100 % (the switch win-dark-ui), one line per row as released, drawn here (LBS_OWNERDRAWFIXED,
+  # LBS_HASSTRINGS) so the rail takes the dark theme for its scroll bar (#511)
+  let wrap = if textScale > 1.0: 0x0020'u32 or 0x0040'u32 or 0x1000'u32
+             elif ownedRows(): 0x0010'u32 or 0x0040'u32
+             else: 0'u32
   let (rl, _) = control(cw.hwnd, "LISTBOX", "Course contents", WS_TABSTOP or WS_VSCROLL or LBS_NOTIFY or
                         LBS_NOINTEGRALHEIGHT or wrap, WS_EX_CLIENTEDGE)
   cw.rail = rl
@@ -730,17 +735,23 @@ proc courseProc(h: HWND, m: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   let cw = courseWins.getOrDefault(h)
   try:
     case m
-    of 0x002C'u32:      # WM_MEASUREITEM: a wrapped rail's row, as tall as its title needs
-      if cw != nil:
-        let mi = cast[ptr MEASUREITEMSTRUCT](lp)
-        mi.itemHeight = UINT(cw.railRowHeight(int(mi.itemID)))
+    of 0x002C'u32:      # WM_MEASUREITEM: a wrapped rail's row, as tall as its title needs (one line: a plain row's)
+      let mi = cast[ptr MEASUREITEMSTRUCT](lp)
+      if cw == nil or cw.rail == nil or not cw.railWraps:
+        mi.itemHeight = UINT(plainRowHeight(h))       # (also as the rail is made, before it is known here)
         return 1
+      mi.itemHeight = UINT(cw.railRowHeight(int(mi.itemID)))
+      return 1
     of 0x002B'u32:      # WM_DRAWITEM: a wrapped rail's row
       if cw != nil:
         let di = cast[ptr DRAWITEMSTRUCT](lp)
         let i = int(cast[int32](di.itemID))
         let selected = (di.itemState and 1) != 0                              # ODS_SELECTED
         var r = di.rcItem
+        if not cw.railWraps:          # (one line, as a plain list box's row)
+          if i in 0 ..< cw.railRows.len: drawOwnedPlain(di.hDC, r, cw.railRows[i], selected)
+          if (di.itemState and 0x10) != 0 and (di.itemState and 0x200) == 0: DrawFocusRect(di.hDC, addr r)      # ODS_FOCUS
+          return 1
         let b = CreateSolidBrush(if selected: GetSysColor(13) else: themeColor(rSurface))   # COLOR_HIGHLIGHT
         FillRect(di.hDC, addr r, b)
         DeleteObject(b)
@@ -751,7 +762,7 @@ proc courseProc(h: HWND, m: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
           var t = RECT(left: r.left + px(4), top: r.top + px(3), right: r.right - px(4), bottom: r.bottom)
           DrawTextW(di.hDC, newWideCString(cw.railRows[i]), -1, addr t, RailText)
           SelectObject(di.hDC, old)
-        if (di.itemState and 0x10) != 0: DrawFocusRect(di.hDC, addr r)        # ODS_FOCUS
+        if (di.itemState and 0x10) != 0 and (di.itemState and 0x200) == 0: DrawFocusRect(di.hDC, addr r)        # ODS_FOCUS
         return 1
     of WM_SIZE:
       if cw != nil:
@@ -766,6 +777,8 @@ proc courseProc(h: HWND, m: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
         # many lines as the rail's width needs
         let H = int(hiword(lp))
         if textScale == 1.0:
+          if (uint32(GetWindowLongPtrW(cw.rail, -16)) and 0x0010'u32) != 0:      # (drawn here: its rows in the font now)
+            SendMessageW(cw.rail, 0x01A0'u32, 0, LPARAM(plainRowHeight(cw.rail)))   # LB_SETITEMHEIGHT
           SetWindowLongPtrW(cw.railGo, -16, GetWindowLongPtrW(cw.railGo, -16) and not 0x2000)
           MoveWindow(cw.rail, 0, 0, rw, int32(H) - px(40), 1)
           MoveWindow(cw.railGo, px(4), int32(H) - px(36), rw - px(8), px(32), 1)

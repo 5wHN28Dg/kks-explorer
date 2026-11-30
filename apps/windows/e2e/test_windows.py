@@ -606,9 +606,9 @@ class Windows(unittest.TestCase):
             self.screenshot('win-text-150-drawings')
             self.check('ts0b.uia', ['click\tManage', 'click\tAccount', 'wait\t‹ Manage\t20', 'sleep\t500'])
             self.screenshot('win-text-150-account')
-            # switched off: the text at its size whatever Windows says
+            # switched off (KKS_UX_OFF, now that a release has it on): the text at its size whatever Windows says
             self.check('ts1.uia', ['wait\t~Sample sheet\t60', 'click\tDrawings', 'wait\tEquipment by system…\t20',
-                                   'sleep\t500'], restart=True, env={})
+                                   'sleep\t500'], restart=True, env={'KKS_UX_OFF': 'win-text-size'})
             self.check('ts1b.uia', ['height\tEquipment by system…\t28\t32'])
             # while the app runs: back to 100 %, then 150 % again
             self.check('ts2.uia', ['wait\t~Sample sheet\t60', 'click\tDrawings', 'wait\tEquipment by system…\t20',

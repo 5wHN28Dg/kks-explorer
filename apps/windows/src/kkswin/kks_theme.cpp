@@ -336,10 +336,11 @@ static void control(HWND h) {
         SendMessageW(h, EM_SETBKGNDCOLOR, 0, dark ? (LPARAM)pal[Window] : (LPARAM)GetSysColor(COLOR_WINDOW));
     }
     LONG style = GetWindowLongW(h, GWL_STYLE);
-    // (not a list box: on Windows 11 26H2 the dark theme drew its selected row white, its text white on it, #506's
-    // review; its scroll bar stays light)
+    // (a list box only when the app draws its rows, ui.nim: on Windows 11 26H2 the dark theme drew a plain list box's
+    // selected row white, its text white on it, #506's review; drawn by the app, the theme gives it only its dark
+    // scroll bar, #511)
     bool bars = ((style & (WS_VSCROLL | WS_HSCROLL)) || isClass(h, L"SysTreeView32") || isClass(h, L"msctls_trackbar32")) &&
-                !isClass(h, L"ListBox");
+                (!isClass(h, L"ListBox") || (style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)));
     if (bars) SetWindowTheme(h, dark ? L"DarkMode_Explorer" : nullptr, nullptr);
     if (GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_CLIENTEDGE) {
         SetWindowSubclass(h, edgeProc, SubId, 0);

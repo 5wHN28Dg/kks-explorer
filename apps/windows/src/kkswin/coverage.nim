@@ -150,7 +150,7 @@ proc fillCoverage(w: Win, pg: CovPage, p: Page) =
     rowBar(dc, r, pg.sheetCounts[item]),
     26 * min(8, max(1, ids.len)) + 6, onActivate = proc (i: int) =
       if i < ids.len: w.openSheetCovered(ids[i]),
-    openLabel = "Open the selected sheet coloured by photos")
+    openLabel = "Open the selected sheet coloured by photos", indent = proc (item: int): int = int(px(58)))
   var codes: seq[string]
   pg.sysCounts = @[]
   pg.sysRows = @[]
@@ -166,7 +166,7 @@ proc fillCoverage(w: Win, pg: CovPage, p: Page) =
     rowBar(dc, r, pg.sysCounts[item]),
     26 * min(12, max(1, codes.len)) + 6, onActivate = proc (i: int) =
       if i < codes.len: w.openSystems(if codes[i].len == 0: OtherCodes else: codes[i]),
-    openLabel = "Show the selected system in Equipment by system")
+    openLabel = "Show the selected system in Equipment by system", indent = proc (item: int): int = int(px(58)))
   p.layout()
 
 proc updateCoverage(w: Win, pg: CovPage): bool =

@@ -97,7 +97,8 @@ proc drawingsTab(w: Win, p: Page) =
         let sc = if okS and si.scale > 0: si.scale else: 2.0
         w.v.centerOn(t.bbox[0] / sc, t.bbox[1] / sc, t.bbox[2] / sc, t.bbox[3] / sc)
       w.togglePick(t.id)
-    else: w.selectTag(results[i].id, true)), openLabel = (if w.picking: "Select or unselect" else: "Show on the drawing"))
+    else: w.selectTag(results[i].id, true)), openLabel = (if w.picking: "Select or unselect" else: "Show on the drawing"),
+    indent = proc (item: int): int = (if item < marks.len and marks[item].len > 0: int(px(26)) else: int(px(6))))
   # what the mark before a result means (its text ends with the same in words)
   p.dim("Photos: ring no photos · half disc equipment photo only · square tag plate photo only · disc equipment and tag plate photos")
   p.dim(if w.picking: "Select tags: Enter or double-click a result to select or unselect its code, on any drawing (this one stays)."

@@ -32,12 +32,14 @@
 //                           under 70 (dark) or over 190 (light): a control's or page's background in the app's theme
 //   titlebar <name> dark|light  the same for the title bar of the window holding the element (PrintWindow with its
 //                           frame): its median grey across the caption
+//   vbar <name> dark|light  the same for the element's own vertical scroll bar (a list's: shown, it must be there)
 //   dialog <name> <text>    the top-level window holding the element is a dialog to UI Automation (what a screen reader
 //                           announces as one: its localized control type "dialog") and its description (FullDescription,
 //                           or HelpText) holds <text>, e.g. what a question means
 //   fits <name>             every control with text in the window holding the element shows all of it (#377: text size):
 //                           a label's wrapped text, a field's line, a button's or check box's label and a list's rows
-//                           fit their rectangles (measured with the control's own font), and no two controls of a
+//                           (each row's text: an owner-drawn row as tall as its text wrapped at its width, never cut
+//                           by an ellipsis) fit their rectangles (measured with the control's own font), and no two controls of a
 //                           page overlap; each one that doesn't is logged
 //   range <name> <value>    set a slider (RangeValue) to the value, as a person dragging it does (Settings' Text size)
 //   hover <name>            the mouse pointer to the element's middle (its hover look)
@@ -225,6 +227,38 @@ static int median_grey(IUIAutomationElement *e, bool caption) {
     return med;
 }
 
+// the median grey of a rectangle (screen coordinates) of a window's top-level window as drawn (PrintWindow): a scroll bar
+static int median_grey_rect(HWND hw, RECT sr) {
+    HWND root = GetAncestor(hw, GA_ROOT);
+    RECT rr;
+    GetWindowRect(root, &rr);
+    int W = rr.right - rr.left, H = rr.bottom - rr.top;
+    if (W <= 0 || H <= 0) return -1;
+    HDC sdc = GetDC(nullptr);
+    HDC dc = CreateCompatibleDC(sdc);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = W; bi.bmiHeader.biHeight = -H;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+    void *bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(sdc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject(dc, bmp);
+    int med = -1;
+    if (PrintWindow(root, dc, 2) != 0) {
+        std::vector<int> greys;
+        for (int y = std::max(0L, sr.top - rr.top); y < std::min((LONG)H, sr.bottom - rr.top); y++)
+            for (int x = std::max(0L, sr.left - rr.left); x < std::min((LONG)W, sr.right - rr.left); x++) {
+                const uint8_t *p = (const uint8_t *)bits + ((size_t)y * W + x) * 4;
+                greys.push_back((p[0] + p[1] + p[2]) / 3);
+            }
+        if (!greys.empty()) {
+            std::nth_element(greys.begin(), greys.begin() + greys.size() / 2, greys.end());
+            med = greys[greys.size() / 2];
+        }
+    }
+    SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(nullptr, sdc);
+    return med;
+}
+
 // ---- fits: does every control's text fit its control (measured in its own font)?
 struct FitCtx { int bad; std::vector<HWND> all; };
 static std::string utf8(const std::wstring &w) {
@@ -326,20 +360,28 @@ static int fits(IUIAutomationElement *e) {
             LRESULT ih = SendMessageW(h, LB_GETITEMHEIGHT, 0, 0);
             if (!(style & LBS_OWNERDRAWVARIABLE) && ih < s.cy)
                 why = "rows " + std::to_string(ih) + " px for a line of " + std::to_string(s.cy);
-            // a list whose rows wrap (owner-drawn, each its own height): each row as tall as its text wrapped at the
-            // row's width (the row's text inset by 4 DIP a side, as the app draws it)
-            if (why.empty() && (style & LBS_OWNERDRAWVARIABLE) && (style & LBS_HASSTRINGS)) {
-                LRESULT count = SendMessageW(h, LB_GETCOUNT, 0, 0);
-                int inset = MulDiv(8, (int)GetDpiForWindow(h), 96), pad = MulDiv(3, (int)GetDpiForWindow(h), 96);
-                for (LRESULT k = 0; k < count && why.empty(); k++) {
-                    LRESULT len = SendMessageW(h, LB_GETTEXTLEN, k, 0);
-                    if (len <= 0) continue;
-                    std::wstring row(len + 1, L'\0');
-                    SendMessageW(h, LB_GETTEXT, k, (LPARAM)&row[0]);
-                    row.resize(len);
-                    SIZE rs = need(h, row, std::max<LONG>(1, r.right - inset), true, true);
-                    LRESULT rh = SendMessageW(h, LB_GETITEMHEIGHT, k, 0);
-                    if (rs.cy + pad > rh) why = "row \"" + utf8(row.substr(0, 40)) + "\" " + std::to_string(rs.cy) + " px tall in " + std::to_string(rh);
+            // an owner-drawn list's rows (#514): each row as tall as its text wrapped at the row's width (an ellipsis or
+            // a row too short cuts it). The room a row's text leaves at its ends: what the app puts in the list's
+            // property kksRowInset (px; a list of rows that wrap without it: 4 DIP a side and 3 DIP of padding, the
+            // course rail's)
+            if (why.empty() && (style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)) && (style & LBS_HASSTRINGS)) {
+                HANDLE given = GetPropW(h, L"kksRowInset");
+                bool variable = (style & LBS_OWNERDRAWVARIABLE) != 0;
+                // (-1: rows on one line with an ellipsis, as released at 100 % text: not measured)
+                if ((given || variable) && (INT_PTR)given >= 0) {
+                    LRESULT count = SendMessageW(h, LB_GETCOUNT, 0, 0);
+                    int inset = given ? (int)(INT_PTR)given : MulDiv(8, (int)GetDpiForWindow(h), 96);
+                    int pad = given ? 0 : MulDiv(3, (int)GetDpiForWindow(h), 96);
+                    for (LRESULT k = 0; k < count && why.empty(); k++) {
+                        LRESULT len = SendMessageW(h, LB_GETTEXTLEN, k, 0);
+                        if (len <= 0) continue;
+                        std::wstring row(len + 1, L'\0');
+                        SendMessageW(h, LB_GETTEXT, k, (LPARAM)&row[0]);
+                        row.resize(len);
+                        SIZE rs = need(h, row, std::max<LONG>(1, r.right - inset), true, true);
+                        LRESULT rh = SendMessageW(h, LB_GETITEMHEIGHT, k, 0);
+                        if (rs.cy + pad > rh) why = "row \"" + utf8(row.substr(0, 40)) + "\" " + std::to_string(rs.cy) + " px tall in " + std::to_string(rh);
+                    }
                 }
             }
             // a plain list's rows: each one's text whole (owner-drawn rows mark a cut with an ellipsis, or wrap)
@@ -811,6 +853,41 @@ int wmain(int argc, wchar_t **argv) {
             say("  median grey " + std::to_string(med));
             e->Release();
             if (!ok) { say("ERROR: " + arg + (cmd == "titlebar" ? "'s title bar" : "") + " is not " + (f.size() > 2 ? f[2] : "")); return 1; }
+            continue;
+        }
+        if (cmd == "vbar") {
+            // the element's own vertical scroll bar as drawn: its median grey under 70 (dark) or over 190 (light)
+            bool wantDark = f.size() > 2 && f[2] == "dark", ok = false;
+            int med = -1;
+            std::string why = "no scroll bar shown";
+            for (int t = 0; t < 10000 && !ok; t += 500) {
+                IUIAutomationElement *x = find(pid, arg);
+                UIA_HWND hw = 0;
+                // (a list's row has no window of its own: the nearest ancestor that has one, its list)
+                IUIAutomationTreeWalker *tw = nullptr;
+                ua->get_ControlViewWalker(&tw);
+                while (x && !hw) {
+                    x->get_CurrentNativeWindowHandle(&hw);
+                    if (hw) break;
+                    IUIAutomationElement *p = nullptr;
+                    if (tw) tw->GetParentElement(x, &p);
+                    x->Release(); x = p;
+                }
+                if (x) x->Release();
+                if (tw) tw->Release();
+                SCROLLBARINFO sb = {};
+                sb.cbSize = sizeof sb;
+                if (hw && GetScrollBarInfo((HWND)hw, OBJID_VSCROLL, &sb) && !(sb.rgstate[0] & STATE_SYSTEM_INVISIBLE) &&
+                    sb.rcScrollBar.right > sb.rcScrollBar.left) {
+                    med = median_grey_rect((HWND)hw, sb.rcScrollBar);
+                    ok = med >= 0 && (wantDark ? med < 70 : med > 190);
+                    why = "is not " + (f.size() > 2 ? f[2] : std::string());
+                }
+                if (!ok) Sleep(500);
+            }
+            say("  scroll bar median grey " + std::to_string(med));
+            e->Release();
+            if (!ok) { say("ERROR: " + arg + "'s scroll bar " + why); return 1; }
             continue;
         }
         if (cmd == "dialog") {
