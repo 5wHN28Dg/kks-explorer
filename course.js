@@ -214,9 +214,9 @@ K.start().then(() => {
     const decode = async () => {
       KKSDATA ??= await fetch('/data/kks.json', {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({}));
       const raw = inp.value.toUpperCase().replace(/[\s_.\-]/g, '');
-      const m = raw.match(/^(\d{2})([A-Z]{3})(\d{2})([A-Z]{2})(\d{3})([A-Z]?)$/);
+      const m = raw.match(/^([0-9A-Z]\d)([A-Z]{3})(\d{2})([A-Z]{2})(\d{3})([A-Z]?)$/);
       out.replaceChildren();
-      if (!m) { out.append(h('div', {class: 'fb wrong'}, h('b', null, "Can't read that code."), 'Expected something like 11 LAB 70 AA 500: unit digits, three system letters, two digits, two equipment letters, three digits.')); return; }
+      if (!m) { out.append(h('div', {class: 'fb wrong'}, h('b', null, "Can't read that code."), 'Expected something like 11 LAB 70 AA 500: the unit (two digits, or a letter and a digit), three system letters, two digits, two equipment letters, three digits.')); return; }
       const [, unit, sys, sn, eq, en, suf] = m, D = KKSDATA;
       const rows = [[unit, 'Unit', (D.blocks || {})[unit] || 'not in the plant tables'],
                     [sys, 'System', (D.systems || {})[sys] || 'not in the plant tables'],

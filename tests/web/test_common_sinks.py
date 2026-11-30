@@ -84,16 +84,19 @@ class Sinks(unittest.TestCase):
               const box = K.h('div', {style: 'width:600px;font:16px sans-serif'}); document.body.append(box);
               const plain = K.h('div', null, note), block = K.userText(note, 'div', {class: 'n'}),
                     inline = K.h('div', null, 'Note: ', K.userText(note)), mixed = K.h('div', null, K.userText('Pump مضخة 11LAB70AA500 ok')),
-                    spaced = K.userText('مضخة 11 LAB70 AA500 تعمل', 'div');
-              box.append(plain, block, inline, mixed, spaced);
+                    spaced = K.userText('مضخة 11 LAB70 AA500 تعمل', 'div'),
+                    letter = K.userText('مضخة J0XYZ90AA901 تعمل', 'div');   // a unit of a letter and a digit (J0)
+              box.append(plain, block, inline, mixed, spaced, letter);
               const field = K.h('textarea'), line = K.h('input'), pw = K.h('input', {type: 'password'}), ltr = K.h('input', {dir: 'ltr'});
               field.value = note; line.value = note; box.append(field, line);
               return {plain: inOrder(plain), block: inOrder(block), inline: inOrder(inline), mixed: inOrder(mixed), spaced: inOrder(spaced, '11 LAB70 AA500'),
+                      letter: inOrder(letter, 'J0XYZ90AA901'), letterBdi: [...letter.querySelectorAll('bdi[dir=ltr]')].map(b => b.textContent),
                       blockDir: block.getAttribute('dir'), blockClass: block.className, blockRtl: block.matches(':dir(rtl)'),
                       text: block.textContent, fields: [field.getAttribute('dir'), line.getAttribute('dir'), pw.getAttribute('dir'), ltr.getAttribute('dir')],
                       fieldRtl: [field.matches(':dir(rtl)'), line.matches(':dir(rtl)')]} }""", NOTE)
             self.assertFalse(got['plain'], 'the measure sees the split in a plain element')
-            self.assertTrue(got['block'] and got['inline'] and got['mixed'] and got['spaced'], got)
+            self.assertTrue(got['block'] and got['inline'] and got['mixed'] and got['spaced'] and got['letter'], got)
+            self.assertEqual(got['letterBdi'], ['J0XYZ90AA901'])
             self.assertEqual((got['blockDir'], got['blockClass'], got['blockRtl'], got['text']), ('auto', 'n', True, NOTE))
             self.assertEqual(got['fields'], ['auto', 'auto', None, 'ltr'])
             self.assertEqual(got['fieldRtl'], [True, True])

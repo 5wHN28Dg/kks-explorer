@@ -2804,6 +2804,58 @@ class Gnome(Plant):
             self.assertEqual([ln for ln in f if 'markup' in ln], [], 'GTK could not read a markup string')
 
 
+    def test_zzzzzzzzzz_letter_unit(self):
+        """A code whose unit is a letter and a digit (J0, printed plant-wide; the owner chose to accept it, 2026-11-29):
+        a marked tag with one is found and its panel names the unit; the review form ("Check this tag") refuses other
+        shapes and confirms a J0 code with a suffix. Invented codes. (Named to run last: it publishes a tag.)"""
+        b = self.boss
+        marked = 'J0XYZ90AA931'
+        r = b.req('POST', '/api/submit', {'kind': 'tag_add', 'payload': {'sheet': 'sample', 'bbox': [1200, 700, 1320, 760],
+                                                                       'kks': marked, 'isa': '', 'note': ''}})
+        self.assertEqual(r.get('status'), 'approved', r)
+        pd = os.path.join(self.dir, 'plant-data')
+        with open(os.path.join(pd, 'tags.json')) as f:
+            tags = json.load(f)
+        tags.append({'id': 'sample:unitdoubt', 'sheet': 'sample', 'kks': 'J0XYZ90AA932', 'suffix': '', 'isa': None,
+                     'kind': 'equipment', 'status': 'review', 'conf': 0.4, 'bbox': [1200, 800, 1320, 860],
+                     'read': ['J0XYZ90', 'AA932']})
+        with open(os.path.join(pd, 'tags.json'), 'w') as f:
+            json.dump(tags, f)
+        r = subprocess.run([SERVER, 'publish-data', pd, '--config', os.path.join(self.dir, 'config.json')], cwd=self.dir,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        a = self.start_app('letterunit')
+        self.join(a)
+        for i in range(30):          # (the tag reaches the app with a sync round)
+            atspi.set_text(atspi.find(a, 'entry', contains='Search equipment'), marked[i % 2:])
+            time.sleep(1)
+            if atspi.find_all(a, 'button', name=marked):
+                break
+        self.press(a, marked, ('label', None, 'Plant-wide (common to all blocks)'))
+        name = atspi.find(a, 'label', contains='Plant-wide (common to all blocks)').get_name()
+        self.assertTrue(name.startswith('J0'), name)
+        self.evidence(a, 'letter-unit-panel')
+
+        def reviewed():
+            return b.req('GET', '/api/state')['reviews'].get('sample:unitdoubt')
+        atspi.set_text(atspi.find(a, 'entry', contains='Search equipment'), 'J0XYZ90AA932')
+        self.press(a, 'J0XYZ90AA932', ('text', 'KKS (with suffix)'))
+        for bad in ('JJXYZ90AA933', '0JXYZ90AA933'):
+            atspi.set_text(atspi.find(a, 'text', name='KKS (with suffix)', timeout=10), bad)
+            atspi.click(atspi.find(a, 'button', name='Confirm'))
+            atspi.find(a, None, contains='That is not a valid KKS', timeout=10)
+            time.sleep(1)
+        self.assertIsNone(reviewed(), 'a code that is not a KKS was sent')
+        atspi.set_text(atspi.find(a, 'text', name='KKS (with suffix)', timeout=10), 'j0 xyz90 aa933k')
+        atspi.click(atspi.find(a, 'button', name='Confirm'))
+        t0 = time.time()
+        while time.time() - t0 < 20 and not reviewed():
+            time.sleep(0.3)
+        self.assertEqual({k: v for k, v in (reviewed() or {}).items() if k in ('status', 'kks', 'suffix')},
+                         {'status': 'confirmed', 'kks': 'J0XYZ90AA933', 'suffix': 'K'})
+        self.assertEqual(self.criticals('letterunit'), [])
+
+
 class OfflineState(Plant):
     """#372 (switch offline-state, KKS_UX): on a server of its own, which the test stops (SIGSTOP) and lets go on"""
 

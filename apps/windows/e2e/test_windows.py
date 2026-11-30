@@ -1889,6 +1889,35 @@ class Windows(unittest.TestCase):
         self.assertEqual(r.get('status'), 'approved', r)
         self.leave()
 
+    def test_letter_unit(self):
+        """A code whose unit is a letter and a digit (J0, printed plant-wide; the owner chose to accept it, 2026-11-29):
+        a marked tag with one is found and its panel names the unit; the review form ("Check this tag") refuses other
+        shapes and confirms a J0 code with a suffix. Invented codes."""
+        code = 'J0XYZ90AA941'
+        self.add_tag(code, [1000, 1300, 1120, 1360])
+        r = self.boss.req('POST', '/api/submit', {'kind': 'tag_add', 'payload': {'sheet': 'sample', 'bbox': [1000, 1400, 1120, 1460],
+                                                                              'kks': '', 'isa': '', 'note': ''}})
+        self.assertEqual(r.get('status'), 'approved', r)
+        mine = [t['id'] for t in self.boss.req('GET', '/api/state')['added_tags'] if t.get('kks') in (code, '', None)]   # (a mark without a code is kept with kks null)
+        self.join('lujoin.uia', sync_every=3000)
+        unit = 'value\tPlant unit\tJ0  Plant-wide (common to all blocks)'
+        try:
+            self.check('lu1.uia', self.show(code) + ['wait\tEdit\t20', unit, 'value\tNumber\t941'])
+            self.screenshot('letter-unit-panel-windows')     # (UI/UX evidence, synthetic plant)
+            pick = ['click\tReview', 'wait\tReadings to check\t60', 'enter\t~Sample sheet · \t20', 'wait\tCheck this tag\t20']
+            self.check('lu2.uia', pick + ['set\tKKS (with suffix)\tJJXYZ90AA942', 'click\tConfirm',
+                                          'wait\t~That is not a valid KKS\t10', 'wait\tCheck this tag\t5',
+                                          'set\tKKS (with suffix)\tJ0XYZ90AA942K', 'click\tConfirm', 'gone\tCheck this tag',
+                                          unit, 'value\tNumber\t942'])
+            got = lambda: [v for v in self.boss.req('GET', '/api/state')['reviews'].values() if v.get('kks') == 'J0XYZ90AA942']
+            v = self.wait_server(got, 'the confirmed J0 reading never reached the server', tries=80)[0]
+            self.assertEqual((v['status'], v['suffix']), ('confirmed', 'K'))
+        finally:
+            # the marks go again: test_systems_follows_sync counts the codes on the drawings
+            for i in mine:
+                self.boss.req('POST', '/api/submit', {'kind': 'tag_remove', 'payload': {'id': i}})
+        self.leave()
+
     def test_systems_follows_sync(self):
         """Equipment by system follows a sync without a search, but never under the focus. Sync rounds every 3 s, in
         an app of its own: in the main flow such fast rounds rebuild the Manage pages under its clicks."""

@@ -36,6 +36,31 @@ suite "model":
     let (ok, d) = m.decode(m.tagById("a:3")[1])
     check ok and d.sys == "HAD" and d.comp == "CT" and d.isa == "Temperature — Indicate, Alarm, Control"
     check not m.decode(m.tagById("a:1")[1])[0]
+  test "a unit of a letter and a digit (J0) decodes, is searched and listed; other shapes don't":
+    var c = sample()
+    c.kksTables["blocks"]["J0"] = newStr("Plant-wide")
+    c.baseTags.add parseTags(j("""[{"id":"a:9","sheet":"a","kks":"J0XYZ90AA901","suffix":"","isa":null,"kind":"equipment",
+      "status":"auto","conf":1,"bbox":[700,100,740,120],"read":["J0XYZ90","AA901"]}]"""))
+    c.merge()
+    let (ok, d) = c.decode(c.tagById("a:9")[1])
+    check ok and d.blk == "J0" and d.sys == "XYZ" and d.fn == "90" and d.comp == "AA" and d.num == "901"
+    check c.blockName(d.blk) == "Plant-wide"
+    check c.search("J0XYZ90AA901")[0].id == "a:9" and c.search("XYZ90AA901")[0].id == "a:9"
+    check c.search("j0xyz")[0].id == "a:9"
+    check isUnit("11") and isUnit("J0") and isUnit("X9")
+    for u in ["0J", "JJ", "j0", "1", "J", "J00", "", "-0", "\x000"]: check not isUnit(u)
+    check isEquipmentCode("J0XYZ90AA901") and isEquipmentCode("11LAB70AA500")
+    for k in ["0JXYZ90AA901", "JJXYZ90AA901", "j0XYZ90AA901", "J0XYZ90AA90", "J0XYZ90AA9011", "J0XY190AA901"]:
+      check not isEquipmentCode(k)
+    check splitCode("J0XYZ90AA901R") == (true, "J0XYZ90AA901", "R")
+    check splitCode("J0XYZ90AA901") == (true, "J0XYZ90AA901", "")
+    check not splitCode("J0XYZ90AA901r")[0] and not splitCode("JJXYZ90AA901")[0]
+    let v = systemsView(c, "")
+    var blks: seq[string]
+    for b in v["blocks"].elems: blks.add b["blk"].s
+    check "J0" in blks
+    for b in v["blocks"].elems:
+      if b["blk"].s == "J0": check b["blk_name"].s == "Plant-wide"
   test "photo coverage: equipment, tag plate, both, none (a caption starting Tag plate)":
     let c = sample()
     c.state["photos"].elems.add j("""{"id":"p2","kks":"11LAB70AA500","file":"y.jxl","caption":"Tag plate · north"}""")

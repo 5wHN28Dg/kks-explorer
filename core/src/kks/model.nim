@@ -49,6 +49,24 @@ type
     state*: JNode                ## /api/state
 
 proc full*(t: Tag): string = t.kks & t.suffix
+
+const UnitFirst* = Digits + UppercaseLetters
+  ## a KKS code's unit is two characters: a digit or a capital letter, then a digit ("11", "10", and "J0" for the
+  ## codes the plant's drawings print plant-wide; the owner chose to accept these, 2026-11-29)
+
+proc isUnit*(u: string): bool = u.len == 2 and u[0] in UnitFirst and u[1] in Digits
+
+proc isEquipmentCode*(k: string): bool =
+  ## a full code without suffix: unit, three system letters, two digits, two component letters, three digits
+  ## ("11LAB70AA500", "J0XYZ90AA901")
+  k.len == 12 and isUnit(k[0 .. 1]) and k[2 .. 4].allCharsInSet(UppercaseLetters) and
+    k[5 .. 6].allCharsInSet(Digits) and k[7 .. 8].allCharsInSet(UppercaseLetters) and k[9 .. 11].allCharsInSet(Digits)
+
+proc splitCode*(code: string): (bool, string, string) =
+  ## a code typed with its suffix (capitals and digits after the 12 characters) → (ok, code, suffix)
+  if code.len >= 12 and isEquipmentCode(code[0 .. 11]) and code[12 .. ^1].allCharsInSet(UppercaseLetters + Digits):
+    (true, code[0 .. 11], code[12 .. ^1])
+  else: (false, "", "")
 proc bodyOf*(t: Tag): string = (if t.kks.len > 2: t.kks[2 .. ^1] else: "")
 
 proc s(n: JNode, k: string, d = ""): string =
@@ -205,9 +223,7 @@ proc table(m: Model, name: string): JNode =
 proc decode*(m: Model, t: Tag): (bool, Decoded) =
   ## KKS → its parts (R3); false when the code isn't a full equipment code
   let k = t.kks
-  if not (k.len == 12 and k[0 .. 1].allCharsInSet(Digits) and k[2 .. 4].allCharsInSet(UppercaseLetters) and
-          k[5 .. 6].allCharsInSet(Digits) and k[7 .. 8].allCharsInSet(UppercaseLetters) and k[9 .. 11].allCharsInSet(Digits)):
-    return
+  if not isEquipmentCode(k): return
   var d = Decoded(blk: k[0 .. 1], sys: k[2 .. 4], fn: k[5 .. 6], comp: k[7 .. 8], num: k[9 .. 11])
   if t.isa.len > 0:
     let first = if t.isa.startsWith("PD"): "PD" else: t.isa[0 .. 0]

@@ -304,6 +304,9 @@ jobs:
       - name: Equipment by system in index.html (test_web_systems)
         env: {KKS_SERVER: /tmp/kkslinux/kks_server}
         run: .venv/bin/python platform/linux/e2e/test_web_systems.py -v -k ${{ matrix.engine }}
+      - name: Codes whose unit is a letter and a digit, J0 (test_web_letter_unit)
+        env: {KKS_SERVER: /tmp/kkslinux/kks_server}
+        run: .venv/bin/python platform/linux/e2e/test_web_letter_unit.py -v -k ${{ matrix.engine }}
       - name: The phone header and its More menu, on by default (test_web_phone_header, #367, #485)
         env: {KKS_SERVER: /tmp/kkslinux/kks_server}
         run: .venv/bin/python platform/linux/e2e/test_web_phone_header.py -v -k ${{ matrix.engine }}

@@ -36,9 +36,9 @@
    "data/courses/ppt-26.jxl": 181099,
    "data/courses/ppt-27.jxl": 84501,
    "data/courses/ppt.json": 313075,
-   "data/kks.json": 2537
+   "data/kks.json": 2578
   },
-  "total": 5874825
+  "total": 5874866
  },
  "on demand": {
   "files": {
@@ -73,30 +73,30 @@
    "admin.html": 6475,
    "admin.js": 86537,
    "apple-touch-icon.png": 1057,
-   "common.js": 110506,
+   "common.js": 110511,
    "course-bridge.js": 3936,
    "course-figure.js": 19419,
    "course.css": 15671,
    "course.html": 1176,
-   "course.js": 31673,
+   "course.js": 31713,
    "dark.js": 2138,
    "icon-192.png": 709,
    "icon-512.png": 3047,
    "icon.svg": 303,
    "index.html": 27865,
-   "index.js": 117994,
+   "index.js": 118115,
    "kks-wasm-worker.js": 822,
    "kks-wasm.js": 3590,
    "learning.html": 2292,
    "learning.js": 1904,
    "manifest.webmanifest": 477,
    "sw.js": 8971,
-   "systems.js": 18414,
+   "systems.js": 18419,
    "tiles.js": 11413,
    "vendor/fonts/courses.css": 6376,
    "vendor/kks/kks-simd-dec.js": 7079,
    "vendor/kks/kks-simd-dec.wasm": 741170
   },
-  "total": 1231014
+  "total": 1231185
  }
 }

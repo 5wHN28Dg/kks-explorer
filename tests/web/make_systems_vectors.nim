@@ -33,6 +33,12 @@ for i in 0 ..< 400:
   tags.elems.add newObj(@[("id", newStr(sheet & ":" & $i)), ("sheet", newStr(sheet)), ("kks", kks), ("suffix", newStr(suffix)),
     ("isa", isa), ("kind", newStr(kind)), ("status", newStr(if roll mod 5 == 0: "verified" else: "auto")), ("conf", newFloat(0.9)),
     ("bbox", newArr(@[newInt(1), newInt(1), newInt(2), newInt(2)])), ("read", newArr(@[newStr(""), newStr("")]))])
+# codes whose unit is a letter and a digit (J0: printed plant-wide), and shapes that aren't a unit; after the seeded
+# tags, so those stay as they were
+for i, k in ["J0XYZ90AA901", "J0XYZ90AA902", "J0LAB10AP901", "X9XYZ90AA901", "JJXYZ90AA901", "0JXYZ90AA901"]:
+  tags.elems.add newObj(@[("id", newStr("j:" & $i)), ("sheet", newStr("a")), ("kks", newStr(k)), ("suffix", newStr("")),
+    ("isa", newNull()), ("kind", newStr("equipment")), ("status", newStr("auto")), ("conf", newFloat(0.9)),
+    ("bbox", newArr(@[newInt(1), newInt(1), newInt(2), newInt(2)])), ("read", newArr(@[newStr(""), newStr("")]))])
 var photos = newArr()
 for i in 0 ..< 150:
   photos.elems.add newObj(@[("id", newStr("p" & $i)), ("kks", newStr(r.sample(codes))), ("file", newStr("x.jxl")),
@@ -53,7 +59,7 @@ m.locations = buildLocations(newObj(@[("entries", locs)]))
 m.state = newObj(@[("photos", photos), ("equipment", newObj()), ("reviews", newObj()), ("added_tags", newArr()), ("links", newArr())])
 m.merge()
 let queries = ["", "lab", "valve", "pump", "11", "12 lab", "vent", "condenser vent", "temperature", "aa5", "control",
-               "nothing at all", "LBA10", "drain"]
+               "nothing at all", "LBA10", "drain", "j0", "J0 xyz", "x9", "plant-wide"]
 var expected = newObj()
 for q in queries: expected[q] = systemsView(m, q)
 echo toText(newObj(@[("sheets", sheets), ("tags", tags), ("kks", kksTables), ("locations", locs), ("photos", photos),

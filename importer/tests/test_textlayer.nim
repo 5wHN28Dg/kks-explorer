@@ -98,7 +98,7 @@ suite "tags from the text layer":
   test "a code without its unit number: the review queue, or --unit":
     let r = tagsOf(dir / "text.pdf").filterIt(it.bottom.endsWith("CT039A"))
     check r.len == 1 and r[0].status == "review" and r[0].interp.kind == "suspect" and not r[0].interp.hasKks
-    check "unit number" in r[0].interp.note
+    check "leaves out the unit" in r[0].interp.note
     let u = tagsOf(dir / "text.pdf", "10").find("10MAD19CT039A")
     check u.len == 1 and u[0].status == "auto" and u[0].interp.kind == "instrument" and u[0].interp.isa == "TIRAZ"
     check u[0].interp.kks == "10MAD19CT039" and u[0].interp.suffix == "A" and "10" in u[0].interp.note
@@ -113,6 +113,32 @@ suite "tags from the text layer":
     # no reading corrections: a G in the letters or the code stays a G
     let g = textInterp("PGI", "10LAB70GP101")
     check g.isa == "PGI" and g.kks == "10LAB70GP101"
+
+  test "a unit of a letter and a digit (J0) from text: paired, whole, spaced, with letters; other shapes are not tags":
+    var c = txt("J0XYZ90", 50, 350) & txt("AA901", 50, 343)                     # paired
+    c.add txt("TI", 155, 300) & txt("J0XYZ90", 150, 293) & txt("CT901", 151, 286)  # instrument letters above
+    c.add txt("J0XYZ91AA902", 50, 250)                                          # a whole code alone
+    c.add txt("J0 XYZ92 AA903", 50, 200)                                        # printed with spaces
+    c.add txt("JJXYZ93", 250, 350) & txt("AA904", 250, 343)                     # two letters: not a unit
+    c.add txt("0JXYZ94AA905", 250, 300)                                         # digit then letter: not a unit
+    c.add txt("j0XYZ95AA906", 250, 250)                                         # lower case: not a unit
+    c.add txt("XYZ96", 400, 350) & txt("AA907", 400, 343)                       # no unit at all
+    writePdf(dir / "letter.pdf", c)
+    let ts = tagsOf(dir / "letter.pdf")
+    let p = ts.find("J0XYZ90AA901")
+    check p.len == 1 and p[0].interp.kind == "equipment" and p[0].status == "auto" and p[0].top == "J0XYZ90"
+    let i = ts.find("J0XYZ90CT901")
+    check i.len == 1 and i[0].interp.kind == "instrument" and i[0].interp.isa == "TI" and i[0].status == "auto"
+    check ts.find("J0XYZ91AA902").len == 1 and ts.find("J0XYZ91AA902")[0].interp.kind == "equipment"
+    check ts.find("J0XYZ92AA903").len == 1
+    for t in ts:
+      check t.interp.kks.len == 0 or t.interp.kks.startsWith("J0")    # never the "00" it was matched as
+    check ts.filterIt(it.status == "auto").len == 4
+    # the code without a unit, completed with --unit J0
+    let u = tagsOf(dir / "letter.pdf", "J0").find("J0XYZ96AA907")
+    check u.len == 1 and u[0].status == "auto" and "J0" in u[0].interp.note
+    check textInterp("", "J0XYZ90AA901").kks == "J0XYZ90AA901" and textInterp("", "J0XYZ90AA901").kind == "equipment"
+    check textInterp("", "JJXYZ90AA901").kind == "other" and textInterp("", "J0XYZ90").kind == "other"
 
   test "orientation: the most text reading left to right":
     var best = (low(int), 0)

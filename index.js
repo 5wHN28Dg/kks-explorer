@@ -165,7 +165,7 @@ function markForm(bb){
 }
 async function sendMark(){
   const kks=$('#mkK').value.trim().toUpperCase().replace(/\s/g,''), isa=$('#mkI').value.trim().toUpperCase();
-  if(kks&&!/^\d{2}[A-Z]{3}\d{2}[A-Z]{2}\d{3}[A-Z0-9]{0,4}$/.test(kks)){ toast('That is not a valid KKS (e.g. 11LAB70AA500); leave it empty if unsure'); return }
+  if(kks&&!/^[0-9A-Z]\d[A-Z]{3}\d{2}[A-Z]{2}\d{3}[A-Z0-9]{0,4}$/.test(kks)){ toast('That is not a valid KKS (e.g. 11LAB70AA500; the unit may also be a letter and a digit, as in J0); leave it empty if unsure'); return }
   const r=await send('tag_add',{sheet:cur.id,bbox:mark.pending.map(v=>Math.round(v*10)/10),kks,isa,note:$('#mkN').value.trim()},kks||'marked tag');
   if(r){ markMode(false); closePanel() }
 }
@@ -779,7 +779,7 @@ async function saveEq(k){
 async function review(id,status){
   const kv=($('#rvK')?.value||'').trim().toUpperCase().replace(/\s/g,''), iv=($('#rvI')?.value||'').trim().toUpperCase();
   let d={status};
-  if(status==='confirmed'){ const m=kv.match(/^(\d{2}[A-Z]{3}\d{2}[A-Z]{2}\d{3})([A-Z0-9]*)$/); if(!m){toast('That is not a valid KKS (e.g. 11LAB70AA500)');return}
+  if(status==='confirmed'){ const m=kv.match(/^([0-9A-Z]\d[A-Z]{3}\d{2}[A-Z]{2}\d{3})([A-Z0-9]*)$/); if(!m){toast('That is not a valid KKS (e.g. 11LAB70AA500; the unit may also be a letter and a digit, as in J0)');return}
     d={status,kks:m[1],suffix:m[2],isa:iv||null} }
   else if(!await K.confirm('Mark this as not a tag?','It is no longer shown as a tag, on every device.','Mark as not a tag')) return;
   const r=await send('review',{tag_id:id,data:d,base:STATE.reviews[id]||null},status==='confirmed'?`${d.kks}${d.suffix}`:'not a tag'); if(!r) return;
@@ -1057,7 +1057,7 @@ $('#q').addEventListener('input',()=>{
     if(k&&k===q)score=100; else if(k&&k.startsWith(q))score=80; else if(k&&k.includes(q))score=60; else if(t.isa&&t.isa===q)score=30; else if(qr.length>2&&text.includes(qr))score=40;
     if(!score&&t.status==='review'&&(t.read.join('').includes(q)))score=10;
     if(score){ hits.push({t,score,k}) } }
-  const drawn=new Set(TAGS.map(eff).filter(Boolean).map(bodyOf)), qb=q.replace(/^\d{2}(?=[A-Z])/,'');
+  const drawn=new Set(TAGS.map(eff).filter(Boolean).map(bodyOf)), qb=q.replace(/^[0-9A-Z]\d(?=[A-Z])/,'');
   for(const b of new Set([...Object.keys(LOC),...Object.keys(PTS)])){ if(drawn.has(b))continue;
     const text=[...(LOC[b]||[]).map(r=>[r.cabinet,r.desc,r.direction].join(' ')),...(PTS[b]||[]).map(r=>[r.desc,r.grid].join(' '))].join(' ').toLowerCase();
     const score=b===qb?90:b.startsWith(qb)?70:b.includes(qb)?50:qr.length>2&&text.includes(qr)?35:0; if(score)hits.push({loc:b,score,k:b}) }
