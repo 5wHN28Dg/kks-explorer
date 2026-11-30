@@ -249,11 +249,12 @@ in `CLAUDE.local.md` ("Deployment"), never in tracked files.
     does not slow down on the way (#150: reading the screen took 2.0 s at 3.7 GiB and at 7.5 GiB).
   - Every test_app2 test starts its own server and clears the app (#150), so any order and any split is a valid
     run: the parts can run side by side, each on its own emulator, as far as memjob admits them. "The Android e2e
-    passed" means every test did, in however many parts. With `KKS_E2E_DIAG=folder` each test's time and the emulator's memory go to `diag.log` there, and a failed wait for something on screen (`find`,
+    passed" means every test did, in however many parts. With `KKS_E2E_DIAG=folder` each test's time and the
+    emulator's memory go to `diag.log` there, and a failed wait for something on screen (`find`,
     `tap`, `scroll_to`) saves a screenshot and the screens read before it; its message lists what was on screen.
   - The e2e tests (`test_app2`, `test_direct`, `test_update`) uninstall and reinstall `io.github.walkdown`. Run them
-    only with `ANDROID_SERIAL=emulator-…` (they refuse to start without `ANDROID_SERIAL`): the user's Honor holds
-    their real account; never install or clear anything on it.
+    only with `ANDROID_SERIAL=emulator-…` (they refuse any other serial unless `KKS_REAL_PHONE` names the same one):
+    the user's Honor holds their real account; never install or clear anything on it.
   - adb: all runs share the one adb server (port 5037). Never `adb kill-server` and never restart it: that drops every
     other run's emulators and phones. Always the SDK's adb (`~/Android/Sdk/platform-tools/adb`): another version
     restarts the server. `tools/e2e_devices.py` starts it, when it isn't running, in a scope of its own.
@@ -277,9 +278,13 @@ in `CLAUDE.local.md` ("Deployment"), never in tracked files.
     the locks left are one per emulator port, per VM (`vm-NAME.lock`) and per phone (`device-SERIAL.lock`), in
     `~/kks-work/build/`.
   - A VM runs in libvirt's own cgroup (`qemu:///system`), outside memjob: `tools/e2e_devices.py` holds its memory with a
-    `--long` placeholder memjob (the whole size while it boots; Windows writes all its memory at boot, after which it
-    counts in the free memory itself) and turns the VM off if the placeholder is stopped. The watcher can't see the VM
-    itself.
+    `--long` placeholder memjob (the whole size for its first 10 minutes, then 0.5 GiB: by then the guest's memory
+    counts in the free memory itself). After 8 minutes it checks what the VM holds, and if that is under 90 % of its
+    memory a second, ordinary placeholder holds the rest. It turns the VM off if a placeholder is stopped; the watcher
+    can't see the VM itself.
+  - Stop a run with Ctrl+C or SIGTERM (it then shuts its device down, also while it still waits for memory), never
+    SIGKILL: that leaves the emulator or VM running. Run it from an agent session (go-wide's watcher may stop a
+    memjob that belongs to no session).
   - Never `MemoryHigh` on anything: throttling counts as pressure on the whole session, and systemd-oomd then kills
     the desktop. `MemoryMax` only.
   - Parallel agents need a `TMPDIR` each: the `nim test` tasks build into fixed folders under it.

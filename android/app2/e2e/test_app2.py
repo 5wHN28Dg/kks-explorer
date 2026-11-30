@@ -15,7 +15,7 @@ IMPORTER = sys.argv[3] if len(sys.argv) > 3 else '/tmp/kksimp/kks_import'
 del sys.argv[1:4]     # what follows goes to unittest (e.g. Phone.test_flow)
 PKG = 'io.github.walkdown'
 # the emulator reaches this machine at 10.0.2.2; a real phone over USB uses `adb reverse` and 127.0.0.1
-# (choose the phone with ANDROID_SERIAL; KKS_PHONE_HOST=127.0.0.1)
+# (choose the phone with ANDROID_SERIAL and KKS_REAL_PHONE set to the same serial; KKS_PHONE_HOST=127.0.0.1)
 PHONE_HOST = os.environ.get('KKS_PHONE_HOST', '10.0.2.2')
 # a second device of the same person, without a window (apps/gnome/e2e/progress_peer.nim, run on this machine)
 PEER = os.environ.get('KKS_PEER', '/tmp/kksgnome/progress_peer')

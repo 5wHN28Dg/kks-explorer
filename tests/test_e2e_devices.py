@@ -45,8 +45,24 @@ if a[:1] == ['-s']:
         print('package:/system/framework/framework-res.apk')
 '''
 
+# a fake virsh: one domain whose state is a file; logs every call
+FAKE_VIRSH = '''#!/usr/bin/env python3
+import os, sys
+d = os.environ['FAKE_DIR']
+a = [x for x in sys.argv[1:] if x not in ('-c', 'qemu:///system')]
+open(os.path.join(d, 'virsh.log'), 'a').write(' '.join(a) + '\\n')
+st = os.path.join(d, 'vm.state')
+state = open(st).read() if os.path.exists(st) else 'shut off'
+if a[0] == 'domstate': print(state)
+elif a[0] == 'dominfo': print('Max memory:     1048576 KiB')
+elif a[0] == 'start': open(st, 'w').write('running')
+elif a[0] in ('shutdown', 'destroy'): open(st, 'w').write('shut off')
+elif a[0] == 'domifaddr' and state == 'running': print(' vnet0  52:54:00:00:00:01  ipv4  127.0.0.1/24')
+'''
+
 FAKE_MEMJOB = '''#!/bin/sh
 [ -n "$FAKE_REFUSE" ] && exit 75
+[ -n "$FAKE_DELAY" ] && sleep "$FAKE_DELAY"
 [ "$1" = --long ] && shift
 shift
 exec "$@"
@@ -90,13 +106,19 @@ class Fakes(unittest.TestCase):
     def path(self, name):
         return os.path.join(self.dir, name)
 
+    def read(self, name):
+        with open(self.path(name)) as f:
+            return f.read()
+
     def alive(self, port):
         try:
-            os.kill(int(open(self.path(f'emu-{port}.pid')).read()), 0)
+            os.kill(int(self.read(f'emu-{port}.pid')), 0)
             return True
         except (OSError, ValueError):
             return False
 
+
+class Emulators(Fakes):
     def test_two_runs_at_once_each_on_its_own_emulator(self):
         """A runs until B has finished, and checks its own emulator is still up then: B's stop did not touch it"""
         a = subprocess.Popen([sys.executable, TOOL, 'emulator', '--', 'sh', '-c',
@@ -114,13 +136,13 @@ class Fakes(unittest.TestCase):
         self.assertEqual(b.returncode, 0)
         open(self.path('b.done'), 'w').close()
         self.assertEqual(a.wait(timeout=60), 0)
-        sa, sb = (open(self.path(f'{x}.serial')).read().strip() for x in 'ab')
+        sa, sb = (self.read(f'{x}.serial').strip() for x in 'ab')
         self.assertTrue(sa.startswith('emulator-') and sb.startswith('emulator-'), (sa, sb))
         self.assertNotEqual(sa, sb)
-        self.assertEqual(open(self.path('a.after')).read().strip(), '1', "B's shutdown stopped A's emulator")
+        self.assertEqual(self.read('a.after').strip(), '1', "B's shutdown stopped A's emulator")
         for s in (sa, sb):
             self.assertFalse(self.alive(int(s.split('-')[1])), f'{s} left running')
-        log = open(self.path('adb.log')).read()
+        log = self.read('adb.log')
         self.assertNotIn('kill-server', log)
         self.assertNotIn('start-server', log)       # the server was up: never restarted
 
@@ -161,6 +183,61 @@ class Fakes(unittest.TestCase):
         self.assertIn('exited', r.stderr)
 
 
+class EmulatorSignals(Fakes):
+    def test_stopped_while_it_waits_for_memory(self):
+        """SIGTERM while memjob still waits: nothing is left running, the port is free again"""
+        p = subprocess.Popen([sys.executable, TOOL, 'emulator', '--', 'true'], env=dict(self.env, FAKE_DELAY='3'),
+                             stderr=subprocess.PIPE, text=True)
+        p.stderr.readline()                     # "waiting for 8 GiB from memjob"
+        time.sleep(0.5)
+        p.terminate()
+        self.assertEqual(p.wait(timeout=60), 130)
+        time.sleep(4)                           # (when the fake memjob would have started the emulator)
+        self.assertFalse(os.path.exists(self.path(f'emu-{self.ports[0]}.pid')), 'the emulator started after all')
+        self.assertTrue(e2e_devices.port_free(self.ports[0]))
+
+
+class Vms(Fakes):
+    def setUp(self):
+        super().setUp()
+        sshd, port = e2e_server.taken_port()    # the guest's "ssh"
+        self.addCleanup(sshd.close)
+        self.env.update(KKS_VIRSH=script(self.path('virsh'), FAKE_VIRSH), KKS_VM_SSH_PORT=str(port))
+
+    def calls(self):
+        return self.read('virsh.log').split('\n')
+
+    def test_a_run_starts_and_stops_its_vm(self):
+        r = subprocess.run([sys.executable, TOOL, 'vm', 'kks-test', '--', 'sh', '-c', 'echo $KKS_VM $KKS_VM_IP'],
+                           env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), 'kks-test 127.0.0.1')
+        self.assertIn('start kks-test', self.calls())
+        self.assertIn('shutdown kks-test', self.calls())
+        self.assertEqual(self.read('vm.state'), 'shut off')
+        fd = os.open(os.path.join(self.env['KKS_LOCK_DIR'], 'vm-kks-test.lock'), os.O_RDWR)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            os.close(fd)
+
+    def test_a_vm_started_elsewhere_is_never_touched(self):
+        with open(self.path('vm.state'), 'w') as f:
+            f.write('running')
+        r = subprocess.run([sys.executable, TOOL, 'vm', 'kks-test', '--', 'true'], env=self.env, capture_output=True,
+                           text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('Not touching it', r.stderr)
+        self.assertEqual(self.read('vm.state'), 'running')
+        self.assertFalse([c for c in self.calls() if c.startswith(('shutdown', 'destroy', 'start'))])
+
+    def test_refused_memory_never_starts_the_vm(self):
+        r = subprocess.run([sys.executable, TOOL, 'vm', 'kks-test', '--', 'true'], env=dict(self.env, FAKE_REFUSE='1'),
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 75, r.stderr)
+        self.assertFalse([c for c in self.calls() if c.startswith(('shutdown', 'destroy', 'start'))])
+
+
 class Locks(unittest.TestCase):
     def test_a_child_never_holds_the_lock(self):
         """the adb server forked under vm.lock held it for hours (2026-10-14): nothing started under a lock keeps it"""
@@ -192,8 +269,17 @@ class Serial(unittest.TestCase):
                 adbui.serial()
             os.environ['ANDROID_SERIAL'] = 'emulator-5560'
             self.assertEqual(adbui.serial(), 'emulator-5560')
+            os.environ['ANDROID_SERIAL'] = '285d2a7c153f7ece'       # a phone: the tests would wipe its app
+            with self.assertRaises(SystemExit):
+                adbui.serial()
+            os.environ['KKS_REAL_PHONE'] = 'another'
+            with self.assertRaises(SystemExit):
+                adbui.serial()
+            os.environ['KKS_REAL_PHONE'] = '285d2a7c153f7ece'
+            self.assertEqual(adbui.serial(), '285d2a7c153f7ece')
         finally:
             os.environ.pop('ANDROID_SERIAL', None)
+            os.environ.pop('KKS_REAL_PHONE', None)
             if env is not None:
                 os.environ['ANDROID_SERIAL'] = env
 

@@ -22,7 +22,7 @@ Locks are flock(2) on files in KKS_LOCK_DIR (default ~/kks-work/build): emulator
 device-<serial>.lock. Only this process holds them (Python opens files close-on-exec), so nothing it starts (the
 emulator's helpers, an adb server) keeps a lock after the run. MEMJOB_WAIT defaults to 3600 s: a device waits its turn
 for memory instead of failing. Exit 75: memjob refused the memory (nothing was started)."""
-import argparse, fcntl, os, re, shutil, signal, socket, subprocess, sys, time
+import argparse, fcntl, os, re, select, shutil, signal, socket, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tests'))
 from e2e_server import listening  # noqa: E402
 
@@ -133,25 +133,44 @@ def memjob_env():
     return env
 
 
+def group(pgid):
+    """the pids whose process group is pgid"""
+    out = []
+    for d in os.listdir('/proc'):
+        if d.isdigit():
+            try:
+                with open(f'/proc/{d}/stat') as f:
+                    if int(f.read().rsplit(')', 1)[1].split()[2]) == pgid:
+                        out.append(int(d))
+            except (OSError, ValueError, IndexError):
+                pass
+    return out
+
+
 def stop_group(proc, grace=30):
-    """end a process started with start_new_session and everything left in its group"""
+    """end a process started with start_new_session and everything left in its group. A group with no process left
+    is never signalled: its number could belong to another run's group by then."""
     try:
         proc.wait(timeout=grace)
     except subprocess.TimeoutExpired:
         pass
     for sig in (signal.SIGTERM, signal.SIGKILL):
+        if not group(proc.pid):
+            break
         try:
             os.killpg(proc.pid, sig)
         except ProcessLookupError:
             break
-        try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            continue
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)       # helpers that outlived the launcher
-    except ProcessLookupError:
-        pass
+        end = time.time() + 15
+        while time.time() < end and group(proc.pid):
+            if proc.poll() is None:
+                try:
+                    proc.wait(timeout=0.5)
+                except subprocess.TimeoutExpired:
+                    pass
+            else:
+                time.sleep(0.5)
+    proc.poll()
 
 
 class Emulator:
@@ -195,22 +214,9 @@ class Emulator:
                     raise SystemExit(f'e2e_devices: {self.serial} did not boot in {self.boot_timeout} s')
             time.sleep(2)
 
-    def group(self):
-        """the pids of the emulator's process group (its launcher, qemu and their helpers)"""
-        out = []
-        for d in os.listdir('/proc'):
-            if d.isdigit():
-                try:
-                    with open(f'/proc/{d}/stat') as f:
-                        if int(f.read().rsplit(')', 1)[1].split()[2]) == self.proc.pid:
-                            out.append(int(d))
-                except (OSError, ValueError, IndexError):
-                    pass
-        return out
-
     def listens(self):
         """our emulator, not another one that took the port while we waited for memory, holds the console port"""
-        return any(self.port in listening(p) for p in self.group())
+        return any(self.port in listening(p) for p in group(self.proc.pid))
 
     def watch(self):
         if self.proc.poll() is not None:
@@ -219,9 +225,11 @@ class Emulator:
     def stop(self):
         if self.proc is None:
             return
-        if self.proc.poll() is None:
+        if self.proc.poll() is None and self.listens():      # never an emulator someone else has on this port
             adb(self.serial, 'emu', 'kill', timeout=20)
-        stop_group(self.proc)
+            stop_group(self.proc)
+        else:                     # still waiting for memory or not yet up: end it now, before it starts an emulator
+            stop_group(self.proc, grace=0)
         self.proc = None
         if self.lock:
             self.lock.release()
@@ -245,20 +253,34 @@ class Vm:
     def virsh(self, *a, check=False):
         return subprocess.run([VIRSH, '-c', 'qemu:///system', *a], capture_output=True, text=True, check=check).stdout
 
-    def hold(self, gib, long):
-        """a memjob that holds gib GiB in the ledger until its stdin closes; None if memjob refused"""
+    def hold(self, gib, long, wait=True, memjob_wait=None):
+        """a memjob that holds gib GiB in the ledger until its stdin closes. wait: until memjob admits it (None if
+        memjob refused); else return at once (admitted() tells later)"""
         cmd = [MEMJOB] + (['--long'] if long else []) + [f'{gib:.1f}', 'sh', '-c', 'echo admitted; exec cat >/dev/null']
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=memjob_env(), start_new_session=True,
-                             text=True)
-        line = p.stdout.readline()
-        if line.strip() != 'admitted':
+        env = memjob_env()
+        if memjob_wait:
+            env['MEMJOB_WAIT'] = str(memjob_wait)
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, start_new_session=True)
+        if not wait:
+            return p
+        if not self.admitted(p, timeout=None):
             p.wait()
             return None
         return p
 
+    @staticmethod
+    def admitted(p, timeout=0):
+        """True once the placeholder p has said it was admitted (reads its first line; timeout None: wait for it)"""
+        if getattr(p, 'ok', False):
+            return True
+        if select.select([p.stdout], [], [], timeout)[0]:
+            p.ok = p.stdout.readline().strip() == b'admitted'
+            return p.ok
+        return False
+
     def resident(self):
         """bytes the VM's qemu holds (its machine.slice cgroup), or None"""
-        out = subprocess.run(['pgrep', '-f', f'qemu-system.*-name guest={re.escape(self.name)},'], capture_output=True, text=True).stdout.split()
+        out = subprocess.run(['pgrep', '-f', f'qemu-system.*-name guest={self.name},'], capture_output=True, text=True).stdout.split()
         if not out:
             return None
         pid = out[0]
@@ -278,13 +300,14 @@ class Vm:
         return None
 
     def start(self):
+        """(the lock is released by stop(), after the VM is off: never before, or another run could start it and this
+        run's stop() would turn that one off)"""
         self.lock = Lock(f'vm-{self.name}')
         if not self.lock.take(wait=False):
             say(f'{self.name}: another run has it; waiting for its lock')
             self.lock.take()
         state = self.virsh('domstate', self.name).strip()
         if state != 'shut off':
-            self.lock.release()
             raise SystemExit(f'e2e_devices: {self.name} is "{state}", not shut off: started outside this tool? Not touching it')
         m = re.search(r'Max memory:\s+(\d+) KiB', self.virsh('dominfo', self.name))
         self.ram = int(m[1]) * 1024 if m else None
@@ -292,11 +315,10 @@ class Vm:
         say(f'{self.name}: waiting for {gib:.1f} GiB from memjob')
         self.holder = self.hold(gib, long=True)
         if self.holder is None:
-            self.lock.release()
             say(f'{self.name}: memjob refused {gib:.1f} GiB')
             raise SystemExit(REFUSED)
+        self.started = time.time()           # (before the start: stop() turns off only a VM this run started)
         self.virsh('start', self.name, check=True)
-        self.started = time.time()
         end = self.started + self.boot_timeout
         while time.time() < end:
             self.watch()
@@ -313,7 +335,7 @@ class Vm:
         s = socket.socket()
         s.settimeout(3)
         try:
-            s.connect((ip, 22))
+            s.connect((ip, int(os.environ.get('KKS_VM_SSH_PORT', 22))))
             return True
         except OSError:
             return False
@@ -322,30 +344,47 @@ class Vm:
 
     def watch(self):
         """the placeholders still hold the memory: if the watcher (or anyone) stopped one, turn the VM off"""
-        for p in (self.holder, self.topup):
-            if p is not None and p.poll() is not None:
-                say(f'{self.name}: its memory placeholder was stopped; turning the VM off')
-                self.stop()
-                raise SystemExit(f'e2e_devices: {self.name} stopped: its memory placeholder ended')
-        if self.topup is None and self.ram and self.started and time.time() - self.started > 540:
+        if self.holder is not None and self.holder.poll() is not None:
+            say(f'{self.name}: its memory placeholder was stopped; turning the VM off')
+            self.stop()
+            raise SystemExit(f'e2e_devices: {self.name} stopped: its memory placeholder ended')
+        if self.topup:
+            if self.topup.poll() is not None:
+                if getattr(self.topup, 'ok', False):          # admitted, then stopped (the watcher)
+                    say(f'{self.name}: its second memory placeholder was stopped; turning the VM off')
+                    self.stop()
+                    raise SystemExit(f'e2e_devices: {self.name} stopped: its memory placeholder ended')
+                say(f'{self.name}: WARNING memjob refused the rest of its memory: the ledger under-counts this VM')
+                self.topup = False
+            else:
+                self.admitted(self.topup)
+        if self.topup is None and self.ram and self.started and time.time() - self.started > 480:
             have = self.resident() or 0
+            say(f'{self.name}: holds {have / 2**30:.1f} of {self.ram / 2**30:.1f} GiB after 8 minutes')
             if have < 0.9 * self.ram:
                 rest = (self.ram - have) / 2**30 + VM_OVERHEAD
-                say(f'{self.name}: holds {have / 2**30:.1f} of {self.ram / 2**30:.1f} GiB after 9 minutes; holding the other {rest:.1f} GiB')
-                self.topup = self.hold(rest, long=False) or False
+                say(f'{self.name}: holding the other {rest:.1f} GiB with a second placeholder')
+                # (in the background: the run goes on meanwhile)
+                self.topup = self.hold(rest, long=False, wait=False, memjob_wait=600)
             else:
                 self.topup = False
 
     def stop(self):
-        if self.virsh('domstate', self.name).strip() == 'running':
+        if self.started and self.virsh('domstate', self.name).strip() != 'shut off':     # only a VM this run started
             self.virsh('shutdown', self.name)
             end = time.time() + 180
-            while time.time() < end and self.virsh('domstate', self.name).strip() == 'running':
+            while time.time() < end and self.virsh('domstate', self.name).strip() != 'shut off':
                 time.sleep(3)
-            if self.virsh('domstate', self.name).strip() == 'running':
+            if self.virsh('domstate', self.name).strip() != 'shut off':
                 self.virsh('destroy', self.name)
+        self.started = None
         for p in (self.holder, self.topup):
             if p:
+                if not self.admitted(p):                 # still waiting in memjob's line: it never reads stdin
+                    try:
+                        os.killpg(p.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
                 p.stdin.close()
                 p.wait()
         self.holder = self.topup = None
@@ -353,12 +392,12 @@ class Vm:
             self.lock.release()
 
 
+def interrupted(*_):
+    raise KeyboardInterrupt
+
+
 def run(cmd, env, watch=None):
-    """CMD with env; without CMD, wait until stopped. Returns its exit code. SIGTERM/SIGHUP end it like Ctrl+C."""
-    def interrupted(*_):
-        raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, interrupted)
-    signal.signal(signal.SIGHUP, interrupted)
+    """CMD with env; without CMD, wait until stopped. Returns its exit code."""
     if not cmd:
         print(env.get('ANDROID_SERIAL') or env.get('KKS_VM_IP'), flush=True)
         while True:
@@ -401,6 +440,10 @@ def main(argv=None):
     ph.add_argument('serial')
     a = ap.parse_args(argv)
     env = dict(os.environ)
+    # SIGTERM/SIGHUP end a run like Ctrl+C, from the start: also while it waits for memory or boots, so the device it
+    # started is shut down (only SIGKILL leaves one behind)
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGHUP, interrupted)
     if a.kind == 'emulator':
         dev = Emulator(a.avd, a.memory, a.boot_timeout)
         try:

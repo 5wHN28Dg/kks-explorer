@@ -5,11 +5,15 @@ ADB = [os.path.expanduser('~/Android/Sdk/platform-tools/adb')]
 
 
 def serial():
-    """the device under test: ANDROID_SERIAL, always set. Several emulators (and the phones) can be attached at once
-    (tools/e2e_devices.py), so a run never guesses one; and the user's own phone must never be chosen by default."""
+    """the device under test: ANDROID_SERIAL, always set, and an emulator. Several emulators (and the phones) can be
+    attached at once (tools/e2e_devices.py), so a run never guesses one. The tests uninstall the app and clear its data:
+    a physical phone only when KKS_REAL_PHONE names that same serial (never the user's own phone: it holds their real
+    account)."""
     s = os.environ.get('ANDROID_SERIAL', '')
     if not s:
         raise SystemExit('set ANDROID_SERIAL (emulator-<port>, from tools/e2e_devices.py emulator): never a default device')
+    if not re.fullmatch(r'emulator-\d+', s) and os.environ.get('KKS_REAL_PHONE') != s:
+        raise SystemExit(f'ANDROID_SERIAL={s} is not an emulator: these tests wipe the app (KKS_REAL_PHONE={s} to mean it)')
     return s
 
 
