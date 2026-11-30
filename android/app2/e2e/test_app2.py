@@ -2231,9 +2231,13 @@ class Phone(unittest.TestCase):
             self.assertEqual(bad, [], what + ' waited for the core on the main thread (all of its waits there: %r)' % calls)
         ui.adb('logcat', '-c')
         ui.tap('Approve', exact=True)
-        ui.find('Select all (2)', exact=True, timeout=20)
         self.wait_server(lambda: [x for x in omar.req('GET', '/api/submissions?status=all')['submissions'] if x['status'] == 'approved'],
                          'the approval never reached the server')
+        # (Select all leaves out a card on its way at once: wait for the card itself to leave the list, its line
+        # "Approving…" then "Approved" (and the snackbar's) gone, so the reload after the approval is in the log)
+        self.wait_server(lambda: not (ui.present('Approving…', exact=True) or ui.present('Approved', exact=True)),
+                         'the approved card never left the list', tries=60)
+        ui.find('Select all (2)', exact=True, timeout=20)
         check_none('Approve and the reload after it')
         evidence('approvals-one-approved')
         ui.adb('logcat', '-c')

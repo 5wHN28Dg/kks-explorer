@@ -256,7 +256,7 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
             // (tri-state: TalkBack says "partly checked" when some are ticked, as the box shows)
             val state = if (all) androidx.compose.ui.state.ToggleableState.On else if (n > 0) androidx.compose.ui.state.ToggleableState.Indeterminate
                 else androidx.compose.ui.state.ToggleableState.Off
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).triStateToggleable(state = state, role = androidx.compose.ui.semantics.Role.Checkbox, enabled = busy.isEmpty()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).triStateToggleable(state = state, role = androidx.compose.ui.semantics.Role.Checkbox, enabled = busy.isEmpty() && (free.isNotEmpty() || n > 0)) {
                     val on = !all; picked.clear(); if (on) picked.addAll(free.map { it.optLong("id") }) },
                 verticalAlignment = Alignment.CenterVertically) {
                 TriStateCheckbox(state = if (all) androidx.compose.ui.state.ToggleableState.On else if (n > 0) androidx.compose.ui.state.ToggleableState.Indeterminate
@@ -630,13 +630,24 @@ private fun Devices(rev: Int, admin: Boolean, say: (String) -> Unit) {
 @Composable
 private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
     val clip = LocalClipboardManager.current
-    val made = remember { call("POST", "/api/invites", JSONObject()) }
-    if (!made.ok) { LaunchedEffect(Unit) { say(made.error!!); onClose() }; return }
-    val code = made.json.str("code")
-    val token = made.json.optJSONObject("invite")?.str("token").orEmpty()
+    // (made, decided and ended off the main thread: an accept certifies the device, a write to the log like any
+    // approval's)
+    var made by remember { mutableStateOf<Result?>(null) }
+    LaunchedEffect(Unit) { made = withContext(Dispatchers.IO) { call("POST", "/api/invites", JSONObject()) } }
+    val m = made
+    if (m == null) {
+        AlertDialog(onDismissRequest = onClose, title = { Text("Add a device") }, text = { Text("Making an invite…",
+            Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) },
+            confirmButton = { TextButton(onClick = onClose) { Text("Close") } })
+        return
+    }
+    if (!m.ok) { LaunchedEffect(Unit) { say(m.error!!); onClose() }; return }
+    val code = m.json.str("code")
+    val token = m.json.optJSONObject("invite")?.str("token").orEmpty()
     val qr = remember(code) { Qr.bitmap(code, 6) }
     var state by remember { mutableStateOf<JSONObject?>(null) }
     var decided by remember { mutableStateOf("") }
+    var deciding by remember { mutableStateOf("") }
     LaunchedEffect(token) {
         while (decided.isEmpty()) {
             val s = withContext(Dispatchers.IO) { call("GET", "/api/invites/$token") }
@@ -647,12 +658,18 @@ private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
         }
     }
     fun send(action: String) {
-        val res = call("POST", "/api/invites/$token", JSONObject().put("action", action).put("existing_ok", true))
-        decided = res.error ?: if (action == "accept") "Accepted: the device syncs now." else "Refused."
+        if (deciding.isNotEmpty() || decided.isNotEmpty()) return       // (a second tap while the first one goes)
+        deciding = if (action == "accept") "Accepting…" else "Refusing…"
+        sending.launch {
+            val res = try { withContext(Dispatchers.IO) { call("POST", "/api/invites/$token", JSONObject().put("action", action).put("existing_ok", true)) } }
+                      finally { deciding = "" }
+            decided = res.error ?: if (action == "accept") "Accepted: the device syncs now." else "Refused."
+        }
     }
     // (a tap beside it does nothing: it ended the invite, maybe while the new phone was scanning it; Back and Close still do)
     AlertDialog(onDismissRequest = {
-        if (state?.str("state") !in setOf("accepted", "refused")) call("POST", "/api/invites/$token", JSONObject().put("action", "cancel"))
+        if (deciding.isEmpty() && decided.isEmpty() && state?.str("state") !in setOf("accepted", "refused"))
+            sending.launch(Dispatchers.IO) { call("POST", "/api/invites/$token", JSONObject().put("action", "cancel")) }
         onClose()
     }, properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false), title = { Text("Add a device") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -670,10 +687,12 @@ private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
                         if (st.opt("existing") != null && st.opt("existing") != JSONObject.NULL) ". That username exists: it becomes their new device." else "")
                     if (st.optBoolean("needs_position")) Text("No position: a new member needs one. Refuse, and ask them to join again with their job title.",
                         color = MaterialTheme.colorScheme.error)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { send("accept") }) { Text("Accept") }
-                        OutlinedButton(onClick = { send("refuse") }) { Text("Refuse") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { send("accept") }, enabled = deciding.isEmpty()) { Text("Accept") }
+                        OutlinedButton(onClick = { send("refuse") }, enabled = deciding.isEmpty()) { Text("Refuse") }
                     }
+                    Text(deciding, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
                 }
                 st?.str("state") == "expired" -> Text("Expired. Close this and make a new one.")
                 else -> Text("Waiting for a device…")
