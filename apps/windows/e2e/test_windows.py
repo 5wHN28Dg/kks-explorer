@@ -1516,6 +1516,84 @@ class Windows(unittest.TestCase):
                          {'11LAB70AA888': ['Feed water drain valve'], '11LAB70AA889': ['Feed water vent valve, DN25']})
         self.leave()
 
+    def test_description_admin_fields(self):
+        """only an admin or the manager changes descriptions and valve types (core fieldrules, the switch admin-fields:
+        KKS_UX=admin-fields in the app; the server's own switch stays off). A member's panel has, in place of Confirm
+        and Edit (description) and Confirm valve type, the line that says who can and where the rest goes; the Edit
+        form keeps the Valve type field as it is and refuses a new Valve type field at the fields, sending nothing.
+        The manager's Approvals marks the member's earlier description proposal (its reason, no Approve, Reject still
+        there), Approve selected skips it and says so, and the manager's own panel keeps Confirm and Edit."""
+        why = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use the field How to find it; anything else, Notes.')
+        approve_why = 'Members can no longer change descriptions and valve types: reject this proposal.'
+        draft, valve, fields, proposed = '11LAB71AA507', '11LAB71AA508', '11LAB71AA509', '11LAB71AA506'
+        fix = os.path.join(self.dir, 'adminf-fixture')
+        shutil.rmtree(fix, ignore_errors=True)
+        shutil.copytree(os.path.join(self.dir, 'plant-data'), fix)
+        tags = json.load(open(os.path.join(fix, 'tags.json')))
+        for i, code in enumerate([draft, valve]):
+            t = {'id': 'sample:af%d' % i, 'sheet': 'sample', 'kks': code, 'suffix': '', 'isa': None, 'kind': 'equipment',
+                 'status': 'auto', 'conf': 1, 'bbox': [1000 + 140 * i, 900, 1120 + 140 * i, 960], 'read': [code[:7], code[7:]]}
+            if code == valve:
+                t['symbol'] = {'type': 'gate valve', 'conf': 0.9, 'bbox': [1140, 840, 1260, 890]}
+            tags.append(t)
+        with open(os.path.join(fix, 'tags.json'), 'w') as f: json.dump(tags, f)
+        descs = os.path.join(fix, 'descriptions.json')
+        d = json.load(open(descs)) if os.path.exists(descs) else {}
+        d[draft] = {'text': 'Feed water sample valve', 'basis': 'the sample sheet'}
+        with open(descs, 'w') as f: json.dump(d, f)
+        r = subprocess.run([SERVER, 'publish-data', fix, '--config', os.path.join(self.dir, 'config.json')], cwd=self.dir,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.add_tag(fields, [1000, 1000, 1120, 1060])
+        self.add_tag(proposed, [1140, 1000, 1260, 1060])
+        r = self.boss.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': fields, 'changes': {'custom': [
+            {'k': 'Valve type', 'v': 'gate valve'}, {'k': 'Colour', 'v': 'red'}]}, 'base': {'custom': []}}})
+        self.assertEqual(r.get('status'), 'approved', r)
+        # nothing else waits (Approve selected below is then about this proposal only)
+        for x in self.boss.req('GET', '/api/submissions?status=open')['submissions']:
+            self.boss.req('POST', '/api/submissions/%s/reject' % x['id'], {})
+        tara = self.member('tara', 'Tara Member')
+        r = tara.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': proposed, 'changes': {'custom': [
+            {'k': 'Description', 'v': 'Behind pump B, ask the shift'}]}, 'base': {'custom': []}}})
+        self.assertEqual(r.get('status'), 'pending', r)
+        pid = r['id']
+        on = {'KKS_UX': 'admin-fields'}
+        # the member
+        self.check('afjoin.uia', ['click\tJoin through a server', 'set\tServer address\t%s:%d' % (HOST, self.sport),
+                                  'set\tUsername\ttara', 'set\tPassword\ttara password 1', 'click\tJoin',
+                                  'wait\t~Sample sheet\t60'], keep=False, env=on)
+        self.check('af0.uia', self.show(draft) + [
+            'wait\tDraft description (unchecked)\t20', 'wait\tFeed water sample valve\t10', 'wait\t' + why + '\t10',
+            'gone\tConfirm description', 'gone\tEdit description'])
+        self.check('af1.uia', self.show(valve) + [
+            'wait\tValve type: gate valve (from the drawing, unchecked)\t20', 'wait\t' + why + '\t10',
+            'gone\tConfirm valve type'])
+        self.screenshot('win-admin-fields-member')
+        before = len(tara.req('GET', '/api/submissions?status=all')['submissions'])
+        # the Edit form: the Valve type field (the first custom field) stays as it is; a new one of that name is
+        # refused at the fields when saved, and the form stays open
+        self.check('af2.uia', self.show(fields) + [
+            'wait\tValve type: gate valve (confirmed)\t20', 'click\tEdit', 'wait\tSave\t10',
+            'set\tCustom field value\tglobe valve', 'value\tCustom field value\tgate valve',
+            'set\tNew custom field name (optional)\tValve type', 'set\tNew custom field value\tglobe valve',
+            'click\tSave', 'wait\t' + why + '\t10', 'wait\tSave\t5', 'sleep\t3000'])
+        self.assertEqual(len(tara.req('GET', '/api/submissions?status=all')['submissions']), before, 'something was sent')
+        self.leave('tara')
+        # the manager
+        self.join('afjoin2.uia', env=on)
+        self.check('af3.uia', ['click\tManage', 'click\tApprovals', 'wait\t' + approve_why + '\t30', 'wait\tReject\t10',
+                               'gone\tApprove', 'gone\tApprove anyway', 'toggle\tSelect all (1)', 'wait\t1 selected\t10',
+                               'click\tApprove selected (1)',
+                               'wait\t~: members can no longer change descriptions and valve types; reject it.\t30'])
+        self.screenshot('win-admin-fields-approvals')
+        time.sleep(3)
+        self.assertEqual({x['id']: x['status'] for x in tara.req('GET', '/api/submissions?status=all')['submissions']}[pid], 'pending')
+        self.boss.req('POST', '/api/submissions/%s/reject' % pid, {})
+        self.check('af5.uia', self.show(draft) + ['wait\tConfirm description\t20', 'wait\tEdit description\t5',
+                                                  'gone\t' + why])
+        self.check('af6.uia', self.show(valve) + ['wait\tConfirm valve type\t20'])
+        self.leave()
+
     def member(self, username, full_name):
         """a member on the server (web login)"""
         r = self.boss.req('POST', '/api/users', {'username': username, 'full_name': full_name, 'position': 'Technician', 'role': 'user'})

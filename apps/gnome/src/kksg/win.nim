@@ -177,6 +177,12 @@ proc isAdmin*(w: Win): bool =
   let (ok, me) = w.a.me
   ok and me.isAdmin
 
+proc role*(w: Win): string =
+  ## the person's own role ("user" = a member, "admin", "manager"; "" before joining): what the core's field rules
+  ## (kks/fieldrules) decide by
+  let (ok, me) = w.a.me
+  if ok: me.role else: ""
+
 proc trySubmit*(w: Win, kind: string, payload: JNode, what: string, note = "", clientId = "", quiet = false): string =
   ## as submit, but an error is raised (ApiError), not shown. `clientId`: the core keeps a change sent twice with the
   ## same one once (the photo queue resends after a crash). `quiet`: "approved" is not said (the caller says it, with

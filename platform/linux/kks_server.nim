@@ -22,7 +22,7 @@
 ## ($CREDENTIALS_DIRECTORY/kks-storage-key). For development, `storage_key_file` in the config (created if missing).
 
 import std/[asyncdispatch, nativesockets, net, os, posix, strutils, tables, times]
-import kks/[json, util, crypto, node, replay, plantdata, bundle, provider_gnutls, extras]
+import kks/[json, util, crypto, node, replay, plantdata, bundle, provider_gnutls, extras, fieldrules]
 import kksl/[server, dbstore, privfile, passphrase, serverbackup, buildinfo]
 
 proc storageKey(cfgPath: string, p: Provider): seq[byte] =
@@ -45,6 +45,7 @@ proc storageKey(cfgPath: string, p: Provider): seq[byte] =
   raw.toBytes
 
 proc main() =
+  setCoreUx(getEnv("KKS_UX").split(','))   # the core's switched rules (fieldrules), as the apps' KKS_UX
   var cfgPath = getEnv("KKS_CONFIG", "config-server.json")
   var cmd = "serve"
   var args: Table[string, string]

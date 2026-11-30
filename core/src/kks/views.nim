@@ -2,7 +2,7 @@
 ## through JNI, later Windows). GNOME uses model.nim directly.
 
 import std/[strutils, tables, sets, math, algorithm]
-import json, model, pathstore
+import json, model, pathstore, fieldrules
 
 proc S(s: string): JNode = newStr(s)
 proc F(f: float): JNode = newFloat(f)
@@ -123,8 +123,10 @@ proc descriptionOf(m: Model, t: Tag, eq, eqBy: JNode): JNode =
   O(("status", S("draft")), ("text", S(draft.str("text"))), ("basis", S(draft.str("basis"))),
     ("label", S("draft, unchecked")), ("confirm", O(("kind", S("equipment")), ("payload", payload))))
 
-proc tagView*(m: Model, id: string): JNode =
-  ## everything the equipment panel shows (index.html select())
+proc tagView*(m: Model, id: string, role = ""): JNode =
+  ## everything the equipment panel shows (index.html select()), to a person of `role` ("user", "admin", "manager";
+  ## fieldrules): `description.editable` and `valve_type.editable` say whether they may confirm or change those, and
+  ## `locked_fields` names the custom fields they may not change (with `locked_why` to show instead)
   let (ok, t) = m.tagById(id)
   if not ok: return newNull()
   let k = t.full
@@ -158,7 +160,13 @@ proc tagView*(m: Model, id: string): JNode =
   # who set each field and when ({field: {by, by_name, at}}; custom fields as "custom:<k>"), from /api/state
   let eqBy = if m.state != nil and m.state.get("equipment_by") != nil: m.state["equipment_by"].get(k) else: nil
   result["equipment_by"] = if eqBy != nil and k.len > 0: eqBy else: newObj()
+  let editable = mayEditAdminFields(role)
   result["description"] = descriptionOf(m, t, eq, result["equipment_by"])
+  if not result["description"].isNull: result["description"]["editable"] = newBool(editable)
+  var locked = newArr()
+  for f in lockedFieldsFor(role): locked.elems.add S(f)
+  result["locked_fields"] = locked
+  result["locked_why"] = S(if editable: "" else: AdminFieldsWhy)
   var photos = newArr()
   if k.len > 0:
     for p in m.photosOf(k): photos.elems.add p
@@ -187,6 +195,7 @@ proc tagView*(m: Model, id: string): JNode =
     if b != nil and b.kind == jArr and b.elems.len == 4 and b[0].finiteNum and b[1].finiteNum and b[2].finiteNum and
        b[3].finiteNum:
       vt["box"] = newArr(@[F(b[0].num / s), F(b[1].num / s), F(b[2].num / s), F(b[3].num / s)])
+  if vt != nil: vt["editable"] = newBool(editable)
   result["valve_type"] = if vt == nil: newNull() else: vt
 
 proc reviewView*(m: Model): JNode =

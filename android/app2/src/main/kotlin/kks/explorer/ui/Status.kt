@@ -22,6 +22,9 @@ object Ux {
     val ON: List<String> = emptyList()
     fun on(ctx: Context, name: String): Boolean = name in ON || name in BuildConfig.KKS_UX.split(',') ||
         name in (ctx.getSharedPreferences("ux", Context.MODE_PRIVATE).getString("on", "") ?: "").split(',')
+    /** the switches the core reads itself (core fieldrules): handed to it at start (Core.open, /native/ux) */
+    val CORE = listOf("admin-fields")
+    fun coreOn(ctx: Context): List<String> = CORE.filter { on(ctx, it) }
 }
 
 /** The offline state and the changes waiting to be sent (#372, PROTOCOL-v2 §15c): the same words as the desktop apps

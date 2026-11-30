@@ -3,6 +3,7 @@
 
 import std/[os, strutils]
 import kks/json
+from kks/fieldrules import setCoreUx
 
 const
   OfflineAfter* = 300          ## s without a successful sync with any device before a device says it is offline
@@ -14,6 +15,10 @@ const
 proc uxOn*(name: string): bool =
   ## a change waiting for the owner's check: off unless a release turned it on, or KKS_UX=name[,name…] is set
   name in UxOn or name in getEnv("KKS_UX").split(',')
+
+proc handCoreUx*() =
+  ## the core's own switched rules (kks/fieldrules: admin-fields) get the same KKS_UX names, once at start
+  setCoreUx(getEnv("KKS_UX").split(','))
 
 proc grouped*(n: int64): string =
   ## 1834 → "1,834" (the UI is English)

@@ -81,5 +81,10 @@ m.state = newObj(@[("photos", newArr()), ("equipment", equipment), ("reviews", r
                    ("links", newArr())])
 m.merge()
 var expected = newObj()
-for t in m.baseTags: expected[t.id] = tagView(m, t.id).get("valve_type")
+for t in m.baseTags:
+  # (without "editable": who may change it is the person's role, fieldrules; the web reads that from /api/me's
+  # locked_fields, not from the valve type it works out)
+  let vt = tagView(m, t.id).get("valve_type")
+  if vt != nil and vt.kind == jObj: vt.del("editable")
+  expected[t.id] = vt
 echo toText(newObj(@[("sheets", sheets), ("tags", tags), ("state", m.state), ("expected", expected)]))

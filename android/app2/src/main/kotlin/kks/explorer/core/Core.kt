@@ -72,6 +72,8 @@ object Core {
             // the program's KKS decode tables (data/kks.json, shipped in the app)
             val tables = ctx.assets.open("data/kks.json").readBytes()
             nApi(h, b("POST"), b("/native/tables"), b("{}"), tables)
+            // the switched rules the core enforces itself (ui/Status.kt Ux.CORE: admin-fields), before anything is asked
+            uxNow(kks.explorer.ui.Ux.coreOn(ctx))
             // the app's own courses (data/courses, used when the plant has published none): JSON in, pictures by name
             val names = ctx.assets.list("data/courses")?.toList() ?: emptyList()
             val files = org.json.JSONArray()
@@ -81,6 +83,13 @@ object Core {
             nApi(h, b("POST"), b("/native/course-files"), b("{}"), b(body.toString()))
         }
     }
+
+    private fun uxNow(on: List<String>) {
+        if (h != 0L) nApi(h, b("POST"), b("/native/ux"), b("{}"), b(JSONObject().put("on", org.json.JSONArray(on)).toString()))
+    }
+    /** hands the core the switches it reads itself that are on (Ux.coreOn), when they change while it runs (the debug
+     *  DEBUG_UX broadcast); a core not opened yet reads them when it opens */
+    fun setUx(on: List<String>) { thread.submit { runCatching { uxNow(on) } } }
 
     /** keeps the replayed state for the next start, when it changed (PROTOCOL-v2 §15b); does not wait */
     fun saveState() { thread.submit { if (h != 0L) runCatching { nApi(h, b("POST"), b("/native/save-state"), b("{}"), b("")) } } }

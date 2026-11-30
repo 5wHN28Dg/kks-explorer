@@ -4,7 +4,7 @@
 
 import std/[strutils, math, sets, tables, unicode, sequtils, times]
 import kks/json
-import kks/[model, views]
+import kks/[model, views, fieldrules]
 import gtk, ui, appstate, win, photos
 
 proc section(title: string, rows: seq[W], description = ""): W =
@@ -45,6 +45,12 @@ proc busy(w: Win): bool =
 proc customOf(e: JNode): seq[(string, string)] =
   if e != nil and e.kind == jObj and e.get("custom") != nil and e["custom"].kind == jArr:
     for c in e["custom"].elems: result.add((s(c, "k"), s(c, "v")))
+
+proc valuesOf(custom: JNode, key: string): seq[string] =
+  ## every value of the custom field `key` in a custom list, in order (a second row of the same name counts too)
+  if custom != nil and custom.kind == jArr:
+    for c in custom.elems:
+      if s(c, "k") == key: result.add s(c, "v")
 
 proc formCheck(w: Win) =
   ## Under an open form: has its equipment changed since the panel was built (a sync, a change sent from another
@@ -217,6 +223,9 @@ proc equipmentSection(w: Win, t: Tag): W =
       adw_preferences_group_add(g, e)
       entries.add((f, e))
     let customBox = vbox(4)
+    # the custom fields this person may not change (a member while the switch admin-fields is on: Description and
+    # Valve type): their rows stay as they are, and a new row of one of those names is refused at Save, below them
+    let locked = lockedFieldsFor(w.role)
     proc addCustom(key, val: string) =
       let line = hbox(4)
       let ek = gtk_entry_new()
@@ -228,6 +237,9 @@ proc equipmentSection(w: Win, t: Tag): W =
       gtk_editable_set_text(ev, val.cstring)
       setAccessibleLabel(ev, "Custom field value")
       gtk_widget_set_hexpand(ev, 1)
+      if key in locked:
+        gtk_editable_set_editable(ek, 0)
+        gtk_editable_set_editable(ev, 0)
       line.add ek, ev
       customBox.add line
       custom.add((ek, ev))
@@ -235,6 +247,9 @@ proc equipmentSection(w: Win, t: Tag): W =
       for c in live["custom"].elems: addCustom(s(c, "k"), s(c, "v"))
     adw_preferences_group_add(g, customBox)
     adw_preferences_group_add(g, button("+ Custom field", "flat", proc () = addCustom("", "")))
+    let customErr = label("", "error")
+    gtk_widget_set_visible(customErr, 0)
+    adw_preferences_group_add(g, customErr)
     note = entryRow("Note for the approver (optional)", "")
     if not w.isAdmin: adw_preferences_group_add(g, note)
     let btns = hbox(8)
@@ -261,6 +276,13 @@ proc equipmentSection(w: Win, t: Tag): W =
       if changes.len == 0:
         w.toast("Nothing changed")
         return
+      if changes.get("custom") != nil and locked.anyIt(valuesOf(cs, it) != valuesOf(oldC, it)):
+        # said at the fields, without moving the focus; nothing is sent (the core would refuse it too)
+        gtk_label_set_text(customErr, AdminFieldsWhy.cstring)
+        gtk_widget_set_visible(customErr, 1)
+        gtk_accessible_announce(customErr, AdminFieldsWhy.cstring, 1)
+        return
+      gtk_widget_set_visible(customErr, 0)
       if w.submit("equipment", newObj(@[("kks", newStr(k)), ("changes", changes), ("base", base)]), k, text(note)).len > 0:
         w.formDone())
     btns.add button("Cancel", "", proc () = w.cancelForm("What you typed in Location and notes"))
@@ -278,13 +300,14 @@ proc valveSection(w: Win, t: Tag, vt: JNode): W =
     adw_preferences_group_add(result, line)
     return
   let conf = vt.get("conf")
+  let may = mayEditAdminFields(w.role)
   result = group("Valve type", "Read from the valve symbol drawn next to the tag (outlined on the drawing)" &
                  (if conf != nil and conf.isNum: ", " & $int(round(conf.num * 100)) & " % sure" else: "") &
-                 ". Confirm it, or correct it if the symbol says otherwise.")
+                 "." & (if may: " Confirm it, or correct it if the symbol says otherwise." else: ""))
   let g = result
   adw_preferences_group_add(g, line)
   let c = vt.get("confirm")
-  if c == nil or c.kind != jObj:
+  if may and (c == nil or c.kind != jObj):
     adw_preferences_group_add(g, label("This equipment already has 100 custom fields: remove one to save the valve type.",
                                        "warning"))
     return
@@ -297,6 +320,11 @@ proc valveSection(w: Win, t: Tag, vt: JNode): W =
         if x.kind == jObj and s(x, "k") == ValveTypeKey and s(x, "v").len > 0:
           adw_preferences_group_add(g, label("Your valve type “" & s(x, "v") & "” is waiting for approval.", "dim-label"))
           return
+  # a member, while only an admin or the manager sets valve types (core fieldrules, the switch admin-fields): this
+  # line in place of Confirm type and Correct type (plain text, read in its place)
+  if not may:
+    adw_preferences_group_add(g, label(AdminFieldsWhy))
+    return
   let text0 = s(vt, "text")
   let btns = hbox(8)
   gtk_widget_set_margin_top(btns, 8)
@@ -334,17 +362,22 @@ proc valveSection(w: Win, t: Tag, vt: JNode): W =
 proc descriptionSection(w: Win, t: Tag): W =
   ## what the equipment does (tagView.description): a draft from descriptions.json, shown as unchecked until someone
   ## confirms it (an equipment proposal setting the custom field "Description"), or the confirmed text with who
-  let d = tagView(w.m, t.id).get("description")
+  let d = tagView(w.m, t.id, w.role).get("description")
   if d == nil or d.kind != jObj: return nil
   let k = t.full
   let live = w.m.equipment(k)
+  # a member, while only an admin or the manager sets descriptions (core fieldrules, the switch admin-fields): one
+  # line of plain text in place of Confirm and Edit
+  let editable = d.get("editable") == nil or d["editable"].kind != jBool or d["editable"].b
   if s(d, "status") == "confirmed":
     result = group("Description")
     let who = (if s(d, "by_name").len > 0: "Confirmed by " & s(d, "by_name") else: "Confirmed") &
               (if day(d.get("at")).len > 0: ", " & day(d.get("at")) else: "")
     adw_preferences_group_add(result, row(s(d, "text"), who, selectable = true))
     if d.get("draft_differs") != nil and d["draft_differs"].kind == jBool and d["draft_differs"].b:
-      adw_preferences_group_add(result, row("The drafted description differs", "Edit the custom field under Location and notes to change it."))
+      adw_preferences_group_add(result, row("The drafted description differs",
+                                            if editable: "Edit the custom field under Location and notes to change it." else: ""))
+    if not editable: adw_preferences_group_add(result, label(AdminFieldsWhy))
     return
   let conf = d.get("confirm")
   # a confirmation already waiting for approval: no second one
@@ -356,11 +389,14 @@ proc descriptionSection(w: Win, t: Tag): W =
       result = group("Draft description (unchecked)", "Your confirmation waits for approval.")
       adw_preferences_group_add(result, row(s(d, "text"), if s(d, "basis").len > 0: "Basis: " & s(d, "basis") else: "", selectable = true))
       return
-  result = group("Draft description (unchecked)", "Drafted from the drawings, not checked by a person yet. Confirm it " &
-                 "if it is right, or edit it first.")
+  result = group("Draft description (unchecked)", "Drafted from the drawings, not checked by a person yet." &
+                 (if editable: " Confirm it if it is right, or edit it first." else: ""))
   let g = result
   let textRow = row(s(d, "text"), if s(d, "basis").len > 0: "Basis: " & s(d, "basis") else: "", selectable = true)
   adw_preferences_group_add(g, textRow)
+  if not editable:
+    adw_preferences_group_add(g, label(AdminFieldsWhy))
+    return
   let btns = hbox(8)
   gtk_widget_set_margin_top(btns, 8)
   let confirmB = button("Confirm description", "suggested-action", proc () =
@@ -484,7 +520,7 @@ proc buildPanel*(w: Win, t: Tag) =
     if t.flag.len > 0: rows.add row("Flag", t.flag)
     w.panelBox.add section("From the drawing", rows)
   # the valve type, and its symbol outlined on the drawing while this panel shows it
-  let vt = if k.len > 0: tagView(m, t.id).get("valve_type") else: nil
+  let vt = if k.len > 0: tagView(m, t.id, w.role).get("valve_type") else: nil
   w.v.symbolBox = @[]
   if vt != nil and vt.kind == jObj:
     w.panelBox.add w.valveSection(t, vt)

@@ -1813,6 +1813,100 @@ class Phone(unittest.TestCase):
         ui.scroll_to('by the e2e stair')
         ui.find('by Nura Credit, ')                         # the author of the field, not the approver
 
+    def test_admin_fields(self):
+        """only an admin or the manager sets descriptions and valve types (switch admin-fields; the core's rule, handed
+        to it by the debug DEBUG_UX broadcast, and the server's KKS_UX): a member's panel says so in one line in place
+        of Confirm and Edit description, and of Confirm type and Correct type; the manager's Approvals marks a member's
+        earlier proposal of a description as one to reject, with no Approve, and Approve selected leaves it and says why"""
+        if not ui.debuggable(PKG):
+            self.skipTest('the switch is set by a debug-only broadcast')
+        why = ('Only an admin or the manager can change descriptions and valve types. '
+               'To say how to find it, use the field How to find it; anything else, Notes.')
+        approve_why = 'Members can no longer change descriptions and valve types: reject this proposal.'
+        plant = os.path.join(self.dir, 'plant-data')
+        cfg_path = os.path.join(self.dir, 'config.json')
+        with open(os.path.join(plant, 'descriptions.json'), 'w') as f:
+            json.dump({'11LAB70AA500': {'text': 'Feed water isolation valve', 'basis': 'e2e test'}}, f)
+        with open(os.path.join(plant, 'tags.json')) as f:
+            tags = json.load(f)
+        tags.append({'id': 'sample:v1', 'sheet': 'sample', 'kks': '11LAB70AA601', 'suffix': '', 'isa': None, 'kind': 'equipment',
+                     'status': 'auto', 'conf': 0.95, 'bbox': [700, 520, 820, 580], 'read': ['', ''],
+                     'symbol': {'type': 'gate valve', 'actuator': 'motor', 'nc': False, 'conf': 0.9, 'bbox': [720, 590, 800, 640]}})
+        with open(os.path.join(plant, 'tags.json'), 'w') as f:
+            json.dump(tags, f)
+        r = subprocess.run([SERVER, 'publish-data', plant, '--config', cfg_path], cwd=self.dir, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # switched off still: a member's proposal of a description waits for approval, as before
+        nura = self.member('nura', 'Nura Member', 'nura password 1')
+        r = nura.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': '11LAB70AA500', 'base': {'custom': []},
+                     'changes': {'custom': [{'k': 'Description', 'v': 'Behind the pump, ask the shift'}]}}})
+        self.assertEqual(r.get('status'), 'pending', r)
+        proposal = [x for x in self.boss.req('GET', '/api/submissions')['submissions'] if x['by'] == 'nura'][0]['id']
+        # the same server again, switched on (the same ports: the phone and the sign-ins stay)
+        self.stop_server()
+        with open(cfg_path) as f:
+            cfg = json.load(f)
+        import functools
+        self.server, _ = start_server(SERVER, self.dir, cfg, sync=True, fixed=True,
+                                      popen=functools.partial(subprocess.Popen, env=dict(os.environ, KKS_UX='admin-fields')))
+        self.assertEqual(nura.req('GET', '/api/me')['locked_fields'], ['Description', 'Valve type'])
+
+        def switch_on():
+            ui.sh('am', 'broadcast', '-f', '32', '-a', 'kks.explorer.DEBUG_UX', '-p', PKG, '--es', 'on', 'admin-fields')
+        switch_on()
+        self.join('nura', 'nura password 1')
+        # the member's panel: the line in place of Confirm and Edit description
+        self.open_tag()
+        ui.scroll_to('Draft description (unchecked)', exact=True)
+        ui.scroll_to('Feed water isolation valve', exact=True)
+        ui.scroll_to(why, exact=True)
+        evidence('admin-fields-member-description')
+        self.assertFalse(ui.present('Edit description', exact=True), 'a member is offered Edit description')
+        self.assertFalse(ui.present('Confirm', exact=True), 'a member is offered Confirm')
+        line = [n for n in ui.nodes() if ui.label(n) == why]
+        self.assertTrue(line and line[0].get('clickable') != 'true', 'the line is a button')
+        # the location fields stay a member's to change
+        ui.scroll_to('Edit', exact=True)
+        ui.sh('input', 'keyevent', '4')                    # close the panel
+        # a valve tag: the line in place of Confirm type and Correct type
+        self.open_tag('11LAB70AA601')
+        ui.scroll_to('Valve type: gate valve, motor-operated (from the drawing, unchecked)', exact=True)
+        ui.scroll_to(why, exact=True)
+        evidence('admin-fields-member-valve')
+        self.assertFalse(ui.present('Confirm type', exact=True), 'a member is offered Confirm type')
+        self.assertFalse(ui.present('Correct type', exact=True), 'a member is offered Correct type')
+        # the manager: Approvals marks the member's earlier proposal, Reject only
+        self.leave('nura')
+        switch_on()
+        self.join()
+        ui.tap('Manage', exact=True)
+        ui.tap('Approvals', exact=True)
+        ui.find(approve_why, exact=True, timeout=20)
+        ui.find('Reject', exact=True)
+        evidence('admin-fields-approvals')
+        self.assertFalse(ui.present('Approve', exact=True), 'Approve offered on a proposal that can only be rejected')
+        self.assertFalse(ui.present('Approve anyway', exact=True), 'Approve anyway offered on a proposal that can only be rejected')
+        # several at once: Approve selected leaves it, and says why
+        ui.tap('Select all (1)', exact=True)
+        ui.tap('Approve selected (1)', exact=True)
+        ui.find(f'Approved 0 of 1. Not approved: #{proposal}: members can no longer change descriptions and valve types; reject it.',
+                exact=True, timeout=20)
+        time.sleep(2)
+        self.assertEqual([x['status'] for x in nura.req('GET', '/api/submissions?status=all')['submissions'] if x['id'] == proposal],
+                         ['pending'], 'the batch approved it')
+        # Reject stays and works
+        ui.tap('Reject', exact=True)
+        ui.find('Cancel', exact=True, timeout=10)
+        ui.tap('Reject', exact=True)
+        self.wait_server(lambda: [x for x in nura.req('GET', '/api/submissions?status=all')['submissions']
+                                  if x['id'] == proposal and x['status'] == 'rejected'], 'the proposal was never rejected', tries=60)
+        # the manager's own panel keeps Confirm and Edit description
+        ui.sh('input', 'keyevent', '4')
+        ui.tap('Drawings', exact=True)
+        self.open_tag()
+        ui.scroll_to('Edit description', exact=True)
+        self.assertFalse(ui.present(why, exact=True), 'the manager is told only an admin may change it')
+
     def test_links_and_valve(self):
         """links between drawings (#106) and the valve type (#101, #108) on the phone, on plant data made for it: the
         sample sheet's connectors as circles (TalkBack names them) and in "Connectors on this sheet"; one target opens
@@ -2993,12 +3087,14 @@ class Phone(unittest.TestCase):
 # the end of part 2 it took the emulator from 6.68 to 7.34 GiB (2026-11-17).
 # 2026-11-18: part 3 ended at 7.90 GiB on one run (6.82 on another: the emulator's memory after booting differs by
 # ~0.8 GiB) while part 2 ended at 5.79, so test_description_and_credit and test_app_links went to part 2.
+# test_admin_fields (2026-11-29, switch admin-fields) is in part 4, the shortest.
 PARTS = (('member_pages', 'coverage', 'multi_across', 'multi', 'floor_kept_when_queued_goes', 'course_pairing', 'copy_close_batch',
           'panel_keyboard', 'photo_size'),
          ('systems', 'diagnostics', 'dark', 'photo_queue', 'photos', 'courses', 'about', 'description_and_credit', 'app_links'),
          ('hide_removed', 'position_required', 'approvals_grouped', 'floor_first', 'links_and_valve',
           'flow', 'course_figures', 'photo_marks'),
-         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state'))
+         ('destructive', 'question_stays', 'saved_place', 'saved_place_more', 'join_unreachable', 'offline_state',
+          'admin_fields'))
 
 if __name__ == '__main__':
     tests = sorted(n[5:] for n in dir(Phone) if n.startswith('test_'))

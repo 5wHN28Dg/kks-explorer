@@ -168,8 +168,11 @@ const VIEWS={
           h('div',{class:'row'},tick(s),badge(s),h('span',{class:'sub'},`#${s.id} · `,who(s),` · ${when(s.created)}`)),rnote(s),
           s.conflicts?.length?h('div',{class:'warn bad'},`Conflict: ${s.kind==='equipment'?'highlighted field(s) changed after this was submitted':'this changed after it was submitted'}. Approving overwrites the current value.`):null,
           detail(s),
+          // a member's change to a description or valve type (the core's admin-fields rule): it can only be rejected,
+          // and the line in place of Approve says why
+          s.admin_only?h('p',{class:'sub adminOnly'},s.admin_only):null,
           h('div',{class:'row',style:'margin-top:6px'},
-            s.conflicts?.length?button('primary','Overwrite with proposal',()=>decide(s.id,'approve',true)):button('primary','Approve',()=>decide(s.id,'approve')),
+            s.admin_only?null:s.conflicts?.length?button('primary','Overwrite with proposal',()=>decide(s.id,'approve',true)):button('primary','Approve',()=>decide(s.id,'approve')),
             button('danger','Reject',()=>decide(s.id,'reject'))))));
       })));
     }
@@ -567,21 +570,23 @@ async function decideMany(action){
   if(deciding) return;      // (a second question answered while the first one's batch runs)
   deciding=true;
   const btns=[$('#pickOk'),$('#pickNo')]; btns.forEach(b=>{ if(b) b.disabled=true });
-  let done=0, offline=[], out=null; const held=[], competing=[], failedL=[], gone=[];
+  let done=0, offline=[], out=null; const held=[], competing=[], failedL=[], gone=[], locked=[];
   try{
     for(const id of ids){
       const s=OPEN_SUBS.get(id);
       if(!s||!PICKED.has(id)){ gone.push(id); continue }     // decided elsewhere or unticked since the button (or the question)
+      if(action==='approve'&&s?.admin_only){ locked.push(id); continue }
       if(action==='approve'&&(s?.conflicts?.length||s?.status==='conflict')){ held.push(id); continue }
       if(action==='approve'&&COMPETING.has(id)){ competing.push(id); continue }
       const edit=edits.get(id);
       const pn=$('#pickN'); if(pn) pn.textContent=`${action==='approve'?'Approving':'Rejecting'} ${done+failedL.length+1} of ${n}…`;   // (no bar: another tab was opened meanwhile; the batch goes on and its result is said)
       try{ await K.api(`/api/submissions/${id}/${action}`,{force:false,note,edit}); done++; PICKED.delete(id) }
-      catch(e){ if(e.status===401){ out=e; break } if(K.isNetErr(e)){ offline=ids.slice(ids.indexOf(id)).filter(i=>!held.includes(i)&&!competing.includes(i)&&!gone.includes(i)); break } failedL.push([`#${id}`,e.message]) }
+      catch(e){ if(e.status===401){ out=e; break } if(K.isNetErr(e)){ offline=ids.slice(ids.indexOf(id)).filter(i=>!held.includes(i)&&!competing.includes(i)&&!gone.includes(i)&&!locked.includes(i)); break } failedL.push([`#${id}`,e.message]) }
     }
   }finally{ deciding=false }
   const L=[`${action==='approve'?'Approved':'Rejected'} ${done} of ${n}.`];
   if(held.length) L.push(`Not approved: ${held.map(i=>'#'+i).join(', ')} clash${held.length===1?'es':''} with the value as it is now; decide ${held.length===1?'it':'them'} on ${held.length===1?'its':'their'} own.`);
+  if(locked.length) L.push(`Not approved: ${locked.map(i=>'#'+i).join(', ')}: members can no longer change descriptions and valve types; reject ${locked.length===1?'it':'them'}.`);
   if(competing.length) L.push(`Not approved: ${competing.map(i=>'#'+i).join(', ')}: several photos of one kind compete for ${competing.length===1?'its':'their'} code; choose with “Use this one”.`);
   if(gone.length) L.push(`No longer waiting or no longer ticked: ${gone.map(i=>'#'+i).join(', ')}.`);
   if(failedL.length) L.push('Not done: '+grouped(failedL));

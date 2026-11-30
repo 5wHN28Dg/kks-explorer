@@ -2945,6 +2945,182 @@ class Coverage(Plant):
         atspi.find(a, 'label', name='1 code on the drawings', timeout=10)
 
 
+class AdminFields(Plant):
+    """Only an admin or the manager changes descriptions and valve types (core fieldrules, the switch admin-fields,
+    KKS_UX=admin-fields in the app; the server's switch stays off): on a server of its own. Switched off, a member's
+    panel offers Confirm and Edit as before. Switched on, the member's panel has, in place of Confirm and Edit
+    (description) and Confirm type / Correct type (valve type), the line that says who can and where the rest goes;
+    the Edit form keeps the Valve type field as it is and refuses a new Valve type field at the fields; the manager's
+    Approvals marks the member's earlier description proposal (its reason, no Approve, Reject still there), Approve
+    selected skips it and says so, and the manager's own panel keeps Confirm and Edit."""
+    WHY = ('Only an admin or the manager can change descriptions and valve types. To say how to find it, use the field How to find it; anything else, Notes.')
+    APPROVE_WHY = 'Members can no longer change descriptions and valve types: reject this proposal.'
+    DRAFT, VALVE, FIELDS, PROPOSED = '11LCB20AA101', '11LAB71AA508', '11LAB71AA509', '11LAB71AA507'
+
+    def setUp(self):
+        if getattr(type(self), 'ready', False):
+            return
+        type(self).ready = True
+        b = self.boss
+        for i, code in enumerate((self.DRAFT, self.FIELDS, self.PROPOSED)):
+            bb = [600, 400 + 100 * i, 720, 460 + 100 * i]
+            r = b.req('POST', '/api/submit', {'kind': 'tag_add', 'payload': {'sheet': 'sample', 'bbox': bb, 'kks': code,
+                                                                             'isa': '', 'note': ''}})
+            self.assertEqual(r.get('status'), 'approved', r)
+        # a valve tag with its drawn symbol (unchecked), published with the sheet
+        pd = os.path.join(self.dir, 'plant-data')
+        with open(os.path.join(pd, 'tags.json')) as f:
+            tags = json.load(f)
+        with open(os.path.join(pd, 'sheets.json')) as f:
+            sh = [x for x in json.load(f) if x['id'] == 'sample'][0]
+        cx, cy = sh['w'] // 2, sh['h'] // 2
+        tags.append({'id': 'sample:v0', 'sheet': 'sample', 'kks': self.VALVE, 'suffix': '', 'isa': None, 'kind': 'equipment',
+                     'status': 'auto', 'conf': 0.9, 'bbox': [cx, cy, cx + 120, cy + 50], 'read': ['', ''],
+                     'symbol': {'type': 'gate valve', 'actuator': 'none', 'nc': False, 'conf': 0.9,
+                                'bbox': [cx + 10, cy - 90, cx + 110, cy - 20]}})
+        with open(os.path.join(pd, 'tags.json'), 'w') as f:
+            json.dump(tags, f)
+        r = subprocess.run([SERVER, 'publish-data', pd, '--config', os.path.join(self.dir, 'config.json')], cwd=self.dir,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # a valve type and another custom field the manager set; a member and the member's description proposal (the
+        # server's switch is off: it waits for approval as before)
+        r = b.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': self.FIELDS, 'changes': {'custom': [
+            {'k': 'Valve type', 'v': 'gate valve'}, {'k': 'Colour', 'v': 'red'}]}, 'base': {'custom': []}}})
+        self.assertEqual(r.get('status'), 'approved', r)
+        r = b.req('POST', '/api/users', {'username': 'tom', 'full_name': 'Tom Smith', 'position': 'Technician', 'role': 'user'})
+        tom = type(self).tom = Client(self.base)
+        self.assertTrue(tom.req('POST', '/api/password-reset', {'token': r['link'].split('#reset=')[1],
+                                                                'password': 'tom password 1'}).get('ok'))
+        tom.req('POST', '/api/login', {'username': 'tom', 'password': 'tom password 1'})
+        r = tom.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': self.PROPOSED, 'changes': {'custom': [
+            {'k': 'Description', 'v': 'Behind pump B, ask the shift'}]}, 'base': {'custom': []}}})
+        self.assertEqual(r.get('status'), 'pending', r)
+        type(self).proposal = r['id']
+
+    def open_tag(self, a, code):
+        q = atspi.find(a, 'entry', contains='Search equipment')
+        for _ in range(30):          # (a tag published with new data reaches the app by sync)
+            atspi.set_text(q, code)
+            time.sleep(1)
+            if atspi.find_all(a, 'button', name=code):
+                break
+        atspi.click(atspi.find(a, 'button', name=code))
+        atspi.find(a, 'label', name=code, timeout=15)
+        time.sleep(1)
+
+    def test_member(self):
+        # switched off: the member's panel as before
+        off = self.start_app('adminf-off', KKS_UX='')
+        self.join(off, 'tom', 'tom password 1')
+        self.open_tag(off, self.DRAFT)
+        atspi.find(off, 'button', name='Confirm description', timeout=15)
+        atspi.find(off, 'button', name='Edit description', timeout=5)
+        self.assertEqual(atspi.find_all(off, 'label', name=self.WHY), [])
+        self.apps[-1].terminate()
+        self.apps[-1].wait(5)
+        # switched on
+        a = self.start_app('adminf-member', KKS_UX='admin-fields', KKS_SYNC_EVERY='2000')
+        self.join(a, 'tom', 'tom password 1')
+        self.open_tag(a, self.DRAFT)
+        atspi.find(a, 'label', name='Draft description (unchecked)', timeout=15)
+        atspi.find(a, None, name='Condensate drain valve', timeout=10)
+        atspi.find(a, 'label', name=self.WHY, timeout=10)
+        self.assertEqual(atspi.find_all(a, 'button', name='Confirm description'), [])
+        self.assertEqual(atspi.find_all(a, 'button', name='Edit description'), [])
+        self.evidence(a, 'admin-fields-member-description')
+        # the valve type read from the drawing: the same line, no Confirm type or Correct type
+        self.open_tag(a, self.VALVE)
+        atspi.find(a, 'label', name='Valve type: gate valve (from the drawing, unchecked)', timeout=30)
+        atspi.find(a, 'label', name=self.WHY, timeout=10)
+        self.assertEqual(atspi.find_all(a, 'button', name='Confirm type'), [])
+        self.assertEqual(atspi.find_all(a, 'button', name='Correct type'), [])
+        # the Edit form: the Valve type field stays as it is, another custom field can be changed
+        self.open_tag(a, self.FIELDS)
+        self.press(a, 'Edit', ('text', 'Notes'))
+        names = {}
+        for n in atspi.find_all(a, 'text', name='Custom field name'):
+            for c in atspi.walk(n):
+                t = c.get_text_iface()
+                if t is not None:
+                    names[Atspi.Text.get_text(t, 0, t.get_character_count())] = n
+                    break
+        self.assertEqual(set(names), {'Valve type', 'Colour'})
+        def read_only(n):     # (the entry or the text inside it says so)
+            return any(c.get_state_set().contains(Atspi.StateType.READ_ONLY) for c in atspi.walk(n))
+        self.assertTrue(read_only(names['Valve type']), 'the Valve type field can be changed')
+        self.assertFalse(read_only(names['Colour']))
+        # a new field named Valve type: refused at the fields when saved, nothing sent, the form stays open
+        atspi.click(atspi.find(a, 'button', name='+ Custom field'))
+        for _ in range(20):
+            rows = atspi.find_all(a, 'text', name='Custom field name')
+            if len(rows) == 3:
+                break
+            time.sleep(0.25)
+        self.assertEqual(len(rows), 3)
+        atspi.set_text(rows[-1], 'Valve type')
+        atspi.set_text(atspi.find_all(a, 'text', name='Custom field value')[-1], 'globe valve')
+        before = len(self.tom.req('GET', '/api/submissions?status=all&mine=1')['submissions'])
+        atspi.click(atspi.find(a, 'button', name='Save'))
+        atspi.find(a, 'label', name=self.WHY, timeout=10)
+        self.evidence(a, 'admin-fields-member-refused')
+        atspi.find(a, 'button', name='Save', timeout=5)
+        time.sleep(4)            # (two sync rounds: anything sent would have reached the server)
+        self.assertEqual(len(self.tom.req('GET', '/api/submissions?status=all&mine=1')['submissions']), before)
+        self.assertEqual(self.criticals('adminf-member'), [])
+
+    def test_zmanager(self):
+        a = self.start_app('adminf-boss', KKS_UX='admin-fields', KKS_SYNC_EVERY='2000')
+        self.join(a)
+        # the manager's own panel: Confirm and Edit as before
+        self.open_tag(a, self.DRAFT)
+        atspi.find(a, 'button', name='Confirm description', timeout=15)
+        atspi.find(a, 'button', name='Edit description', timeout=5)
+        self.open_tag(a, self.VALVE)
+        atspi.find(a, 'button', name='Confirm type', timeout=30)
+        self.assertEqual(atspi.find_all(a, 'label', name=self.WHY), [])
+        atspi.click(atspi.find(a, 'button', name='Close the panel'))
+        # Approvals: the member's description proposal says why, has no Approve, keeps Reject
+        atspi.click(atspi.find(a, 'button', name='Manage'))
+        atspi.click(atspi.find(a, 'button', name='Approvals'))
+        atspi.find(a, 'label', name=self.APPROVE_WHY, timeout=15)
+        self.evidence(a, 'admin-fields-approvals')
+        self.assertEqual(atspi.find_all(a, 'button', name='Approve'), [])
+        self.assertEqual(atspi.find_all(a, 'button', name='Approve anyway'), [])
+        atspi.find(a, 'button', name='Reject', timeout=5)
+        # Approve selected skips it and says so
+        pid = self.proposal
+        for _ in range(5):
+            atspi.click(atspi.find(a, 'toggle button', name='Select all (1)', timeout=10))
+            try:
+                atspi.click(atspi.find(a, 'button', name='Approve selected (1)', timeout=4))
+                # (the number is the app's own: its node numbers the proposals it holds)
+                atspi.find(a, None, contains=': members can no longer change descriptions and valve types; reject it.',
+                           timeout=6)
+                break
+            except AssertionError:
+                pass
+        else:
+            self.fail('Approve selected never said why it left the proposal')
+        self.assertEqual([x['status'] for x in self.boss.req('GET', '/api/submissions?status=all')['submissions']
+                          if x['id'] == pid], ['pending'])
+        # Reject still decides it
+        for _ in range(5):
+            atspi.click(atspi.find(a, 'button', name='Reject', timeout=15))
+            try:
+                atspi.click(atspi.find(atspi.find(a, 'alert', contains='Reject ', timeout=4), 'button', name='Reject', timeout=4))
+                break
+            except AssertionError:
+                pass
+        for _ in range(40):
+            st = [x['status'] for x in self.boss.req('GET', '/api/submissions?status=all')['submissions'] if x['id'] == pid]
+            if st == ['rejected']:
+                break
+            time.sleep(0.5)
+        self.assertEqual(st, ['rejected'])
+        self.assertEqual(self.criticals('adminf-boss'), [])
+
+
 class FakeNode:
     """an accessible object as the helpers read it; `gone`: the app removed it after it was found (every read fails
     as AT-SPI's does); `clicks`: how many clicks fail that way before one works (-1: it has no

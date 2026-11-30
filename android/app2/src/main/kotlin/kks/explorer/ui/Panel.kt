@@ -199,7 +199,7 @@ fun TagPanel(id: String, rev: Int, onClose: () -> Unit, onGo: (String, String, L
                     Field("Reading", t.optString("reading"))))
             }
             // the valve type (core tagView's valve_type), its symbol outlined on the drawing meanwhile (Root.kt)
-            t.optJSONObject("valve_type")?.let { ValveSection(it, rev, snack) }
+            t.optJSONObject("valve_type")?.let { ValveSection(it, rev, snack, t.str("locked_why")) }
             val rows = t.optJSONArray("location_list") ?: JSONArray()
             if (rows.length() > 0) {
                 Heading("Location list")
@@ -217,7 +217,7 @@ fun TagPanel(id: String, rev: Int, onClose: () -> Unit, onGo: (String, String, L
                 } })
             }
             val code = t.optString("code")
-            t.optJSONObject("description")?.let { DescriptionSection(code, it, t.optJSONObject("equipment") ?: JSONObject(), snack) }
+            t.optJSONObject("description")?.let { DescriptionSection(code, it, t.optJSONObject("equipment") ?: JSONObject(), snack, t.str("locked_why")) }
             if (link != null && code.isNotEmpty()) Button(onClick = {
                 val (_, m) = linkSubmit(link.first, link.second, code, true)
                 scope.launch { snack.showSnackbar("$code → step ${link.second}: $m") }
@@ -376,10 +376,13 @@ fun credit(w: JSONObject?): String {
 }
 
 /** the equipment's description (the user, 2026-10-08: "KKS tag descriptions"): a draft from the plant data is marked
- *  "Draft description (unchecked)" with Confirm (the proposal the core made ready) and Edit; a confirmed one says by whom */
+ *  "Draft description (unchecked)" with Confirm (the proposal the core made ready) and Edit; a confirmed one says by whom.
+ *  To a person who may not change it (core fieldrules, the switch admin-fields: `editable` false) one line, [why], says
+ *  who can, in place of Confirm and Edit */
 @Composable
-private fun DescriptionSection(code: String, d: JSONObject, eq: JSONObject, snack: SnackbarHostState) {
+private fun DescriptionSection(code: String, d: JSONObject, eq: JSONObject, snack: SnackbarHostState, why: String = "") {
     val scope = rememberCoroutineScope()
+    val editable = d.optBoolean("editable", true)
     var editing by rememberSaveable(code, PanelDrafts.reset) { mutableStateOf(false) }
     // (the text when editing began: a description that arrives by sync meanwhile does not replace what is typed)
     var opened by rememberSaveable(code, PanelDrafts.reset) { mutableStateOf(d.str("text")) }
@@ -422,7 +425,10 @@ private fun DescriptionSection(code: String, d: JSONObject, eq: JSONObject, snac
                     }) { Text("Save description") }
                     OutlinedButton(onClick = { if (typed) discarding = true else { editing = false; text = d.str("text") } }) { Text("Cancel") }
                 }
-            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // (an open form stays, with what is typed in it, if the person is made a member meanwhile: its Save then
+            // says why it is refused)
+            } else if (!editable) Text(why, style = MaterialTheme.typography.bodyMedium)     // (plain text, in reading order)
+            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val confirm = d.optJSONObject("confirm")
                 if (draft && confirm != null) Button(onClick = {
                     val (_, m) = submit(confirm.str("kind"), confirm.getJSONObject("payload"))
@@ -442,8 +448,10 @@ const val VALVE_TYPE = "Valve type"
  *  symbol, unchecked, with Confirm type (the core's proposal as it is) and Correct type (the same proposal with the
  *  person's value); or the confirmed type, and what the drawing says when that differs */
 @Composable
-private fun ValveSection(vt: JSONObject, rev: Int, snack: SnackbarHostState) {
+private fun ValveSection(vt: JSONObject, rev: Int, snack: SnackbarHostState, why: String = "") {
     val scope = rememberCoroutineScope()
+    // (core fieldrules, the switch admin-fields: a member sees [why] in place of Confirm type and Correct type)
+    val editable = vt.optBoolean("editable", true)
     val confirm = vt.optJSONObject("confirm")
     val k = confirm?.optJSONObject("payload")?.str("kks").orEmpty()
     // (saved, like the panel's other forms: a type that arrives by sync, a turn of the phone or Android stopping the
@@ -480,11 +488,14 @@ private fun ValveSection(vt: JSONObject, rev: Int, snack: SnackbarHostState) {
             } else {
                 Dim("Read from the valve symbol drawn next to the tag (outlined on the drawing)" +
                     (if (vt.opt("conf") is Number) ", " + Math.round(vt.getDouble("conf") * 100) + " % sure" else "") +
-                    ". Confirm it, or correct it if the symbol says otherwise.")
-                if (confirm == null) Text("This equipment already has 100 custom fields: remove one to save the valve type.",
-                    color = MaterialTheme.colorScheme.error)
+                    "." + (if (editable) " Confirm it, or correct it if the symbol says otherwise." else ""))
                 // your own proposal of a type, not live yet (a member's waits for approval): said, and no second one offered
-                else if (mine.isNotEmpty()) Dim("Your valve type “$mine” is waiting for approval.")
+                if (mine.isNotEmpty()) Dim("Your valve type “$mine” is waiting for approval.")
+                // (a form already open stays, with what is typed in it, if the person is made a member meanwhile: its
+                // Send then says why it is refused)
+                else if (!editable && !correcting) Text(why, style = MaterialTheme.typography.bodyMedium)
+                else if (confirm == null) Text("This equipment already has 100 custom fields: remove one to save the valve type.",
+                    color = MaterialTheme.colorScheme.error)
                 else if (!correcting) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { send(vt.str("text")) }, enabled = !busy) { Text("Confirm type") }
                     OutlinedButton(onClick = { correcting = true; value = vt.str("text"); opened = value }, enabled = !busy) { Text("Correct type") }

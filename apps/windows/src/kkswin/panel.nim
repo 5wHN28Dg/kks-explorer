@@ -4,7 +4,7 @@
 
 import std/[strutils, math, sets, tables, sequtils, times]
 import kks/json
-import kks/[model, views]
+import kks/[model, views, fieldrules]
 import appstate
 import w32, ui, win, photos
 
@@ -25,6 +25,15 @@ proc byLine*(who: JNode): string =
 proc normKks(s: string): string =
   for c in s.toUpperAscii:
     if c notin Whitespace: result.add c
+
+proc kksLiveRegion(h: HWND): cint {.importc: "kks_live_region", cdecl.}
+proc kksLiveChanged(h: HWND) {.importc: "kks_live_changed", cdecl.}
+
+proc valuesOf(custom: JNode, key: string): seq[string] =
+  ## every value of the custom field `key` in a custom list, in order (a second row of the same name counts too)
+  if custom != nil and custom.kind == jArr:
+    for c in custom.elems:
+      if s(c, "k") == key: result.add s(c, "v")
 
 proc validKks(code: string): bool =
   code.len >= 12 and code[0 .. 1].allCharsInSet(Digits) and code[2 .. 4].allCharsInSet(UppercaseLetters) and
@@ -105,13 +114,20 @@ proc equipmentSection(w: Win, p: Page, t: Tag) =
   for (f, title) in Fields:
     entries.add (f, (if f == "notes": p.multiField(title, s(live, f), 80) else: p.field(title & (if f == "floor": " (0–10)" else: ""), s(live, f))))
   var custom: seq[(HWND, HWND)]
+  # the custom fields this person may not change (a member while the switch admin-fields is on: Description and
+  # Valve type): their fields stay read-only, and a new field of one of those names is refused at Save, below them
+  let locked = lockedFieldsFor(w.role)
   if live.get("custom") != nil:
     for c in live["custom"].elems:
       # keyed by the custom field's name: typed text goes back to the same field after the panel is made again,
       # never to another one that moved into its place (#168)
-      custom.add (p.field("Custom field name", s(c, "k"), key = "Custom field name: " & s(c, "k")),
-                  p.field("Custom field value", s(c, "v"), key = "Custom field value: " & s(c, "k")))
+      let ro = s(c, "k") in locked
+      custom.add (p.field("Custom field name", s(c, "k"), readonly = ro, key = "Custom field name: " & s(c, "k")),
+                  p.field("Custom field value", s(c, "v"), readonly = ro, key = "Custom field value: " & s(c, "k")))
   custom.add (p.field("New custom field name (optional)", ""), p.field("New custom field value", ""))
+  # where a refused custom field is said (read out by Narrator as it appears, the focus stays where it is)
+  let customErr = if locked.len > 0: p.label("") else: nil
+  if customErr != nil: discard kksLiveRegion(customErr)
   let note = if not w.isAdmin: p.field("Note for the approver (optional)", "") else: nil
   # the form's own fields: Save sends them and Cancel drops them; what was typed elsewhere in the panel stays (#168)
   var form: seq[HWND]
@@ -140,6 +156,12 @@ proc equipmentSection(w: Win, p: Page, t: Tag) =
     if changes.len == 0:
       w.toast("Nothing changed")
       return
+    if changes.get("custom") != nil and locked.anyIt(valuesOf(cs, it) != valuesOf(oldC, it)):
+      # nothing is sent (the core would refuse it too)
+      if customErr != nil:
+        customErr.setLabel(AdminFieldsWhy)
+        kksLiveChanged(customErr)
+      return
     if w.submit("equipment", newObj(@[("kks", newStr(k)), ("changes", changes), ("base", base)]), k,
                 if note != nil: note.text else: "").len > 0:
       editing = ""
@@ -166,16 +188,21 @@ var editingDesc = ""   ## the tag whose drafted description is open for editing
 proc descriptionSection(w: Win, p: Page, t: Tag) =
   ## what the equipment does (core tagView.description): a draft from descriptions.json, shown as unchecked until
   ## someone confirms it (an equipment proposal setting the custom field "Description"), or the confirmed text with who
-  let d = tagView(w.m, t.id).get("description")
+  let d = tagView(w.m, t.id, w.role).get("description")
   if d == nil or d.kind != jObj: return
   let k = t.full
+  # a member, while only an admin or the manager sets descriptions (core fieldrules, the switch admin-fields): one
+  # line of plain text in place of Confirm and Edit
+  let editable = d.get("editable") == nil or d["editable"].kind != jBool or d["editable"].b
   if s(d, "status") == "confirmed":
     p.title("Description")
     p.label(s(d, "text"))
     p.dim((if s(d, "by_name").len > 0: "Confirmed by " & s(d, "by_name") else: "Confirmed") &
           (if day(d.get("at")).len > 0: ", " & day(d.get("at")) else: ""))
     if d.get("draft_differs") != nil and d["draft_differs"].kind == jBool and d["draft_differs"].b:
-      p.dim("The drafted description differs. Edit the custom field under Location and notes to change it.")
+      p.dim("The drafted description differs." &
+            (if editable: " Edit the custom field under Location and notes to change it." else: ""))
+    if not editable: p.label(AdminFieldsWhy)
     return
   let conf = d.get("confirm")
   let basis = if s(d, "basis").len > 0: "Basis: " & s(d, "basis") else: ""
@@ -191,6 +218,12 @@ proc descriptionSection(w: Win, p: Page, t: Tag) =
       p.dim("Your confirmation waits for approval.")
       return
   let id = t.id
+  if not editable:
+    p.dim("Drafted from the drawings, not checked by a person yet.")
+    p.label(s(d, "text"))
+    if basis.len > 0: p.dim(basis)
+    p.label(AdminFieldsWhy)
+    return
   if editingDesc == id:
     let e = p.multiField("Description", s(d, "text"), 90)
     p.buttons(("Send description", proc () =
@@ -299,6 +332,10 @@ proc buildPanel*(w: Win, t: Tag) =
     let c = vt.get("confirm")
     if pendingType.len > 0:
       p.dim("Your valve type “" & pendingType & "” is waiting for approval.")
+    elif s(vt, "status") != "confirmed" and not mayEditAdminFields(w.role):
+      # a member, while only an admin or the manager sets valve types (core fieldrules): this line in place of
+      # Confirm valve type
+      p.label(AdminFieldsWhy)
     elif c != nil and c.kind == jObj and c.get("payload") != nil:
       let kind = s(c, "kind")
       let payload = c["payload"]

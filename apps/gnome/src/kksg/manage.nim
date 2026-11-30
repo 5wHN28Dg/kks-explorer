@@ -111,7 +111,7 @@ proc decideMany(w: Win, action: string, again: proc (), only: seq[int64] = @[]) 
   ## (it clashes with the value as it is now) is not approved here: its own "Approve anyway" does that.
   if pickBusy: return
   var done = 0
-  var held, competing, failed: seq[string]
+  var held, competing, locked, failed: seq[string]
   var chosen: seq[JNode]
   for sub in pickSubs:      # (`only`: what was ticked when the question was asked, and still waits)
     if sub["id"].i in picked and (only.len == 0 or sub["id"].i in only): chosen.add sub
@@ -129,7 +129,9 @@ proc decideMany(w: Win, action: string, again: proc (), only: seq[int64] = @[]) 
       let sub = chosen[i]
       inc i
       let id = sub["id"].i
-      if action == "approve" and sub["status"].s == "conflict":
+      if action == "approve" and s(sub, "admin_only").len > 0:
+        locked.add "#" & $id      # a member's change to a description or valve type: it can only be rejected
+      elif action == "approve" and sub["status"].s == "conflict":
         held.add "#" & $id
       elif action == "approve" and id in pickCompeting:
         competing.add "#" & $id
@@ -150,6 +152,9 @@ proc decideMany(w: Win, action: string, again: proc (), only: seq[int64] = @[]) 
     if held.len > 0:
       msg.add " Not approved: " & held.join(", ") & (if held.len == 1: " clashes" else: " clash") &
               " with the value as it is now; decide " & (if held.len == 1: "it on its" else: "them on their") & " own."
+    if locked.len > 0:
+      msg.add " Not approved: " & locked.join(", ") & ": members can no longer change descriptions and valve types; " &
+              "reject " & (if locked.len == 1: "it" else: "them") & "."
     if competing.len > 0:
       msg.add " Not approved: " & competing.join(", ") & ": several photos of one kind compete for " &
               (if competing.len == 1: "its" else: "their") & " code; choose with “Use this one”."
@@ -260,6 +265,10 @@ proc approvals(w: Win, box: W) =
               if sub["status"].s == "conflict":
                 adw_preferences_group_add(pg, row("Held", "It clashes with the current value or another proposal: " & s(sub, "note"), selectable = true))
               w.photoButton(pg, sub)
+              # a member's change to a description or valve type (core fieldrules, the switch admin-fields): it can
+              # only be rejected, and this line in place of Approve says why
+              let adminOnly = s(sub, "admin_only")
+              if adminOnly.len > 0: adw_preferences_group_add(pg, label(adminOnly))
               let what = proposalTitle(sub) & " by " & s(sub, "by_name")
               let btns = hbox(8)
               gtk_widget_set_margin_top(btns, 6)
@@ -298,7 +307,7 @@ proc approvals(w: Win, box: W) =
                 setAccessibleDescription(pb, what & ", " & $votes & " votes")
                 btns.add pb
                 btns.add label($votes & (if votes == 1: " vote" else: " votes"), "dim-label")
-              else:
+              elif adminOnly.len == 0:
                 let ab = button(if sub["status"].s == "conflict": "Approve anyway" else: "Approve", "suggested-action", proc () =
                   if w.act(id, "approve", newObj(@[("force", newBool(sub["status"].s == "conflict"))]), "Approved"): again())
                 setAccessibleDescription(ab, what)
