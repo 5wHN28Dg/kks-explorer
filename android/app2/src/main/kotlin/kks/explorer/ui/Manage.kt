@@ -648,6 +648,7 @@ private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
     var state by remember { mutableStateOf<JSONObject?>(null) }
     var decided by remember { mutableStateOf("") }
     var deciding by remember { mutableStateOf("") }
+    var ended by remember { mutableStateOf(false) }      // (accepted or refused: nothing to cancel)
     LaunchedEffect(token) {
         while (decided.isEmpty()) {
             val s = withContext(Dispatchers.IO) { call("GET", "/api/invites/$token") }
@@ -663,15 +664,19 @@ private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
         sending.launch {
             val res = try { withContext(Dispatchers.IO) { call("POST", "/api/invites/$token", JSONObject().put("action", action).put("existing_ok", true)) } }
                       finally { deciding = "" }
+            if (res.error == null) ended = true
             decided = res.error ?: if (action == "accept") "Accepted: the device syncs now." else "Refused."
+            say(decided)        // (also when the dialog was closed meanwhile: the answer is never lost)
         }
     }
-    // (a tap beside it does nothing: it ended the invite, maybe while the new phone was scanning it; Back and Close still do)
-    AlertDialog(onDismissRequest = {
-        if (deciding.isEmpty() && decided.isEmpty() && state?.str("state") !in setOf("accepted", "refused"))
+    // Back and Close end an invite still open (not while a decision is on its way, which ends it itself)
+    fun close() {
+        if (deciding.isEmpty() && !ended && state?.str("state") !in setOf("accepted", "refused"))
             sending.launch(Dispatchers.IO) { call("POST", "/api/invites/$token", JSONObject().put("action", "cancel")) }
         onClose()
-    }, properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false), title = { Text("Add a device") }, text = {
+    }
+    // (a tap beside it does nothing: it ended the invite, maybe while the new phone was scanning it; Back and Close still do)
+    AlertDialog(onDismissRequest = { close() }, properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false), title = { Text("Add a device") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (qr != null) Image(qr.asImageBitmap(), "QR code of the invite", Modifier.fillMaxWidth().aspectRatio(1f), filterQuality = FilterQuality.None)
             Dim("Scan this with the new phone, or copy the text to the new computer (Join with a code). Valid for 15 minutes, for one device.")
@@ -698,7 +703,7 @@ private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
                 else -> Text("Waiting for a device…")
             }
         }
-    }, confirmButton = { TextButton(onClick = onClose) { Text("Close") } })
+    }, confirmButton = { TextButton(onClick = { close() }) { Text("Close") } })
 }
 
 @Composable
