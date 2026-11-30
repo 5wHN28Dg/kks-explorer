@@ -272,3 +272,28 @@ suite "Windows' text size":
       if cls(h) == "button" and (GetWindowLongPtrW(h, -16) and 0x100) == 0:     # (not the tall answer buttons, BS_LEFT)
         check (GetWindowLongPtrW(h, -16) and 0x2000) == 0                        # BS_MULTILINE gone
     p2.destroy()
+
+suite "details shown on a press (#517)":
+  test "a collapsed line takes no room while empty, and its room once it has text":
+    putEnv("KKS_TEST_TEXT_SCALE", "1")
+    textScale = 1.0
+    makeFonts(96)
+    let p = newPage(main)
+    MoveWindow(p.hwnd, 0, 0, px(380), 2000, 1)
+    let b = p.label("Before")
+    let how = p.dim("", collapse = true)
+    let after = p.label("After")
+    let status = p.dim("")                  # (a status line keeps its room while empty)
+    let last = p.label("Last")
+    p.layout()
+    pump()
+    check inParent(how).bottom == inParent(how).top
+    check inParent(after).top - inParent(b).bottom <= px(6) + 1   # (no blank gap where the details go)
+    check inParent(last).top - inParent(after).bottom > px(6)     # (the empty status line still takes its line)
+    discard status
+    how.setLabel("An admin can also make a password link for a member.")
+    p.layout()
+    pump()
+    check inParent(how).bottom - inParent(how).top > 0
+    check inParent(after).top >= inParent(how).bottom
+    p.destroy()

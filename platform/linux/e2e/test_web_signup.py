@@ -67,13 +67,34 @@ class WebSignup(unittest.TestCase):
             self.assertEqual(u.locator('#signup').count(), 0)
             # the way back in after a forgotten password (#449), on the sign-in screen itself
             expect(u.locator('#kov form #forgotPw')).to_be_visible()
-            expect(u.locator('#kov form #forgotPw')).to_contain_text("Forgot your password? Ask your plant's manager for a password link (an admin can also make one for a member)")
-            # at 200 % zoom on a small phone (320 x 400 CSS px) the taller form scrolls: its title and the line can both be
+            expect(u.locator('#kov form #forgotPw')).to_have_text("Forgot your password? Ask your plant's manager for a password link.")
+            # ... one sentence; the details behind "How?" (#462's "Shorten"), closed at first, opened by a tap and by
+            # the keyboard, and the "How?" a 48 px target at phone width (the profile's gloves number)
+            how = u.locator('#kov form #forgotHow')
+            expect(how.locator('summary')).to_have_text('How?')
+            expect(how.locator('p')).to_be_hidden()
+            box = how.locator('summary').bounding_box()
+            self.assertTrue(box['height'] >= 48 and box['width'] >= 48, box)
+            how.locator('summary').click()
+            expect(how.locator('p')).to_be_visible()
+            expect(how.locator('p')).to_contain_text('An admin can also make a password link for a member. Use the link within 3 days')
+            expect(how.locator('p')).to_contain_text('kks-server reset-password --user NAME')
+            how.locator('summary').click()
+            expect(how.locator('p')).to_be_hidden()
+            how.locator('summary').focus()
+            u.keyboard.press('Enter')
+            expect(how.locator('p')).to_be_visible()
+            self.assertEqual(u.locator('#kov form input[name=username]').input_value(), '')   # (Enter opened it; nothing sent)
+            expect(u.locator('#kov form .err')).to_have_text('')
+            # on a small phone at 200 % (320 x 400 CSS px, as a 640 px wide window zoomed to 200 % lays out; device pixels x2) the taller form scrolls: its title and the line can both be
             # brought into the window (a flex-centred overlay cut its top off, out of reach)
             sctx = browser.new_context(viewport={'width': 320, 'height': 400}, device_scale_factor=2)
             s = sctx.new_page()
             s.goto(self.base + '/')
-            for sel in ('#kov form h1', '#kov form #forgotPw', '#kov form #signinAbout'):
+            sbox = s.locator('#kov form #forgotHow summary').bounding_box()   # (the 48 px target at phone width too)
+            self.assertTrue(sbox['height'] >= 48 and sbox['width'] >= 48, sbox)
+            s.locator('#kov form #forgotHow summary').click()          # (opened: the details are in reach too)
+            for sel in ('#kov form h1', '#kov form #forgotPw', '#kov form #forgotHow p', '#kov form #signinAbout'):
                 s.locator(sel).scroll_into_view_if_needed()
                 box = s.locator(sel).bounding_box()
                 self.assertTrue(box['y'] >= -1 and box['y'] + box['height'] <= 401, (sel, box))   # (sub-pixel layout)
@@ -209,15 +230,21 @@ class WebSignInBeforeSetup(unittest.TestCase):
         self.server.wait(5)
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def test_no_line_without_a_manager(self):
+    # (one test per engine: CI runs this file with -k ENGINE, and a test without an engine's name never ran there)
+    def test_no_line_without_a_manager_chromium(self): self.no_line('chromium')
+    def test_no_line_without_a_manager_firefox(self): self.no_line('firefox')
+    def test_no_line_without_a_manager_webkit(self): self.no_line('webkit')
+
+    def no_line(self, engine):
         with sync_playwright() as p:
-            for name in ('chromium', 'firefox', 'webkit'):
+            for name in (engine,):
                 browser = p[name].launch()
                 page = browser.new_page()
                 page.goto(self.base + '/')
                 expect(page.locator('#kov form')).to_contain_text('No manager account exists yet')
                 expect(page.locator('#kov form #signinAbout')).to_be_visible()
                 self.assertEqual(page.locator('#kov form #forgotPw').count(), 0, name)
+                self.assertEqual(page.locator('#kov form #forgotHow').count(), 0, name)
                 # a password link that is not valid says who makes a new one and leads back to sign in (#462)
                 page.goto(self.base + '/#reset=not-a-token')
                 page.reload()                                          # (a new hash alone loads nothing)

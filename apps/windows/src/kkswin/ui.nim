@@ -504,6 +504,9 @@ proc layout*(p: Page) =
   for it in p.items:
     case it.kind
     of ikLabel, ikTitle, ikDim:
+      if it.kind == ikDim and it.height == -1 and it.text.len == 0:     # (collapsed while empty: no room, no gap)
+        MoveWindow(it.hwnds[0], x, int32(y), int32(w), 0, 1)
+        continue
       let f = (if it.kind == ikTitle: fontTitle elif it.kind == ikDim: fontSmall else: fontNormal)
       let h = p.measure(it.text, f, w)
       MoveWindow(it.hwnds[0], x, int32(y), int32(w), int32(h), 1)
@@ -886,10 +889,11 @@ proc title*(p: Page, text: string): HWND {.discardable.} =
   result = control(p.hwnd, "STATIC", text, SS_LEFT or SS_NOPREFIX, font = fontTitle)[0]
   p.items.add Item(kind: ikTitle, hwnds: @[result], text: text)
 
-proc dim*(p: Page, text: string): HWND {.discardable.} =
+proc dim*(p: Page, text: string, collapse = false): HWND {.discardable.} =
+  ## collapse: while its text is empty it takes no room (details shown on a press); a status line keeps its room
   result = control(p.hwnd, "STATIC", text, SS_LEFT or SS_NOPREFIX or SS_EDITCONTROL, font = fontSmall)[0]
   themeDim(result)
-  p.items.add Item(kind: ikDim, hwnds: @[result], text: text)
+  p.items.add Item(kind: ikDim, hwnds: @[result], text: text, height: (if collapse: -1 else: 0))
 
 proc field*(p: Page, name, value: string, password = false, readonly = false, onChange: proc () = nil,
             key = ""): HWND {.discardable.} =
