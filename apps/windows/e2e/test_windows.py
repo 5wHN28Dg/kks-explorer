@@ -527,6 +527,7 @@ class Windows(unittest.TestCase):
                                 'titlebar\tOpen the selected page\tdark', 'click\tPause', 'wait\tPlay\t10', 'sleep\t500',
                                 # the rail's rows drawn by the app (#511): its scroll bar dark too (found by a row of it:
                                 # a list box's name to UI Automation is not its window text)
+                                'resize\tOpen the selected page\t900\t420', 'sleep\t1000',   # (short: the rail scrolls)
                                 'vbar\t4 · 4–20 mA\tdark'])
         self.screenshot('win-dark-ui-course')
         self.check('du0t.uia', ['close\tOpen the selected page', 'gone\tOpen the selected page', 'click\tDrawings',
@@ -553,7 +554,7 @@ class Windows(unittest.TestCase):
         self.screenshot('win-dark-ui-light')
         # (and a list's scroll bar light: the course rail)
         self.check('du1c.uia', ['click\tLearning', 'select\t~Instrumentation and control', 'click\tOpen the course',
-                                'wait\t~Instrumentation and control — \t30', 'sleep\t1000', 'vbar\t~1 · \tlight',
+                                'wait\t~Instrumentation and control — \t30', 'sleep\t1000', 'resize\tOpen the selected page\t900\t420', 'sleep\t1000', 'vbar\t~1 · \tlight',
                                 'close\tOpen the selected page', 'gone\tOpen the selected page', 'click\tDrawings'])
         # switched off (KKS_UX_OFF, now that a release has it on): light whatever the mode
         self.check('du2.uia', ['wait\t~Sample sheet\t60'] + self.surfaces('light'), restart=True,
