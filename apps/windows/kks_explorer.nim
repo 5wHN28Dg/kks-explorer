@@ -219,17 +219,20 @@ proc doSelectTag(id: string, center: bool) =
 
 proc syncLine(): string =
   let snap = w.a.snapshot
-  var state = ""
+  var st, wt = ""                # switched off: no state, the line as before
   if uxOn("offline-state"):    # #372: offline and the changes waiting, first in the line (also while a round tries)
     let offline = isOffline(snap, int64(epochTime()))
-    let wt = waitingWords(shownWaiting(snap, offline, waitingSince, nowMs()))
-    if offline: state = OfflineWord & (if wt.len > 0: " · " & wt else: "") & " · "
-    elif wt.len > 0: state = wt & " · "
-    if state != syncSaid:   # read out by Narrator when the state changes (the status line is a live region)
-      syncSaid = state
+    wt = waitingWords(shownWaiting(snap, offline, waitingSince, nowMs()))
+    # the same words as the other clients (#487): "Online", "Looking for the plant's devices…" or "Offline", then the count
+    st = stateWord(snap, int64(epochTime()))
+    let said = stateLine(st, wt)
+    if said != syncSaid:   # read out by Narrator when the state changes (the status line is a live region)
+      syncSaid = said
       syncSaidChanged = true
-  if w.a.syncing: return state & "Syncing…"
-  result = state & (if snap["last_ok"].kind == jInt: "Last sync " & fromUnix(snap["last_ok"].i).local.format("HH:mm") else: "Not synced yet")
+  let (head, final) = statusHead(st, wt, w.a.syncing,
+    if snap["last_ok"].kind == jInt: fromUnix(snap["last_ok"].i).local.format("HH:mm") else: "")
+  if final: return head
+  result = head
   if snap["relay"].s == "online":
     let n = snap["relay_online"].i
     result.add " · internet: " & (if n == 1: "1 device" else: $n & " devices") & " online"

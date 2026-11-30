@@ -317,7 +317,7 @@ class Windows(unittest.TestCase):
         nothing waits, no Offline"""
         env = {'KKS_UX': 'offline-state', 'KKS_OFFLINE_AFTER': '6'}
         self.join('off0.uia', sync_every=2000, env=env)
-        self.check('off1.uia', ['resize\tDrawings\t1100\t700', 'wait\t~Last sync \t60', 'gone\t~Offline\t5', 'sleep\t1001'],
+        self.check('off1.uia', ['resize\tDrawings\t1100\t700', 'wait\t~Online · Last sync \t60', 'gone\t~Offline\t5', 'sleep\t1001'],
                    during=[('sleep\t1001', lambda: self.screenshot('win-offline-online'))])
         self.server.send_signal(signal.SIGSTOP)
         self.addCleanup(self.server.send_signal, signal.SIGCONT)
@@ -331,7 +331,7 @@ class Windows(unittest.TestCase):
         self.server.send_signal(signal.SIGCONT)
         self.wait_server(lambda: self.boss.req('GET', '/api/state')['equipment'].get('11LAB70AA500', {}).get('notes') == note,
                          'the edit made offline never arrived', tries=240)
-        self.check('off3.uia', ['gone\t~waiting to be sent\t90', 'gone\t~Offline\t60', 'wait\t~Last sync \t30'])
+        self.check('off3.uia', ['gone\t~waiting to be sent\t90', 'gone\t~Offline\t60', 'wait\t~Online · Last sync \t30'])
         # (the shared server's notes back as they were: test_flow waits for its own)
         r = self.boss.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': '11LAB70AA500', 'changes': {'notes': ''},
                                                                                     'base': {'notes': note}}})

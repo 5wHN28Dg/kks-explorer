@@ -11,7 +11,7 @@ const K = {me: null, online: true, reauth: false, outbox: [], listeners: []};
 // names in K.UX_KNOWN are kept (a link can't switch on anything else).
 // phone-header: the owner's check on #485, 2026-11-29 (its switch's code goes in the first release after that OK, #554)
 K.UX_ON = ['phone-header'];
-K.UX_KNOWN = [];
+K.UX_KNOWN = ['offline-state'];
 K.ux = name => {
   try {
     const q = new URLSearchParams(location.search);
@@ -785,9 +785,17 @@ K.watchChanges = () => {
 };
 K.ago = t => { if (!t) return 'never'; const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago` };
 
+// The offline state and the changes waiting to be sent in the apps' words (#487; apps/common/syncwords.nim, Android's
+// ui/Status.kt): behind the same switch as theirs, offline-state. Refused changes wait for the person, not to be sent.
+K.syncWords = {
+  online: 'Online', offline: 'Offline',
+  waiting: n => n <= 0 ? '' : n === 1 ? '1 change waiting to be sent' : `${n.toLocaleString('en')} changes waiting to be sent`,
+};
 K.renderStatus = () => {
   const el = document.getElementById('syncStatus'); if (!el) return;
-  const n = K.outbox.length, nr = K.outbox.filter(i => i.refused).length, cv = (nr ? ` · ${nr} refused` : '') + (K.converting?.of ? ` · converting photo ${K.converting.n} of ${K.converting.of}` : '');
+  const W = K.ux('offline-state') ? K.syncWords : null;
+  const n = K.outbox.length, nr = K.outbox.filter(i => i.refused).length,
+    q = W ? (n - nr > 0 ? ` · ${W.waiting(n - nr)}` : '') : n ? ` · ${n} queued` : '', cv = (nr ? ` · ${nr} refused` : '') + (K.converting?.of ? ` · converting photo ${K.converting.n} of ${K.converting.of}` : '');
   if (K.cfg?.mode === 'peer') {   // no server here: what matters is which devices this one can sync with
     const st = K.syncStatus; if (!st) { el.textContent = ''; return }
     const r = st.reachable || 0, net = st.internet ?? (navigator.onLine ? null : false);
@@ -800,16 +808,20 @@ K.renderStatus = () => {
   }
   if (K.reauth) {  // a top-level load of the page lets Cloudflare Access show its login, then comes back here
     const a = K.h('a', {style: 'color:var(--accent)'}, 'Sign in again'); a.href = K.safeUrl(location.pathname);
-    el.replaceChildren(K.h('span', {style: 'color:var(--review)'}, '●'), ' ', a, n ? ` · ${n} queued` : '', cv);
-    el.title = 'Your remote-access sign-in expired. Working from the copy on this device; changes are queued.';
+    el.replaceChildren(K.h('span', {style: 'color:var(--review)'}, '●'), ' ', a, q, cv);
+    el.title = 'Your remote-access sign-in expired. Working from the copy on this device; ' +
+      (W ? 'changes are kept on this device and sent when you have signed in again.' : 'changes are queued.');
     return;
   }
   // offline: how long it still works, said in the line itself once a week or less is left
   const days = K.lease ? Math.max(0, Math.floor((K.lease - Date.now()) / 864e5)) : null, R = K.offline.run;
   const left = !K.online && days != null && days <= 7 ? ` · ${days} day${days === 1 ? '' : 's'} left` : '';
   const dl = R ? ` · saving for offline ${R.of ? Math.floor(100 * R.n / R.of) : 0} %` : '';
-  el.replaceChildren(K.h('span', {style: `color:${K.online ? 'var(--ok)' : 'var(--review)'}`}, '●'), ` ${K.online ? 'Online' : 'Offline'}${left}${n ? ` · ${n} queued` : ''}${cv}${dl}`);
-  el.title = K.online ? 'Connected to the server' : 'Working from the copy on this device; changes are queued'
+  // (in the apps' words the count comes right after the state, as they say it: "Offline · 3 changes waiting to be sent")
+  el.replaceChildren(K.h('span', {style: `color:${K.online ? 'var(--ok)' : 'var(--review)'}`}, '●'),
+    ` ${K.syncWords[K.online ? 'online' : 'offline']}${W ? q + left : left + q}${cv}${dl}`);
+  el.title = K.online ? 'Connected to the server' : 'Working from the copy on this device; ' +
+    (W ? 'changes are kept on this device and sent when it reaches the server' : 'changes are queued')
     + (K.lease ? `. Offline access lasts until ${new Date(K.lease).toLocaleString()}.` : '');
 };
 
