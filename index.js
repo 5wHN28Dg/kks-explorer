@@ -1346,7 +1346,7 @@ $('#notesBtn').onclick=()=>{ if($('#notesDrawer').classList.contains('open'))$('
 $('#sheetSel').onchange=e=>{ closePanel(); openSheet(e.target.value) };
 addEventListener('resize',()=>{});
 
-// ---------- the phone header (#367; the switch 'phone-header' until the owner's check, UI and UX policy 8.5) ----------
+// ---------- the phone header (#367; on since the owner's check, #485; the switch 'phone-header' goes with #554) ----------
 // At a phone's width (or a phone turned sideways, or 200 % zoom) the header keeps search, the sheet, Review and More at
 // 48 px (gloves); the rest go into More's menu, in the same order. The menu is a disclosure: More says whether it is
 // open, Tab and the arrow keys move through it, Escape, the browser's Back or a tap outside close it, and the focus
