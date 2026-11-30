@@ -2430,7 +2430,7 @@ class Engine:
         self._q(('issue', part, qty, work, person), slot)
 
     def return_part(self, part, qty, work, person=None, slot=None):
-        """A part issued against a work and not fitted handed back to the stores (REALISM.md §2.24)."""
+        """A part issued against a work and not fitted handed back to the stores (REALISM.md §2.26)."""
         self._q(('return_part', part, qty, work, person), slot)
 
     def order(self, part, qty, person=None, slot=None):

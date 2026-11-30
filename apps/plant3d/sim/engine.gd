@@ -863,7 +863,7 @@ func issue(part, qty, work, person = null, slot = null) -> void:
 	_q(["issue", part, qty, work, person], slot)
 
 
-## A part issued against a work and not fitted handed back to the stores (REALISM.md §2.24).
+## A part issued against a work and not fitted handed back to the stores (REALISM.md §2.26).
 func return_part(part, qty, work, person = null, slot = null) -> void:
 	_q(["return_part", part, qty, work, person], slot)
 
@@ -2010,7 +2010,7 @@ func _step() -> void:
 			if npc:
 				_npc_result(item[3], r, k0)
 			continue
-		if kind == "issue" or kind == "order" or kind == "return_part":     # the stores (REALISM.md §2.23, §2.24)
+		if kind == "issue" or kind == "order" or kind == "return_part":     # the stores (REALISM.md §2.23, §2.26)
 			var k0 := events.size()
 			var r := Stores.issue(self, item, npc) if kind == "issue" else (Stores.order(self, item, npc)
 					if kind == "order" else Stores.return_part(self, item, npc))

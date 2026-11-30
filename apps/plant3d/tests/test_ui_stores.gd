@@ -554,7 +554,7 @@ func _panel(tree: SceneTree) -> Array:
 	return p
 
 
-## (REALISM.md §2.25, 2026-11-29) A part drawn by mistake: the work order's form reads its plate against the data
+## (REALISM.md §2.26, 2026-11-29) A part drawn by mistake: the work order's form reads its plate against the data
 ## sheet at the counter (the look-alike's sentence, before the old transmitter comes off), returns it to the stores
 ## (the shelf back up, the form lists it as returned and holds none), and the right one reads as the data sheet asks.
 func _returned(tree: SceneTree) -> Array:

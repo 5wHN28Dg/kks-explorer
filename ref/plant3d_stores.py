@@ -232,7 +232,7 @@ def issue(e, item, npc=False):
 
 
 def return_part(e, item, npc=False):
-    """[n, "return_part", part, qty, work, person] in step 1 (§2.24, 2026-11-29): a part issued against a work and not
+    """[n, "return_part", part, qty, work, person] in step 1 (§2.26, 2026-11-29): a part issued against a work and not
     fitted (the look-alike drawn by mistake) handed back over the counter; its event [n, "return_part", part, qty, work,
     person, result, [reasons]] at once. The reasons, in this order: `authority`, `where` and `storekeeper` as an
     issue's, `qty` (not a whole number from 1 to 9,999), `issued` (the work holds fewer of the part). Done: the work

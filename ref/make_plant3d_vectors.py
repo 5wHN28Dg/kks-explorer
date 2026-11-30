@@ -576,7 +576,7 @@ def apply(e, item, slot=None):
     elif kind == 'order':
         e.order(item[2], item[3], item[4], slot=slot)
     elif kind == 'return_part':
-        e.return_part(item[2], item[3], item[4], item[5], slot=slot)      # (REALISM.md §2.24, 2026-11-29)
+        e.return_part(item[2], item[3], item[4], item[5], slot=slot)      # (REALISM.md §2.26, 2026-11-29)
     elif kind in ('lock', 'unlock'):
         getattr(e, kind)(item[2], item[3], item[4], slot=slot)
     elif kind == 'remove_lock':
@@ -3326,7 +3326,7 @@ def day_forks():
                      ['hand', '30MAG10CP002', 'set_range', 'hart', 'ic1', 'done', []]],
           'end': {'cond_p2_low': 0, 'cpt2_sensor_module_fail': 0, 'cpt2_flange_bolts_off': 0,
                   'cpt2_electronics_urv': 120, 'cpt2_sound': 1, 'cpt2_cover_back_off': 0}}, 'shift_fail'),
-        # (2026-11-29, the user's decision "Hand back, ops keep it isolated", REALISM.md §2.25: the long wait for the
+        # (2026-11-29, the user's decision "Hand back, ops keep it isolated", REALISM.md §2.26: the long wait for the
         # delivery hands the job back, the shift supervisor's lock on first, the technician's off, the permit handed
         # back; the trainer returns the look-alike over the counter (refused for more than the work holds); after
         # the jumps the delivery asks for a new permit, the job given again from its start, the spare issued, fitted)

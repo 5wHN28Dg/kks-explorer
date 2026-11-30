@@ -1045,7 +1045,7 @@ Each work has one permit at a time; its state is the value `<work id>_permit`:
 | 8 | deisolated | by itself (below) | |
 | 9 | closed | `close` (from deisolated) | `issue` |
 | 10 | cancelled | `cancel` from requested, approved or isolated (points still locked stay locked until unlocked) | `approve` |
-| 11 | handed back unfinished | `handback` from issued or accepted (2026-11-29: the work waits a long time for parts; points still locked, operations' locks, stay locked and keep the isolation held for the work's next permit; docs/plant3d/REALISM.md §2.25) | the acceptor, as `return` |
+| 11 | handed back unfinished | `handback` from issued or accepted (2026-11-29: the work waits a long time for parts; points still locked, operations' locks, stay locked and keep the isolation held for the work's next permit; docs/plant3d/REALISM.md §2.26) | the acceptor, as `return` |
 
 - Every other action from a state is refused (`state`), as is one by a person without the authority (`authority`);
   the reasons are listed in the order `authority`, `state`, `iso_busy`, every one that applies. An action naming no

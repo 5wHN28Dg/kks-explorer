@@ -1,4 +1,4 @@
-"""The game's fixes after the trainee video's review (docs/plant3d/REALISM.md §2.25, 2026-11-29), in the reference:
+"""The game's fixes after the trainee video's review (docs/plant3d/REALISM.md §2.26, 2026-11-29), in the reference:
 - the long wait for parts (the user's decision, "Hand back, ops keep it isolated"): the technician's lock off, the
   shift supervisor's on, the channel kept inhibited, the permit handed back; a jump passes; the spare's delivery asks
   for a new permit, which is accepted, and the job is put right;

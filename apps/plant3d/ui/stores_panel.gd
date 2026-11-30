@@ -479,7 +479,7 @@ static func event_text(e, ev: Array, past := false) -> String:
 	var why: Array = ev[7] if ev[1] == "issue" or ev[1] == "return_part" else ev[6]
 	if res == "unknown":
 		return "Not a part or work order of this plant"
-	if ev[1] == "return_part":     # [n, "return_part", part, qty, work, person, result, reasons] (§2.24)
+	if ev[1] == "return_part":     # [n, "return_part", part, qty, work, person, result, reasons] (§2.26)
 		if res == "done":
 			return "Returned to the stores: %s × %s from %s" % [str(ev[3]), name, _work_words(e, str(ev[4]))]
 		var rs := PackedStringArray()

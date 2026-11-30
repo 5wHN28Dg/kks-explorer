@@ -1432,10 +1432,10 @@ parts). Lead times are clock days (§2.1).
       `choose` of `job_cond_p2_fix_swap` (three minutes' writing at the counter, back at the transmitter: the leads
       off, the wires lifted, the block valve shut, the vent cracked, unbolted, the new one fitted, then the second
       half as before). Without it, "held for parts" to the maintenance supervisor, another hour's wait for a slow
-      issue (no second call while the first may still come). **Replaced 2026-11-29 (the user's decision, §2.25):**
+      issue (no second call while the first may still come). **Replaced 2026-11-29 (the user's decision, §2.26):**
       with no spare on the shelf the job is no longer held through the nights with the technician's lock on: it is
       handed back, operations keeping the transmitter isolated, and a new permit is asked for when the spare comes
-      (§2.25). What follows is the case with a spare on the shelf and nobody to issue it: the order open (the storekeeper
+      (§2.26). What follows is the case with a spare on the shelf and nobody to issue it: the order open (the storekeeper
       issues only against an open one), the storekeeper called again, in front of the counter until the spare is
       issued (no minutes: with nobody to issue it, the job is held, the transmitter not taken off, until the trainer
       issues it in free mode: the store's role is not played; a held task resumes at its step, so the technician
@@ -1530,7 +1530,7 @@ parts). Lead times are clock days (§2.1).
     view, the storekeeper's issue, the range through the work view's field, the loop check, the diagnosis tab's cause
     and part, the removed transmitter writable in the Workshop; and HW3's failed terminal block read only).
 
-### 2.25 Fixes after the trainee video's review (2026-11-29: work orders first, the I&C JSA, parts returned, the long wait for parts)
+### 2.26 Fixes after the trainee video's review (2026-11-29: work orders first, the I&C JSA, parts returned, the long wait for parts)
 
 The reviews of the trainee video found the game, not the video, at fault in these; each is in both engines bit for bit
 where the engine changed, with vectors.

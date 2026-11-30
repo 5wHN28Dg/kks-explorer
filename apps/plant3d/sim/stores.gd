@@ -190,7 +190,7 @@ static func issue(e, item: Array, npc: bool) -> String:
 	return "done"
 
 
-## [return_part, part, qty, work, person] in step 1 (§2.24, 2026-11-29): a part issued against a work and not fitted
+## [return_part, part, qty, work, person] in step 1 (§2.26, 2026-11-29): a part issued against a work and not fitted
 ## handed back over the counter; its event [n, "return_part", part, qty, work, person, result, [reasons]] at once.
 static func return_part(e, item: Array, npc: bool) -> String:
 	var part = item[1] if item.size() > 1 else null
