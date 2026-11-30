@@ -12,6 +12,7 @@ switch("passC", "-ffp-contract=off")
 switch("passL", mu & "/build/release/libmupdf.a " & mu & "/build/release/libmupdf-third.a -lm -lpthread")
 
 task test, "build and run every tests/test_*.nim":
+  exec "nim check --hints:off " & thisDir() & "/kks_calibrate.nim"    # the calibration tool's command line
   for f in listFiles(thisDir() & "/tests"):
     if f.extractFilename.startsWith("test_") and f.endsWith(".nim"):
       exec "nim c -r -d:release --outdir:" & getTempDir() & "kksimp " & f

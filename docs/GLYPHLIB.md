@@ -36,5 +36,22 @@ The vectors are stored exactly as the original pickle held them.
 
 **Version 1 content** (2026-10-01): 13,794 glyphs, 49 labels. The gzip file is 9.4 MB; the pickle is 35 MB.
 
-Adding glyphs today means writing new rows into this file (a calibration tool for that is on the backlog). Write it
-deterministically: gzip level 9, mtime 0.
+**Adding glyphs** means appending rows to this file, written deterministically: gzip level 9, mtime 0
+(`saveGlyphLib` in fontlib.nim; the same bytes with the same zlib). The calibration tool does it from tags a person confirmed:
+
+    kks-calibrate --data-dir plant-data --sheet ID [--sheet ID ...] --labels CHARS [--glyphs IN.kgl] --out OUT.kgl
+
+For each tag on those sheets whose status in tags.json is `verified` (set when a person triages an import; confirmations
+made in the apps live in the log and are not used) and that sits on a paired box, it reads the box again. Where the
+reading has as many characters as the confirmed code (each glyph one character) and at most two of them are wrong, every
+character read wrong becomes a new row labelled with the confirmed character, except between characters the reader's own
+rules choose from (C/G, B/8, 0/D/Q), where a row would change nothing. `--labels` (required) keeps only those
+characters, so a code a person corrected because the drawing itself is wrong (a clipped stroke, a missing letter) can
+only teach the characters asked for. A row the library already holds is not added again, and a row identical to one with
+another label is refused. No rule changes: the reader only gets more examples. Then run the reader's regression on every
+sheet before using the new library (importer/README, "Changing the glyph library").
+
+**Changes since version 1:**
+- 2026-11-29: G samples from the hand-verified boxes of Block 1's closed cooling water system sheet, where the small
+  font's G was read as 6 (`kks-calibrate --sheet b1ccwsys --labels G`): 23 rows appended, 13,817 glyphs. The first
+  13,794 rows are version 1 unchanged (tests/test_reader.nim checks them against the reference).

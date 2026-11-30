@@ -48,11 +48,18 @@ proc readSheet*(r: var Reader, sh: Sheet): seq[Tag] =
     let id = "s" & $n
     inc n
     if not ok: continue
-    let it = interpret(s.t, s.u)
-    if it.kind notin ["equipment", "instrument"]: continue
+    var it = interpret(s.t, s.u)
+    var conf = pyRoundTo(s.conf, 2)
+    if it.kind notin ["equipment", "instrument"]:
+      # A single cell that only nearly reads as a tag (a look-alike such as 6 for G in a letter's place, or a
+      # partly read code) goes to the review queue with the code it would be; any other reading is not a tag.
+      # Before 2026-11-29 these were dropped without a trace, while a paired box that misread went to review.
+      it = nearTag(s.t, s.u)
+      if it.kind == "other": continue
+      conf = min(conf, 0.25)     # under extract's automatic threshold (0.3): a person checks it
     let bb = [float(c.x) / k, float(c.y) / k, float(c.x + c.w) / k, float(c.y + c.h) / k]
     result.add Tag(id: id, orient: s.o, bbox: [bb[0].r1, bb[1].r1, bb[2].r1, bb[3].r1], top: s.t, bottom: s.u,
-                   conf: pyRoundTo(s.conf, 2), interp: it)
+                   conf: conf, interp: it)
 
 proc crop(doc: Doc, r: array[4, float], orient: char): (imgops.Gray, imgops.Gray) =
   let g = doc.renderGray(DpiRead / 72.0, (r[0], r[1], r[2], r[3]), hasClip = true)
