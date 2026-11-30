@@ -595,6 +595,7 @@ proc main() =
   var lastFocus: HWND
   while GetMessageW(addr msg, nil, 0, 0) > 0:
     if msg.message == WM_KEYDOWN and int(msg.wParam) == VK_RETURN and activateFocused(): continue
+    if msg.message == WM_KEYDOWN and int(msg.wParam) == VK_ESCAPE and escapeFocused(): continue
     if msg.message == WM_KEYDOWN and int(msg.wParam) == VkF1:     # F1 anywhere in the app: About (help's usual key)
       guard: openAbout(w.hwnd)
       continue

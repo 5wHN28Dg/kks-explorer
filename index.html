@@ -152,6 +152,15 @@ dt{color:var(--muted)} dd{margin:0}
 .sysrow{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;padding:6px 4px 6px 16px;border:0;border-bottom:1px solid var(--chrome3);background:none;color:inherit;font:inherit;cursor:pointer}
 .sysrow:hover,.sysrow:focus-visible{background:var(--chrome3)}
 .sysrow .mono{flex:none} .sysrow .d{flex:1;min-width:0;color:var(--muted);font-size:12.5px}
+/* the Sheets drawer (the 'sheet-search' switch until the owner's check): the sheet list with its filter */
+#sheetsBtn{max-width:260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.sheetrow{display:flex;flex-direction:column;gap:2px;width:100%;min-height:48px;text-align:left;padding:7px 8px;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--chrome3);background:none;color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.sheetrow:hover,.sheetrow:focus-visible{background:var(--chrome3)}
+.sheetrow[aria-current="true"]{border-left-color:var(--accent);font-weight:600}
+.sheetrow .d{color:var(--muted);font-size:12.5px;font-weight:400}
+.sheetrow:hover .d,.sheetrow:focus-visible .d{color:var(--ink)}   /* (muted on the hover colour is under 4.5:1) */
+#sheetsQ::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}   /* (the page's own × instead: 48 px on a phone) */
+#sheetsBody .sub{padding:8px 0}
 /* the photo mark beside a code (search results, equipment by system): the coverage colour AND a shape of its own, so it
    reads without colour: none = an empty ring, equipment only = a half-filled disc, tag plate only = a filled square,
    both = a filled disc. A thin line in the text colour around it keeps the shape at 3:1 on any theme (amber alone
@@ -189,6 +198,8 @@ dialog.multi label.radio input{width:20px;height:20px;margin:0}
   .phead{top:13px}
   .phead .x,.drawer .head .x,.copy{min-width:48px;min-height:48px}
   .drawer{width:100%}
+  #sheetsQ{min-height:48px;font-size:16px}
+  #sheetsClear{min-width:48px;min-height:48px}
 }
 .app .app-hide{display:none}
 /* the phone header (#367; on since the owner's check, #485; the switch's code goes with #554): at phone sizes index.js sets
@@ -198,6 +209,7 @@ header.phonehead .brand{display:none}
 header.phonehead .search{flex:1 1 240px}
 header.phonehead #q,header.phonehead select{min-height:48px;font-size:16px}
 header.phonehead #sheetSel{flex:1 1 140px;width:140px;min-width:0;max-width:100%}
+header.phonehead #sheetsBtn{flex:1 1 140px;width:140px;min-width:0;max-width:100%;min-height:48px;font-size:16px;display:block}
 #moreMenu>select{max-width:100%;width:100%;min-width:0}
 /* the phone header's selects drawn by the page (WebKit drew them light with the page's light text), the arrow from
    two gradients (no image file) */
@@ -284,6 +296,10 @@ dialog.kconfirm button:focus-visible,dialog.kconfirm input:focus-visible,#kundo 
     <div style="padding:8px 10px 0"><input id="sysQ" type="search" aria-label="Filter equipment by system" aria-describedby="sysCount" placeholder="Filter: code, system, LAB70, valve, description…" autocomplete="off" spellcheck="false" style="width:100%;padding:7px 8px;border-radius:5px;border:1px solid var(--line);background:var(--chrome)">
     <div class="sub" id="sysCount" aria-live="polite" style="margin-top:4px"></div><div id="sysOnlyBar"></div></div>
     <div class="body" id="sysBody"></div></aside>
+  <aside class="drawer" id="sheetsDrawer" aria-labelledby="sheetsTitle" hidden><div class="head"><h2 id="sheetsTitle">Sheets</h2><button class="x" data-close="sheetsDrawer" aria-label="Close sheets">×</button></div>
+    <div style="padding:8px 10px 0"><div style="display:flex;gap:4px"><input id="sheetsQ" type="search" aria-label="Filter sheets" aria-describedby="sheetsCount" placeholder="Name or system code, e.g. LAB" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;padding:7px 8px;border-radius:5px;border:1px solid var(--line);background:var(--chrome)"><button type="button" class="x" id="sheetsClear" aria-label="Clear the filter" hidden>×</button></div>
+    <div class="sub" id="sheetsCount" role="status" aria-live="polite" style="margin-top:4px"></div></div>
+    <div class="body" id="sheetsBody"></div></aside>
   <aside class="drawer" id="covDrawer" aria-labelledby="covTitle"><div class="head"><h2 id="covTitle" tabindex="-1">Coverage</h2><button class="x" data-close="covDrawer" aria-label="Close coverage">×</button></div>
     <div class="body" id="covBody"></div></aside>
   <aside class="drawer" id="revDrawer"><div class="head"><h2>Needs review</h2><button class="x" data-close="revDrawer">×</button></div>

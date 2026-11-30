@@ -11,7 +11,7 @@ const K = {me: null, online: true, reauth: false, outbox: [], listeners: []};
 // names in K.UX_KNOWN are kept (a link can't switch on anything else).
 // phone-header: the owner's check on #485, 2026-11-29 (its switch's code goes in the first release after that OK, #554)
 K.UX_ON = ['phone-header'];
-K.UX_KNOWN = [];
+K.UX_KNOWN = ['sheet-search'];
 K.ux = name => {
   try {
     const q = new URLSearchParams(location.search);

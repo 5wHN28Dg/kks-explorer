@@ -47,6 +47,11 @@ type
     locations*: Table[string, seq[JNode]]   ## by KKS body (no unit prefix)
     descriptions*: Table[string, JNode]      ## descriptions.json: code → {text, basis}, drafts until a person confirms
     state*: JNode                ## /api/state
+    sheetStats*: Table[string, SheetStat]   ## by sheet id, made by merge() (never per keystroke): tag counts, systems
+
+  SheetStat* = object
+    tags*, review*: int
+    systems*: HashSet[string]    ## the three-letter system codes of the sheet's tags that decode ("LAB")
 
 proc full*(t: Tag): string = t.kks & t.suffix
 proc bodyOf*(t: Tag): string = (if t.kks.len > 2: t.kks[2 .. ^1] else: "")
@@ -186,6 +191,15 @@ proc merge*(m: Model) =
   for t in all:
     let (ok, e) = m.eff(t)
     if ok: m.tags.add e
+  m.sheetStats = initTable[string, SheetStat]()
+  for t in m.tags:
+    let st = addr m.sheetStats.mgetOrPut(t.sheet, SheetStat())
+    inc st.tags
+    if t.status == "review": inc st.review
+    let k = t.kks
+    if k.len == 12 and k[0 .. 1].allCharsInSet(Digits) and k[2 .. 4].allCharsInSet(UppercaseLetters) and
+       k[5 .. 6].allCharsInSet(Digits) and k[7 .. 8].allCharsInSet(UppercaseLetters) and k[9 .. 11].allCharsInSet(Digits):
+      st.systems.incl k[2 .. 4]
 
 proc tagsOf*(m: Model, sheet: string): seq[Tag] =
   for t in m.tags:
@@ -392,6 +406,96 @@ proc search*(m: Model, q: string, limit = 60): seq[Tag] =
     if score > 0: scored.add((-score, i, t))
   scored.sort(proc (a, b: (int, int, Tag)): int = cmp((a[0], a[1]), (b[0], b[1])))
   for x in scored[0 ..< min(limit, scored.len)]: result.add x[2]
+
+# ---------------------------------------------------------------- search text that follows the language (L4)
+
+const FoldLatin = [
+  ("a", "àáâãäåāăąǎÀÁÂÃÄÅĀĂĄǍ"), ("c", "çćĉċčÇĆĈĊČ"), ("d", "ďđĎĐ"), ("e", "èéêëēĕėęěÈÉÊËĒĔĖĘĚ"),
+  ("g", "ĝğġģĜĞĠĢ"), ("h", "ĥħĤĦ"), ("i", "ìíîïĩīĭįıÌÍÎÏĨĪĬĮİ"), ("j", "ĵĴ"), ("k", "ķĶ"), ("l", "ĺļľŀłĹĻĽĿŁ"),
+  ("n", "ñńņňÑŃŅŇ"), ("o", "òóôõöøōŏőÒÓÔÕÖØŌŎŐ"), ("r", "ŕŗřŔŖŘ"), ("s", "śŝşšŚŜŞŠ"), ("t", "ţťŧŢŤŦ"),
+  ("u", "ùúûüũūŭůűųÙÚÛÜŨŪŬŮŰŲ"), ("w", "ŵŴ"), ("y", "ýÿŷÝŸŶ"), ("z", "źżžŹŻŽ")]
+  ## systems.js KSys.fold holds the same table (tests/web/sheets-vectors.json checks them equal)
+
+iterator codePoints(s: string): (int32, int, int) =
+  ## UTF-8 → (code point, byte start, byte length); a byte that doesn't start a whole sequence comes as itself
+  var i = 0
+  while i < s.len:
+    let b = int32(s[i])
+    var n = 1
+    var c = b
+    if b >= 0xF0 and b < 0xF8: n = 4; c = b and 0x07
+    elif b >= 0xE0: n = 3; c = b and 0x0F
+    elif b >= 0xC0: n = 2; c = b and 0x1F
+    if n > 1 and i + n <= s.len:
+      for k in 1 ..< n:
+        if (int32(s[i + k]) and 0xC0) != 0x80: n = 1
+      if n > 1:
+        for k in 1 ..< n: c = (c shl 6) or (int32(s[i + k]) and 0x3F)
+    else: n = 1
+    if n == 1: c = b
+    yield (c, i, n)
+    i += n
+
+const LatinPairs = block:
+  var pairs: seq[(int32, char)]
+  for (base, chars) in FoldLatin:
+    for (x, _, _) in chars.codePoints: pairs.add((x, base[0]))
+  pairs
+
+proc foldText*(s: string): string =
+  ## text as search compares it, the same on every client: ASCII case, Latin letters without their accents, and
+  ## Arabic letter forms as their base letter (أ إ آ ٱ → ا, ة → ه, ى → ي; harakat, the dagger alif and tatweel
+  ## dropped; Arabic-Indic digits → 0–9). Combining marks (U+0300–U+036F) are dropped, so decomposed text folds the
+  ## same. Anything else is kept as it is.
+  for (c, at, n) in s.codePoints:
+    if c < 0x80:
+      result.add (if char(c) in {'A' .. 'Z'}: char(c + 32) else: char(c))
+    elif c in 0x0300'i32 .. 0x036F'i32 or c in 0x064B'i32 .. 0x065F'i32 or c == 0x0670 or c == 0x0640: discard
+    elif c in [0x0622'i32, 0x0623, 0x0625, 0x0671]: result.add "\u0627"
+    elif c == 0x0629: result.add "\u0647"
+    elif c == 0x0649: result.add "\u064A"
+    elif c in 0x0660'i32 .. 0x0669'i32: result.add char(ord('0') + c - 0x0660)
+    elif c in 0x06F0'i32 .. 0x06F9'i32: result.add char(ord('0') + c - 0x06F0)
+    else:
+      var base = '\0'
+      for (x, b) in LatinPairs:
+        if x == c: base = b
+      if base != '\0': result.add base else: result.add s[at ..< at + n]
+
+proc searchWords*(q: string): seq[string] = foldText(q).splitWhitespace
+  ## a query as the words every match must contain
+
+type SheetMatch* = object
+  index*: int                    ## into m.sheets
+  via*: seq[string]              ## the system codes it matched by ("LAB"), none when the name or id has every word
+
+proc sheetMatches*(m: Model, q: string): seq[SheetMatch] =
+  ## the sheets a sheet-list filter shows, in its order. Every word of `q` must be in the sheet's name or id
+  ## (foldText: case, accents and Arabic forms don't matter); a word of three letters may instead be a system code
+  ## that some tag of the sheet has (LAB). Sheets whose name or id has every word come first, then those found by a
+  ## system code; each in the plant's order. An empty query keeps every sheet.
+  let words = searchWords(q)
+  var bySystem: seq[SheetMatch]
+  for i, si in m.sheets:
+    if words.len == 0:
+      result.add SheetMatch(index: i)
+      continue
+    let hay = foldText(si.name) & "\n" & foldText(si.id)
+    var ok = true
+    var via: seq[string]
+    for w in words:
+      if w in hay: continue
+      if w.len == 3 and w.allCharsInSet({'a' .. 'z'}):
+        let code = w.toUpperAscii
+        if code in m.sheetStats.getOrDefault(si.id).systems:
+          if code notin via: via.add code
+          continue
+      ok = false
+      break
+    if not ok: continue
+    if via.len == 0: result.add SheetMatch(index: i)
+    else: bySystem.add SheetMatch(index: i, via: via)
+  result.add bySystem
 
 # ---------------------------------------------------------------- valve type (from the drawing's symbol)
 

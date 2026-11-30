@@ -7,6 +7,10 @@ import kks/model
 import appstate
 import kksl/dbstore
 import w32, ui, win, viewer, systems, multi, coverage, links, darkcolor
+from syncwords import uxOn
+
+proc kksLiveRegion(h: HWND): cint {.importc: "kks_live_region", cdecl.}
+proc kksLiveChanged(h: HWND) {.importc: "kks_live_changed", cdecl.}
 
 proc s(n: JNode, k: string): string =
   if n != nil and n.get(k) != nil and n[k].isStr: n[k].s else: ""
@@ -25,13 +29,27 @@ proc reselect(l: HWND, ids: seq[string], id: string) =
 
 # ---------------------------------------------------------------- drawings
 
+proc sheetRow(w: Win, si: SheetInfo, via: seq[string] = @[]): string =
+  let st = w.m.sheetStats.getOrDefault(si.id)      # (counted once per load by model.merge)
+  si.name & "  (" & $st.tags & (if st.tags == 1: " tag" else: " tags") & (if st.review > 0: ", " & $st.review & " to review" else: "") &
+    (if via.len > 0: "; has " & via.join(" and ") & " tags" else: "") & ")"
+
 proc sheetRows(w: Win): seq[string] =
-  for si in w.m.sheets:
-    var n, review = 0
-    for t in w.m.tagsOf(si.id):
-      inc n
-      if t.status == "review": inc review
-    result.add si.name & "  (" & $n & " tags" & (if review > 0: ", " & $review & " to review" else: "") & ")"
+  for si in w.m.sheets: result.add w.sheetRow(si)
+
+proc filteredSheets(w: Win): (seq[string], seq[string]) =
+  ## the sheet list under its filter (core model.sheetMatches): (sheet ids, rows); "no match" is a row of its own
+  for x in w.m.sheetMatches(w.sheetQuery):
+    let si = w.m.sheets[x.index]
+    result[0].add si.id
+    result[1].add w.sheetRow(si, x.via)
+  if result[0].len == 0 and w.sheetQuery.strip.len > 0:
+    result[1].add "No sheet matches “" & w.sheetQuery.strip & "”. Try part of the name, or a system code like LAB."
+
+proc sheetsCount(w: Win, shown: int): string =
+  let n = w.m.sheets.len
+  let all = if n == 1: "1 sheet" else: $n & " sheets"
+  if w.sheetQuery.strip.len == 0: all else: $shown & " of " & all
 
 proc floorsInUse(w: Win): seq[string] =
   for t in w.m.tags:
@@ -105,13 +123,40 @@ proc drawingsTab(w: Win, p: Page) =
   p.buttons(("Equipment by system…", proc () = w.openSystems()),   # every code, block → system → kind
             ("Coverage…", proc () = w.openCoverage()))           # what is checked, placed and photographed
   p.title("Sheets")
-  let rows = w.sheetRows
-  if rows.len == 0: p.dim("Waiting for the drawings. They arrive with the next sync from a device that has them.")
-  let sheets = w.m.sheets
-  let sl = p.list(rows, 26 * min(10, max(1, rows.len)) + 6, onSelect = proc (i: int) =
-    if i < sheets.len: w.showSheet(sheets[i].id))
-  for i, si in sheets:
-    if si.id == w.sheet: SendMessageW(sl, LB_SETCURSEL, WPARAM(i), 0)
+  let filtering = uxOn("sheet-search")        # the sheet list's filter, until the owner's check (UI and UX policy 8.5)
+  var shownIds: seq[string]                   ## the sheet each row opens (the rows follow the filter)
+  var rows: seq[string]
+  if filtering: (shownIds, rows) = w.filteredSheets
+  else:
+    rows = w.sheetRows
+    shownIds = w.m.sheets.mapIt(it.id)
+  if w.m.sheets.len == 0: p.dim("Waiting for the drawings. They arrive with the next sync from a device that has them.")
+  var sl, sheetQ, countL: HWND
+  proc selectShown() =
+    let i = shownIds.find(w.sheet)
+    SendMessageW(sl, LB_SETCURSEL, cast[WPARAM](i), 0)
+  if filtering and w.m.sheets.len > 0:
+    sheetQ = p.field("Filter sheets", w.sheetQuery, onChange = proc () =
+      if sheetQ.text == w.sheetQuery: return
+      w.sheetQuery = sheetQ.text
+      (shownIds, rows) = w.filteredSheets
+      sl.setRows(rows)
+      selectShown()
+      SendMessageW(sl, 0x0197'u32, 0, 0)       # LB_SETTOPINDEX: the first match (Enter opens it) in view
+      countL.setText(w.sheetsCount(shownIds.len))
+      kksLiveChanged(countL))                  # read out, the focus staying in the field
+    sendText(sheetQ, EM_SETCUEBANNER, 1, "Name or system code, e.g. LAB")
+    onEnter(sheetQ, proc () =                  # Enter: the first sheet listed (an empty field opens nothing)
+      if w.sheetQuery.strip.len > 0 and shownIds.len > 0: w.showSheet(shownIds[0]))
+    onEscapeKey(sheetQ, proc () =              # Escape: the field empties
+      if sheetQ.text.len > 0: sheetQ.setText(""))
+    countL = p.dim(w.sheetsCount(shownIds.len))
+    discard kksLiveRegion(countL)
+  # (its height from every sheet, not the rows a filter kept: the side is made again with the filter kept)
+  sl = p.list(rows, 26 * min(10, max(1, max(rows.len, w.m.sheets.len))) + 6, onSelect = proc (i: int) =
+    if i < shownIds.len: w.showSheet(shownIds[i]))
+  selectShown()
+  if w.sheetQuery.strip.len > 0: SendMessageW(sl, 0x0197'u32, 0, 0)   # LB_SETTOPINDEX: the first match in view
   # floors in use (R5)
   let floors = w.floorsInUse
   if floors.len > 0:
@@ -156,10 +201,13 @@ proc drawingsTab(w: Win, p: Page) =
   w.sideRepick = proc (id: string) =
     if IsWindow(resList) != 0: resList.reselect(results.mapIt(it.id), id)
   let shape = w.drawingsShape
-  let sheetIds = sheets.mapIt(it.id)
   w.sideUpdate = proc (): bool =
     if IsWindow(sl) == 0 or IsWindow(resList) == 0 or IsWindow(search) == 0: return false
-    if w.m.sheets.mapIt(it.id) == sheetIds: sl.updateRows(w.sheetRows)    # (its rows open `sheets` by position)
+    # the rows open `shownIds` by position: new texts only when they are still the same sheets in the same places
+    if filtering:
+      let (ids, now) = w.filteredSheets
+      if ids == shownIds: sl.updateRows(now)
+    elif w.m.sheets.mapIt(it.id) == shownIds: sl.updateRows(w.sheetRows)
     fill(search.text, keep = true)
     w.drawingsShape == shape
 

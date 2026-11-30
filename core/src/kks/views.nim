@@ -11,18 +11,20 @@ proc O(fields: varargs[(string, JNode)]): JNode = newObj(@fields)
 proc str(n: JNode, k: string): string =
   if n != nil and n.get(k) != nil and n[k].isStr: n[k].s else: ""
 
-proc sheetsView*(m: Model): JNode =
+proc sheetsView*(m: Model, q = ""): JNode =
+  ## the sheet list, or the sheets a filter `q` keeps (model.sheetMatches: their order, and "via", the system codes a
+  ## sheet was found by when its name doesn't have every word). Counts come from model.merge, not from the tags here.
   result = newArr()
-  for si in m.sheets:
-    var n, review = 0
-    for t in m.tagsOf(si.id):
-      inc n
-      if t.status == "review": inc review
+  for x in m.sheetMatches(q):
+    let si = m.sheets[x.index]
+    let st = m.sheetStats.getOrDefault(si.id)
     var notes = newArr()
-    for x in si.notes: notes.elems.add S(x)
+    for n in si.notes: notes.elems.add S(n)
+    var via = newArr()
+    for c in x.via: via.elems.add S(c)
     result.elems.add O(("id", S(si.id)), ("name", S(si.name)), ("w", F(si.w)), ("h", F(si.h)), ("scale", F(si.scale)),
-                       ("levels", I(si.levels)), ("tags", I(n)), ("review", I(review)), ("notes", notes),
-                       ("links", I(si.links.len)))
+                       ("levels", I(si.levels)), ("tags", I(st.tags)), ("review", I(st.review)), ("notes", notes),
+                       ("links", I(si.links.len)), ("via", via))
 
 proc scaleOf(m: Model, sheet: string): float =
   let (ok, si) = m.sheetById(sheet)

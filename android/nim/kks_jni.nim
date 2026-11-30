@@ -226,7 +226,7 @@ proc native(c: Inst, meth, path: string, body: JNode, q: JNode): JNode =
     c.tables = body
     c.m = nil
     view(O(("ok", newBool(true))))
-  of "/native/sheets": view(O(("sheets", sheetsView(c.model))))
+  of "/native/sheets": view(O(("sheets", sheetsView(c.model, arg("q")))))   # q: the sheet list's filter
   of "/native/tags": view(O(("tags", tagsView(c.model, arg("sheet")))))
   of "/native/links": view(O(("links", linksView(c.model, arg("sheet")))))
   of "/native/search": view(O(("results", searchView(c.model, arg("q")))))

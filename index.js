@@ -115,6 +115,7 @@ async function load(){
   if(K.cfg?.mode==='peer'&&!K.cfg?.app) api('/api/update').then(u=>{   // once per new version (M5b)
     if(u.available&&!u.staged&&localStorage.getItem('updSeen')!==u.latest){ localStorage.setItem('updSeen',u.latest); toast(`Walkdown ${u.latest} is out: Manage → Updates to install it`) } }).catch(()=>{});
   put($('#sheetSel'),SHEETS.map(s=>h('option',{value:s.id},s.name)));
+  sheetList.loaded();
   refreshFloors(); refreshReviewCount(); renderProcs();
   const want=new URLSearchParams(location.search).get('sheet')||localStorage.getItem('sheet');  // ?sheet=id from Manage → Drawings
   const wantK=(new URLSearchParams(location.search).get('kks')||'').toUpperCase().replace(/\s+/g,'');  // ?kks= from a course link
@@ -223,7 +224,7 @@ async function cacheSheets(){ if(!navigator.serviceWorker?.controller) return;
 
 // ---------- viewer ----------
 function openSheet(id,then){
-  const was=cur; cur=SHEETS.find(s=>s.id===id); linkSel=null; $('#sheetSel').value=id; try{localStorage.setItem('sheet',id)}catch(e){}
+  const was=cur; cur=SHEETS.find(s=>s.id===id); linkSel=null; $('#sheetSel').value=id; sheetList.shown(); try{localStorage.setItem('sheet',id)}catch(e){}
   if(cur!==was) clearLayer();   // the old sheet's tags and connectors go now, not when the new image loads (#356: a click meanwhile followed them)
   const img=$('#sheetimg'), s=cur, g=dark.gen; let first=true;
   img.onload=()=>{ if(!first) return; first=false; fit(); drawTags(); if(cur===s) $('#layer').dataset.sheet=s.id; then&&then(); };
@@ -1344,6 +1345,51 @@ $('#revBtn').onclick=()=>{ if($('#revDrawer').classList.contains('open'))$('#rev
 $('#linksBtn').onclick=()=>{ if($('#linksDrawer').classList.contains('open'))$('#linksDrawer').classList.remove('open'); else { renderLinks(); openDrawer('linksDrawer') } };
 $('#notesBtn').onclick=()=>{ if($('#notesDrawer').classList.contains('open'))$('#notesDrawer').classList.remove('open'); else openDrawer('notesDrawer') };
 $('#sheetSel').onchange=e=>{ closePanel(); openSheet(e.target.value) };
+
+// ---------- the Sheets drawer (the switch 'sheet-search' until the owner's check, UI and UX policy 8.5) ----------
+// The sheet <select> becomes a button naming the sheet shown; it opens a drawer with the sheet list and a filter (core
+// views.sheetsView, ported in systems.js: every word in the name or id, or a three-letter system code of the sheet's
+// tags, any case, accents and Arabic letter forms alike). The count is read out as it changes, the focus stays in the
+// field; Enter opens the first sheet listed, Escape clears the field, and when it is empty closes the drawer.
+const sheetList=(()=>{
+  const on=K.ux('sheet-search'), D=$('#sheetsDrawer'), Q=$('#sheetsQ');
+  if(!on) return {on:false, loaded(){}, shown(){}};
+  const name=h('span',{class:'nm'}), btn=h('button',{type:'button',class:'btn',id:'sheetsBtn','aria-controls':'sheetsDrawer',
+    'aria-expanded':'false',title:'Choose a drawing: the sheet list, with a filter'},h('span',{class:'vh'},'Sheet: '),name);
+  $('#sheetSel').style.display='none'; $('#sheetSel').before(btn); D.hidden=false;
+  DRAWER_BTN.sheetsDrawer='#sheetsBtn';
+  let idx=null, t=0, first=null, shownQ=null;
+  const words=n=>`${n} tag${n===1?'':'s'}`;
+  function render(){
+    clearTimeout(t); const q=Q.value.trim();
+    const v=KSys.sheetsView(SHEETS,idx||(idx=KSys.sheetIndex(TAGS.map(eff).filter(Boolean))),q);
+    first=v[0]||null; $('#sheetsCount').dataset.q=q;
+    $('#sheetsCount').textContent=q?`${v.length} of ${SHEETS.length} sheet${SHEETS.length===1?'':'s'}`:`${SHEETS.length} sheet${SHEETS.length===1?'':'s'}`;
+    if(q!==shownQ){ shownQ=q; const b=$('#sheetsBody'); b.replaceChildren(); b.scrollTop=0 }   // (a new query: its first match, which Enter
+                                         // opens, in view; emptied first, so the scroll doesn't lay the old rows out)
+    put($('#sheetsBody'),v.length?v.map(s=>{
+      const here=cur&&cur.id===s.id, nm=K.userText(s.name||s.id);
+      const sub=[here?'Shown now':'',words(s.tags),s.via.length?'has '+s.via.join(' and ')+' tags':''].filter(Boolean).join(' · ');
+      return h('button',{type:'button',class:'sheetrow','data-sheet':s.id,'aria-current':here?'true':'false',
+        'aria-label':`Open ${s.name||s.id}, ${sub}`,onclick:()=>choose(s.id)},h('span',null,nm),h('span',{class:'d'},sub)) })
+      :h('div',{class:'sub'},q?`No sheet matches “${q}”. Try part of the name, or a system code like LAB.`:'No sheets yet.'));
+  }
+  function choose(id){ closeDrawer(D,true); closePanel(); openSheet(id) }
+  function open(){ idx=null; shownQ=null; openDrawer('sheetsDrawer'); showClr(); render(); Q.focus(); Q.select();
+    D.querySelector('.sheetrow[aria-current="true"]')?.scrollIntoView({block:'nearest'}) }
+  btn.onclick=()=>D.classList.contains('open')?closeDrawer(D,false):open();
+  D.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target!==Q){ e.preventDefault(); e.stopPropagation(); closeDrawer(D,true) } });   // (from a row)
+  const clr=$('#sheetsClear'), showClr=()=>{ clr.hidden=!Q.value };
+  clr.onclick=()=>{ Q.value=''; showClr(); render(); Q.focus() };
+  Q.oninput=()=>{ showClr(); clearTimeout(t); t=setTimeout(render,120) };
+  Q.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){   // (229: Safari's Enter that ends a composition)
+      e.preventDefault(); render(); if(first&&Q.value.trim()) choose(first.id) }   // (an empty field opens nothing)
+    else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); if(Q.value){ Q.value=''; showClr(); render() } else closeDrawer(D,true) } });
+  return {on:true, render, loaded(){ idx=null; this.shown() },
+    shown(){ name.textContent=cur?(cur.name||cur.id):'Sheets';   // (before any drawing arrives: the list's name)
+    btn.dir='auto'; if(D.classList.contains('open')) render() }};
+})();
 addEventListener('resize',()=>{});
 
 // ---------- the phone header (#367; on since the owner's check, #485; the switch 'phone-header' goes with #554) ----------

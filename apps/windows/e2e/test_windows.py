@@ -914,6 +914,34 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.wait_server(floors, 'the floor never reached the server', tries=80), ('3', '5'))
         self.leave()
 
+    def test_sheet_search(self):
+        """the sheet list's filter (the 'sheet-search' switch, KKS_UX, until the owner's check): a field "Filter
+        sheets" above the list with its count, the rows following it (each opening its own sheet, not the one in that
+        place before), a three-letter system code finding the sheets with its tags (the row says so), a sentence when
+        nothing matches, Escape emptying the field and Enter opening the first sheet listed; the filter stays when the
+        side is made again for the sheet opened"""
+        self.other_sheet()
+        n = len(json.load(open(os.path.join(self.dir, 'plant-data', 'sheets.json'))))
+        word = lambda k: '%d sheet%s' % (k, '' if k == 1 else 's')
+        env = {'KKS_UX': 'sheet-search'}
+        self.join('ss0.uia', env=env)
+        self.check('ss1.uia', ['resize\tDrawings\t1240\t700', 'wait\t' + word(n) + '\t20', 'fits\tFilter sheets',
+                               'set\tFilter sheets\tOTHER', 'wait\t1 of ' + word(n) + '\t10',
+                               'gone\t~Sample sheet  (\t10', 'wait\t~Other drawing  (\t10', 'sleep\t1001',
+                               'pick\t~Other drawing  (', 'wait\tOther drawing — Walkdown\t15',
+                               'value\tFilter sheets\tOTHER', 'wait\t1 of ' + word(n) + '\t10',
+                               'set\tFilter sheets\tlab', 'wait\t~has LAB tags)\t10',
+                               'set\tFilter sheets\txyz', 'wait\t0 of ' + word(n) + '\t10',
+                               'wait\t~No sheet matches\t10', 'gone\t~Other drawing  (\t10', 'sleep\t1002',
+                               'press\tFilter sheets\t0x1B', 'wait\t' + word(n) + '\t10', 'wait\t~Sample sheet  (\t10',
+                               # Enter in the empty field opens nothing: the sheet shown stays
+                               'press\tFilter sheets\t0x0D', 'sleep\t1500', 'wait\tOther drawing — Walkdown\t5',
+                               'set\tFilter sheets\tsample', 'wait\t1 of ' + word(n) + '\t10',
+                               'press\tFilter sheets\t0x0D', 'wait\tSample sheet — Walkdown\t15'], env=env,
+                   during=[('sleep\t1001', lambda: self.screenshot('win-sheet-search-filtered')),
+                           ('sleep\t1002', lambda: self.screenshot('win-sheet-search-empty'))])
+        self.leave()
+
     def test_sheet_switch(self):
         """switching sheets while the zoomed-in drawing's tiles render (Show on the drawing zooms in on the tag) closes
         the old sheet under a busy worker: it must stay until its tiles are done (kks_d2d.cpp). Back and forth many
