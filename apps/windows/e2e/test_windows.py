@@ -294,7 +294,7 @@ class Windows(unittest.TestCase):
         if LAPTOP:
             screen_shot(ppm)
         else:
-            dom = os.environ.get('KKS_VM_DOMAIN') or ('kks-win11' if VM.endswith('.20') else 'kks-win10')
+            dom = os.environ.get('KKS_VM_DOMAIN') or os.environ.get('KKS_VM') or ('kks-win11' if VM.endswith('.20') else 'kks-win10')
             subprocess.run(['virsh', '-c', 'qemu:///system', 'screenshot', dom, ppm], capture_output=True)
         if os.path.exists(ppm):
             from PIL import Image

@@ -60,6 +60,7 @@ def newer(a, b):
 
 class Update(unittest.TestCase):
     def setUp(self):
+        ui.serial()
         self.dir = tempfile.mkdtemp(prefix='kks-update-')
         cfg = {'address': '127.0.0.1', 'plant_name': 'Test plant', 'web_dir': REPO,
                'data_dir': os.path.join(REPO, 'data'), 'store': os.path.join(self.dir, 'server.db'),

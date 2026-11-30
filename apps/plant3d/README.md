@@ -602,8 +602,8 @@ Frame times on the laptop: `tools/plant3d/bench/offscreen.sh apps/plant3d/export
 nothing else on the GPU: `python3 tools/plant3d/bench/gpu_clients.py 10` before and during the run lists what else
 uses it (an idle editor's GPU work cost the full tier its 60 fps, decision 0057).
 
-Frame times on the Note 9: `flock ~/kks-work/build/vm.lock sh -c 'apps/plant3d/phone/frames.sh 285d2a7c153f7ece 600;
-adb kill-server'`. Only `io.github.walkdown.plant` is ever installed. The script refuses a locked phone.
+Frame times on the Note 9: `tools/e2e_devices.py phone 285d2a7c153f7ece -- apps/plant3d/phone/frames.sh
+285d2a7c153f7ece 600` (the phone's lock; never `adb kill-server`: other runs share the adb server). Only `io.github.walkdown.plant` is ever installed. The script refuses a locked phone.
 
 ## About
 

@@ -212,7 +212,11 @@ in `CLAUDE.local.md` ("Deployment"), never in tracked files.
   - Cross-built with llvm-mingw for x86_64 and ARM64 (decisions 0047, 0053).
   - VMs `kks-win10` and `kks-win11` under virsh, reached with `ssh -i ~/.ssh/kks_vm kks@IP` (PowerShell); find the
     address with `virsh domifaddr`.
-  - e2e: `apps/windows/e2e/test_windows.py VM_IP APP UIADRIVE SERVER IMPORTER`.
+  - Start a VM only through `tools/e2e_devices.py vm NAME -- CMD` (it takes that VM's lock, holds its memory in
+    memjob's ledger, waits for SSH, runs CMD with `KKS_VM` and `KKS_VM_IP`, then shuts the VM down). One run per VM;
+    the two VMs can run at once when memjob admits both.
+  - e2e: `tools/e2e_devices.py vm kks-win11 -- sh -c 'python3 apps/windows/e2e/test_windows.py "$KKS_VM_IP" APP
+    UIADRIVE SERVER IMPORTER'`.
   - Relay tests in the VM: ws:// is refused except to loopback (#56), so run the twin here and tunnel it: `ssh -i ~/.ssh/kks_vm -R PORT:127.0.0.1:PORT kks@VM` and set `KKS_RELAY_URL=ws://127.0.0.1:PORT` in the VM.
 - **Android:** android/app2/README.
   - The Gradle wrapper is in `android/`: `./gradlew :app2:assembleDebug`. Check the APK's timestamp after building;
@@ -220,14 +224,16 @@ in `CLAUDE.local.md` ("Deployment"), never in tracked files.
   - Rebuild `libkks.so` (`sh android/nim/build.sh`) after any core change, and commit it.
   - A memory-capped build: `-PkksNativeJobs=3` (at most 3 native compile/link jobs; a clean build then fits in
     6 GiB) and `--no-daemon --max-workers=2`. Without it Ninja runs one job per core and was OOM-killed at 6 GiB.
-  - Emulator: AVD Pixel_9_Pro_XL, `JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64`. Start it in its own capped scope
-    with guest rendering:
+  - Emulator: AVD Pixel_9_Pro_XL, `JAVA_HOME=/usr/lib/jvm/temurin-25-jdk-amd64`. Start it only through
+    `tools/e2e_devices.py emulator -- CMD`: a fresh emulator on a console port of its own (a lock per port),
+    `-read-only` (any number of instances of the one AVD), through memjob at 8 GiB with guest rendering; CMD runs with
+    `ANDROID_SERIAL=emulator-<port>`, then the emulator is shut down. For example:
 
     ```
-    systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 ~/Android/Sdk/emulator/emulator \
-      -avd Pixel_9_Pro_XL -no-window -no-audio -no-snapshot-save -no-boot-anim -gpu guest
+    KKS_E2E_PART=1 tools/e2e_devices.py emulator -- .venv/bin/python android/app2/e2e/test_app2.py APK SERVER IMPORTER
     ```
 
+    Never start the emulator by hand, and never with `systemd-run` of your own: memjob's admission can't see it.
     The default host GPU path crashed every few minutes on this Iris Xe; swiftshader was too slow (System UI ANR).
     Its memory grows by 0.2 to 0.25 GiB for every minute of tests, from 3.7 GiB, and at the 8 GiB cap it is killed.
     So test_app2 runs in four parts, each on a fresh emulator: `KKS_E2E_PART=1`, `2`, `3`
@@ -242,12 +248,18 @@ in `CLAUDE.local.md` ("Deployment"), never in tracked files.
     2 then ended at 7.08 GiB, part 3 without it at 6.25: test_photo_marks is in part 3. The emulator
     does not slow down on the way (#150: reading the screen took 2.0 s at 3.7 GiB and at 7.5 GiB).
   - Every test_app2 test starts its own server and clears the app (#150), so any order and any split is a valid
-    run, and "the Android e2e passed" means every test did, in however many parts. With `KKS_E2E_DIAG=folder` each
-    test's time and the emulator's memory go to `diag.log` there, and a failed wait for something on screen (`find`,
+    run: the parts can run side by side, each on its own emulator, as far as memjob admits them. "The Android e2e
+    passed" means every test did, in however many parts. With `KKS_E2E_DIAG=folder` each test's time and the
+    emulator's memory go to `diag.log` there, and a failed wait for something on screen (`find`,
     `tap`, `scroll_to`) saves a screenshot and the screens read before it; its message lists what was on screen.
   - The e2e tests (`test_app2`, `test_direct`, `test_update`) uninstall and reinstall `io.github.walkdown`. Run them
-    only with `ANDROID_SERIAL=emulator-…`: the user's Honor holds their real account; never install or clear anything
-    on it.
+    only with `ANDROID_SERIAL=emulator-…` (they refuse any other serial unless `KKS_REAL_PHONE` names the same one):
+    the user's Honor holds their real account; never install or clear anything on it.
+  - adb: all runs share the one adb server (port 5037). Never `adb kill-server` and never restart it: that drops every
+    other run's emulators and phones. Always the SDK's adb (`~/Android/Sdk/platform-tools/adb`): another version
+    restarts the server. `tools/e2e_devices.py` starts it, when it isn't running, in a scope of its own.
+  - A physical phone (the Note 9): `tools/e2e_devices.py phone SERIAL -- CMD` (a lock per phone; CMD gets
+    `ANDROID_SERIAL`).
   - `test_update` needs a second APK built with `-PkksVersion=9.9.9`. Its arguments are `APK NEWER_APK SERVER` (not
     test_app2's order), and it prints the app under test and whether it is debuggable: check that line. Before
     2026-10-09 it ignored them and installed the debug build's output path, which can hold the 9.9.9 build.
@@ -259,8 +271,20 @@ in `CLAUDE.local.md` ("Deployment"), never in tracked files.
     build that then passed 5 of 5). Re-run before blaming the change.
 - **Memory** (on top of the global go-wide rules): this laptop has 37 GB, and an OOM has taken the user's GNOME session
   down several times.
-  - Never the emulator and a Windows VM together, and one of them at a time machine-wide: hold
-    `flock ~/kks-work/build/vm.lock` while one runs, and shut it down before releasing.
+  - Emulators and VMs: go-wide decides how many run at once, not a lock (the owner, 2026-11-30: "do as per go-wide
+    says fully ... if go-wide allows for only 2 then 2 if it allows for more then more"). Each starts through
+    `tools/e2e_devices.py`, which runs it through memjob sized for its maximum (an emulator 8 GiB; a VM its memory +
+    1 GiB) and waits up to an hour for it (`KKS_DEVICE_MEMJOB_WAIT`, default 3600 s). There is no count limit and
+    no `vm.lock` any more; the locks left are one per emulator port, per VM (`vm-NAME.lock`) and per phone
+    (`device-SERIAL.lock`), in `~/kks-work/build/`.
+  - A VM runs in libvirt's own cgroup (`qemu:///system`), outside memjob: `tools/e2e_devices.py` holds its memory with
+    an ordinary placeholder memjob (never `--long`, as go-wide says for anything that grows) for as long as the VM
+    runs, and turns the VM off if the placeholder is stopped; the watcher can't see the VM itself. Once the guest has
+    written its memory it also counts in the free memory, so a VM is counted up to twice: safe, but fewer other jobs
+    fit beside it.
+  - Stop a run with Ctrl+C or SIGTERM (it then shuts its device down, also while it still waits for memory), never
+    SIGKILL: that leaves the emulator or VM running. Run it from an agent session (go-wide's watcher may stop a
+    memjob that belongs to no session).
   - Never `MemoryHigh` on anything: throttling counts as pressure on the whole session, and systemd-oomd then kills
     the desktop. `MemoryMax` only.
   - Parallel agents need a `TMPDIR` each: the `nim test` tasks build into fixed folders under it.
