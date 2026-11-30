@@ -2195,6 +2195,76 @@ class Phone(unittest.TestCase):
         self.assertEqual(sorted(('waiting' if x in ('pending', 'conflict') else x) for x in (st[ids[0]], st[ids[1]])), ['rejected', 'waiting'])
         ui.find('Select all (1)', exact=True, timeout=20)
 
+    def test_approve_off_main(self):
+        """the user, 2026-11-29: "the android app hangs and freezes for seconds whenever I approve a change". An approval,
+        Approve selected and the lists' reload after them wait for the core off the main thread: a debug build logs
+        every wait on the main thread as KKSMainCall (core/Core.kt), and none is for the approve itself or the reads
+        after it (the badge read the whole /api/state there, 1 MB at 5,000 entries)"""
+        if not ui.debuggable(PKG):
+            self.skipTest('KKSMainCall is logged by debug builds only')
+        omar = self.member('omar', 'Omar Fullname', 'omar password 1')
+        ids = []
+        for f in ('near', 'area', 'loc'):
+            r = omar.req('POST', '/api/submit', {'kind': 'equipment', 'payload': {'kks': '11LAB70AA500', 'changes': {f: 'by omar ' + f}, 'base': {}}})
+            self.assertEqual(r.get('status'), 'pending', r)
+            ids.append(r['id'])
+        self.join()
+
+        def main_calls():
+            out = subprocess.run(ui.ADB + ['logcat', '-d', '-s', 'KKSMainCall:W'], capture_output=True, text=True).stdout
+            return [ln.split('KKSMainCall:', 1)[1].strip() for ln in out.splitlines() if 'KKSMainCall:' in ln]
+        ui.adb('logcat', '-c')
+        ui.tap('Manage', exact=True)
+        ui.tap('Approvals', exact=True)
+        ui.find('Select all (3)', exact=True, timeout=20)
+        # the log works: opening a page reads it at once on the main thread (its first read), logged since the clear
+        self.assertTrue([c for c in main_calls() if c.startswith('/api/submissions')],
+                        'no KKSMainCall for opening Approvals: the debug build does not log the main thread\'s waits')
+        evidence('approvals-three-waiting')
+        # (no request to the plant API at all may wait on the main thread: the page's reads after a change and the
+        # decisions themselves; the drawing's own /native reads are cheap and are #539's)
+        slow = ('/api/', '/native/config')
+
+        def check_none(what):
+            calls = main_calls()
+            bad = [c for c in calls if c.split(' ')[0].startswith(slow)]
+            self.assertEqual(bad, [], what + ' waited for the core on the main thread (all of its waits there: %r)' % calls)
+        ui.adb('logcat', '-c')
+        ui.tap('Approve', exact=True)
+        self.wait_server(lambda: [x for x in omar.req('GET', '/api/submissions?status=all')['submissions'] if x['status'] == 'approved'],
+                         'the approval never reached the server')
+        # (Select all leaves out a card on its way at once: wait for the card itself to leave the list, its line
+        # "Approving…" then "Approved" (and the snackbar's) gone, so the reload after the approval is in the log)
+        self.wait_server(lambda: not (ui.present('Approving…', exact=True) or ui.present('Approved', exact=True)),
+                         'the approved card never left the list', tries=60)
+        ui.find('Select all (2)', exact=True, timeout=20)
+        check_none('Approve and the reload after it')
+        evidence('approvals-one-approved')
+        ui.adb('logcat', '-c')
+        ui.tap('Select all (2)', exact=True)
+        ui.find('2 selected', exact=True)
+        ui.tap('Approve selected (2)', exact=True)
+        ui.find('Nothing waits for approval.', exact=True, timeout=30)
+        self.wait_server(lambda: all(x['status'] == 'approved' for x in omar.req('GET', '/api/submissions?status=all')['submissions']),
+                         'Approve selected never reached the server')
+        check_none('Approve selected and the reload after it')
+        # Devices' invite: making it and ending it (Close) wait for the core off the main thread too (an accept
+        # certifies the device: a log write). Devices' own first read is at once, on the main thread (#539): the log
+        # is cleared after it
+        ui.sh('input', 'keyevent', '4')
+        ui.tap('Devices', exact=True)
+        ui.scroll_to('Show an invite', exact=True)
+        time.sleep(1)
+        ui.adb('logcat', '-c')
+        ui.tap('Show an invite', exact=True)
+        ui.find('Waiting for a device…', exact=True, timeout=20)
+        check_none('Making an invite')
+        ui.adb('logcat', '-c')
+        ui.tap('Close', exact=True)
+        ui.find('Show an invite', exact=True, timeout=10)
+        time.sleep(1)       # (the cancel is sent as the dialog closes; an invite lives on this phone, not the server)
+        check_none('Closing an invite')
+
     def test_panel_keyboard(self):
         """the UI/UX audit of #363 (R3): with the keyboard up in the tag panel's form, upright and on its side, the
         heading (the code, Copy, Close) stays whole between the status bar and the keyboard, and so does the field
@@ -2994,7 +3064,7 @@ class Phone(unittest.TestCase):
 # 2026-11-18: part 3 ended at 7.90 GiB on one run (6.82 on another: the emulator's memory after booting differs by
 # ~0.8 GiB) while part 2 ended at 5.79, so test_description_and_credit and test_app_links went to part 2.
 PARTS = (('member_pages', 'coverage', 'multi_across', 'multi', 'floor_kept_when_queued_goes', 'course_pairing', 'copy_close_batch',
-          'panel_keyboard', 'photo_size'),
+          'panel_keyboard', 'photo_size', 'approve_off_main'),
          ('systems', 'diagnostics', 'dark', 'photo_queue', 'photos', 'courses', 'about', 'description_and_credit', 'app_links'),
          ('hide_removed', 'position_required', 'approvals_grouped', 'floor_first', 'links_and_valve',
           'flow', 'course_figures', 'photo_marks'),

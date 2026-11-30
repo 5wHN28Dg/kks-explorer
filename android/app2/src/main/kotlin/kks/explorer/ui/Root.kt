@@ -194,8 +194,9 @@ fun MainScreen() {
     remember(ui) { ui.darkMode = storedDarkMode(ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)) }
     val snack = remember { SnackbarHostState() }
     val rev = Changes.rev
-    val admin = remember(rev) { Sync.config().optBoolean("admin") }
-    val queue = remember(rev) { if (admin) call("GET", "/api/state").json.optInt("queue") else 0 }
+    // the approvals waiting, for the Manage tab's badge: a count (/api/queue), not the whole state, read off the main
+    // thread after a change (both froze the app for seconds after every approval)
+    val queue = coreRead(Unit, rev) { if (Sync.config().optBoolean("admin")) call("GET", "/api/queue").json.optInt("queue") else 0 }
     BackHandler(enabled = ui.tab != "drawings") { ui.tab = "drawings" }
     ui.leaving?.let { then ->
         Confirm("Discard your edits?", if (PanelDrafts.dirty.filterValues { it }.keys.all { it in PANEL_DRAFTS }) "What you typed in the panel has not been saved." else "What you typed has not been saved.",

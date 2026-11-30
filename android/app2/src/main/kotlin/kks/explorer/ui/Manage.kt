@@ -57,7 +57,8 @@ fun Manage(snack: SnackbarHostState, ui: Ui? = null) {
     // About's part or licence page, when one is open (a new one each time About opens): it has its own back button
     val aboutPage = remember(page) { mutableStateOf<Pair<String, String>?>(null) }
     val rev = Changes.rev
-    val cfg = remember(rev) { Sync.config() }
+    // (every list here is read again off the main thread after a change: coreRead)
+    val cfg = coreRead(Unit, rev) { Sync.config() }
     val admin = cfg.optBoolean("admin")
     val say: (String) -> Unit = { m -> Changes.rev++; kotlinx.coroutines.MainScope().launch { snack.showSnackbar(m) } }
     Column(Modifier.fillMaxSize()) {
@@ -79,7 +80,7 @@ fun Manage(snack: SnackbarHostState, ui: Ui? = null) {
                         add(Triple("about", "About Walkdown", "Version, licences, credits"))
                     }
                     // the number on the Manage tab is the approvals waiting: shown here too, so it's clear what it counts
-                    val queue = remember(rev) { if (admin) call("GET", "/api/state").json.optInt("queue") else 0 }
+                    val queue = coreRead(Unit, rev, admin) { if (admin) call("GET", "/api/queue").json.optInt("queue") else 0 }
                     for ((id, title, sub) in pages) ListItem(headlineContent = { Text(title) }, supportingContent = { Text(sub) },
                         trailingContent = if (id == "approvals" && queue > 0) ({ Badge { Text("$queue", style = MaterialTheme.typography.labelLarge) } }) else null,
                         modifier = Modifier.fillMaxWidth().clickable { page = id }
@@ -102,9 +103,52 @@ fun Manage(snack: SnackbarHostState, ui: Ui? = null) {
     }
 }
 
-private fun act(id: Long, action: String, body: JSONObject, done: String, say: (String) -> Unit) {
-    val r = call("POST", "/api/submissions/$id/$action", body)
-    say(r.error ?: done)
+/** where the decisions and the other changes of these pages are sent from: off the main thread (the core replays its
+ *  log after each change, and waiting for it froze the app for seconds on every approval), in a scope of its own, so
+ *  leaving the page neither stops one half-way nor loses what it says at the end */
+private val sending = kotlinx.coroutines.MainScope()
+
+/** a decision on a proposal on its way, by the proposal's id: what is being done ("Approving…"), shown on its card
+ *  (and read out) with the card's buttons off until the answer; once it is done, what was done ("Approved") until the
+ *  list no longer shows the proposal waiting (Approvals drops those) */
+private object Deciding {
+    class Step(val text: String, val finished: Boolean)
+    val steps = mutableStateMapOf<Long, Step>()
+}
+
+/** a proposal's approve, reject, pick, withdraw or vote: `doing` while it goes, then `done` (or the error) in the
+ *  snackbar; `stay`: the card keeps saying `done` until the list drops it (a decided proposal leaves Approvals) */
+private fun act(id: Long, action: String, body: JSONObject, doing: String, done: String, say: (String) -> Unit, stay: Boolean = false) {
+    if (id in Deciding.steps) return                     // (a second tap while the first one goes)
+    Deciding.steps[id] = Deciding.Step(doing, false)
+    Picked.ids.remove(id)                                // (Approve selected leaves it to this one)
+    sending.launch {
+        val r = try { withContext(Dispatchers.IO) { call("POST", "/api/submissions/$id/$action", body) } }
+                catch (t: Throwable) { Deciding.steps.remove(id); throw t }
+        if (r.error == null && stay) Deciding.steps[id] = Deciding.Step(done, true) else Deciding.steps.remove(id)
+        say(r.error ?: done)
+    }
+}
+
+/** a change from History, People or Devices on its way: what it does, shown (and read out) on its page, whose
+ *  buttons wait for the answer; `then` gets the answer on the main thread */
+private object Working { val what = mutableStateOf("") }
+
+private fun work(doing: String, send: () -> Result, then: (Result) -> Unit) {
+    if (Working.what.value.isNotEmpty()) return
+    Working.what.value = doing
+    sending.launch {
+        val r = try { withContext(Dispatchers.IO) { send() } } finally { Working.what.value = "" }
+        then(r)
+    }
+}
+
+/** the line saying what is on its way (Working), read out when it appears */
+@Composable
+private fun WorkingLine() {
+    val w = Working.what.value
+    Text(w, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
 }
 
 /** R10, cleaned up (the user, 2026-10-08): one card per code (or per tag without one), the proposals inside by kind
@@ -113,7 +157,7 @@ private fun act(id: Long, action: String, body: JSONObject, done: String, say: (
  *  its tag on the drawing */
 @Composable
 private fun Approvals(rev: Int, admin: Boolean, say: (String) -> Unit, open: (String) -> Unit) {
-    val r = remember(rev) { call("GET", "/api/submissions", query = mapOf("status" to "open", "group" to "code", "limit" to "500")) }
+    val r = coreRead(Unit, rev) { call("GET", "/api/submissions", query = mapOf("status" to "open", "group" to "code", "limit" to "500")) }
     if (!r.ok) { Dim(r.error!!); return }
     val groups = r.json.optJSONArray("groups").objects()
     // several at once (the user, 2026-11-15: "accept/deny multiple requests at once"): ticked ones, kept over the list's
@@ -122,7 +166,11 @@ private fun Approvals(rev: Int, admin: Boolean, say: (String) -> Unit, open: (St
     val picked = Picked.ids
     // photos of one kind that compete for their code: chosen with "Use this one", never approved by the batch
     val competing = remember(r) { groups.flatMap { g -> g.optJSONArray("kinds").objects().filter { it.optBoolean("pick") }.flatMap { k -> k.optJSONArray("items").objects().map { it.optLong("id") } } }.toSet() }
-    LaunchedEffect(subs) { val open = subs.map { it.optLong("id") }.toSet(); picked.retainAll(open) }
+    LaunchedEffect(subs) {
+        val open = subs.map { it.optLong("id") }.toSet(); picked.retainAll(open)
+        // a decided one that the list no longer shows: its "Approved" has done its job
+        Deciding.steps.keys.filter { it !in open && Deciding.steps[it]?.finished == true }.forEach { Deciding.steps.remove(it) }
+    }
     if (groups.isEmpty()) { Dim("Nothing waits for approval."); return }
     Column {
     // the bar above the list, in view; with little height (landscape, large text) it is the list's first item, so the
@@ -173,9 +221,12 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
     var busy by Picked.busy
     var askReject by remember { mutableStateOf(false) }
     val n = picked.size
-    val all = subs.isNotEmpty() && subs.all { it.optLong("id") in picked }
+    // (a card whose own decision is on its way or done can't be ticked: Select all and its count leave it out)
+    val free = subs.filter { it.optLong("id") !in Deciding.steps }
+    val all = free.isNotEmpty() && free.all { it.optLong("id") in picked }
     fun run(action: String) {
-        val chosen = subs.filter { it.optLong("id") in picked }
+        // (a card whose own decision is on its way or done is not sent again)
+        val chosen = subs.filter { it.optLong("id") in picked && it.optLong("id") !in Deciding.steps }
         if (chosen.isEmpty()) { say("Nothing selected"); return }
         if (busy.isNotEmpty()) return            // (a second tap before the first run started)
         busy = (if (action == "approve") "Approving" else "Rejecting") + "…"
@@ -186,7 +237,7 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
                 if (action == "approve" && sub.str("status") == "conflict") { held.add(id); continue }
                 if (action == "approve" && id in competing) { rivals.add(id); continue }
                 busy = (if (action == "approve") "Approving " else "Rejecting ") + "${i + 1} of ${chosen.size}…"
-                val res = call("POST", "/api/submissions/$id/$action", JSONObject())
+                val res = withContext(Dispatchers.IO) { call("POST", "/api/submissions/$id/$action", JSONObject()) }
                 if (res.error == null) { done++; picked.remove(id) } else failed.add("#$id: ${res.error}")
                 kotlinx.coroutines.yield()
             }
@@ -205,12 +256,12 @@ private fun PickBar(subs: List<JSONObject>, picked: MutableList<Long>, competing
             // (tri-state: TalkBack says "partly checked" when some are ticked, as the box shows)
             val state = if (all) androidx.compose.ui.state.ToggleableState.On else if (n > 0) androidx.compose.ui.state.ToggleableState.Indeterminate
                 else androidx.compose.ui.state.ToggleableState.Off
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).triStateToggleable(state = state, role = androidx.compose.ui.semantics.Role.Checkbox, enabled = busy.isEmpty()) {
-                    val on = !all; picked.clear(); if (on) picked.addAll(subs.map { it.optLong("id") }) },
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).triStateToggleable(state = state, role = androidx.compose.ui.semantics.Role.Checkbox, enabled = busy.isEmpty() && (free.isNotEmpty() || n > 0)) {
+                    val on = !all; picked.clear(); if (on) picked.addAll(free.map { it.optLong("id") }) },
                 verticalAlignment = Alignment.CenterVertically) {
                 TriStateCheckbox(state = if (all) androidx.compose.ui.state.ToggleableState.On else if (n > 0) androidx.compose.ui.state.ToggleableState.Indeterminate
                     else androidx.compose.ui.state.ToggleableState.Off, onClick = null)
-                Text("Select all (${subs.size})", Modifier.padding(start = 8.dp).weight(1f))
+                Text("Select all (${free.size})", Modifier.padding(start = 8.dp).weight(1f))
                 Text(busy.ifEmpty { if (n > 0) "$n selected" else "None selected" }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
             }
@@ -239,7 +290,8 @@ private fun ApprovalItem(sub: JSONObject, admin: Boolean, pick: Boolean, say: (S
     val id = sub.optLong("id")
     val conflict = sub.str("status") == "conflict"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (admin) Row(Modifier.heightIn(min = 48.dp).toggleable(value = id in picked, role = androidx.compose.ui.semantics.Role.Checkbox) { on ->
+        if (admin) Row(Modifier.heightIn(min = 48.dp).toggleable(value = id in picked, role = androidx.compose.ui.semantics.Role.Checkbox,
+                enabled = id !in Deciding.steps) { on ->
                 if (on) picked.add(id) else picked.remove(id) }
             .semantics { contentDescription = "Select #$id, " + proposalTitle(sub) }.padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -255,22 +307,30 @@ private fun ApprovalItem(sub: JSONObject, admin: Boolean, pick: Boolean, say: (S
         if (sub.str("kind") == "photo") PhotoOf(sub.optJSONObject("payload")?.str("file").orEmpty(), height = 160)
         // #365: Reject and Use this one (which rejects the rivals) are final: asked first, naming what and how many
         var asking by remember(id) { mutableStateOf("") }
+        // a decision on its way (or done, until the list drops the card): said here, the buttons off meanwhile; and
+        // off while Approve selected or Reject selected runs
+        val step = Deciding.steps[id]
+        val free = step == null && Picked.busy.value.isEmpty()
         if (admin) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (pick) {
-                Button(onClick = { asking = "pick" }) { Text("Use this one") }
-                OutlinedButton(onClick = { act(id, "approve", JSONObject(), "Added", say) }) { Text("Add") }
-            } else Button(onClick = { act(id, "approve", JSONObject().put("force", conflict), "Approved", say) }) { Text(if (conflict) "Approve anyway" else "Approve") }
-            OutlinedButton(onClick = { asking = "reject" }) { Text("Reject") }
+                Button(onClick = { asking = "pick" }, enabled = free) { Text("Use this one") }
+                OutlinedButton(onClick = { act(id, "approve", JSONObject(), "Adding…", "Added", say, stay = true) }, enabled = free) { Text("Add") }
+            } else Button(onClick = { act(id, "approve", JSONObject().put("force", conflict), "Approving…", "Approved", say, stay = true) }, enabled = free) {
+                Text(if (conflict) "Approve anyway" else "Approve") }
+            OutlinedButton(onClick = { asking = "reject" }, enabled = free) { Text("Reject") }
         }
+        // (below the buttons, so the button just tapped stays where it was)
+        if (step != null) Text(step.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         val kind = kindLabel.lowercase()
         if (asking == "pick") Confirm("Reject the other " + (if (others == 1) "photo?" else "$others photos?"),
             "Using #$id for $code rejects the other " + (if (others == 1) kind else "$others ${kind}s") +
                 " proposed for it. The submitters see that " + (if (others == 1) "it was" else "they were") + " rejected; this can't be undone.",
             "Use this one and reject " + (if (others == 1) "the other" else "the other $others"),
-            { act(id, "pick", JSONObject(), "Photo chosen, the others of this kind rejected", say) }, { asking = "" })
+            { act(id, "pick", JSONObject(), "Choosing this photo…", "Photo chosen, the others of this kind rejected", say, stay = true) }, { asking = "" })
         if (asking == "reject") Confirm("Reject " + proposalTitle(sub) + "?",
             "The proposal" + sub.str("by_name").ifEmpty { sub.str("by") }.let { if (it.isEmpty()) "" else " by \u2068$it\u2069" } + " is discarded; the submitter sees that it was rejected. This can't be undone.",
-            "Reject", { act(id, "reject", JSONObject(), "Rejected", say) }, { asking = "" })
+            "Reject", { act(id, "reject", JSONObject(), "Rejecting…", "Rejected", say, stay = true) }, { asking = "" })
     }
 }
 
@@ -282,17 +342,17 @@ private fun ApprovalItem(sub: JSONObject, admin: Boolean, pick: Boolean, say: (S
 private fun MyProposals(rev: Int, say: (String) -> Unit, open: (String) -> Unit) {
     var status by remember { mutableStateOf("all") }
     var kind by remember { mutableStateOf("") }
-    val r = remember(rev, status, kind) {
+    val r = coreRead(status to kind, rev) {
         call("GET", "/api/submissions", query = buildMap {
             put("status", status); put("mine", "1"); put("limit", "300"); if (kind.isNotEmpty()) put("kind", kind)
         })
     }
-    val votes = remember(rev) { call("GET", "/api/submissions", query = mapOf("status" to "open", "kind" to "photo", "limit" to "200")) }
+    val votes = coreRead(Unit, rev) { call("GET", "/api/submissions", query = mapOf("status" to "open", "kind" to "photo", "limit" to "200")) }
     val mine = r.json.optJSONArray("submissions").objects()
     val groups = mine.groupBy { it.str("code").ifEmpty { it.str("tag").let { t -> if (t.isNotEmpty()) "tag:$t" else "" } } }
     val photos = votes.json.optJSONArray("submissions").objects().filter { !it.optBoolean("mine") }
     var withdraw by remember { mutableStateOf<Long?>(null) }
-    withdraw?.let { id -> Confirm("Withdraw this proposal?", "", "Withdraw", { act(id, "withdraw", JSONObject(), "Withdrawn", say) }, { withdraw = null }) }
+    withdraw?.let { id -> Confirm("Withdraw this proposal?", "", "Withdraw", { act(id, "withdraw", JSONObject(), "Withdrawing…", "Withdrawn", say) }, { withdraw = null }) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -323,7 +383,10 @@ private fun MyProposals(rev: Int, say: (String) -> Unit, open: (String) -> Unit)
                         Dim(statusText(sub.str("status")) + " · " + whenText(sub.optLong("created")) + sub.str("note").let { if (it.isNotEmpty()) " · $it" else "" })
                         ProposalBody(sub)
                         if (sub.str("kind") == "photo") PhotoOf(sub.optJSONObject("payload")?.str("file").orEmpty())
-                        if (sub.str("status") in setOf("pending", "conflict")) OutlinedButton(onClick = { withdraw = sub.optLong("id") }) { Text("Withdraw") }
+                        Deciding.steps[sub.optLong("id")]?.takeIf { !it.finished }?.let { st -> Text(st.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
+                        if (sub.str("status") in setOf("pending", "conflict")) OutlinedButton(onClick = { withdraw = sub.optLong("id") },
+                            enabled = sub.optLong("id") !in Deciding.steps) { Text("Withdraw") }
                     }
                 }
             }
@@ -331,8 +394,10 @@ private fun MyProposals(rev: Int, say: (String) -> Unit, open: (String) -> Unit)
         if (photos.isNotEmpty()) item { Section("Photos waiting for approval", "Vote for the ones you find useful; an admin decides.") {} }
         items(photos) { sub ->
             ListItem(headlineContent = { Text(sub.str("code").ifEmpty { sub.str("target") } + " · by " + sub.str("by_name")) },
-                supportingContent = { Text("${sub.optInt("votes")} votes" + if (sub.optBoolean("voted")) " (yours)" else "") },
-                trailingContent = { TextButton(onClick = { act(sub.optLong("id"), "vote", JSONObject(), "Vote changed", say) }) { Text(if (sub.optBoolean("voted")) "Unvote" else "Vote") } })
+                supportingContent = { Text("${sub.optInt("votes")} votes" + (if (sub.optBoolean("voted")) " (yours)" else "") +
+                    (Deciding.steps[sub.optLong("id")]?.takeIf { !it.finished }?.let { " · " + it.text } ?: "")) },
+                trailingContent = { TextButton(onClick = { act(sub.optLong("id"), "vote", JSONObject(), "Voting…", "Vote changed", say) },
+                    enabled = sub.optLong("id") !in Deciding.steps) { Text(if (sub.optBoolean("voted")) "Unvote" else "Vote") } })
         }
     }
 }
@@ -362,19 +427,22 @@ internal fun historyUndoable(x: JSONObject): Boolean =
 
 @Composable
 private fun History(rev: Int, say: (String) -> Unit) {
-    val r = remember(rev) { call("GET", "/api/revisions", query = mapOf("limit" to "200")) }
+    val r = coreRead(Unit, rev) { call("GET", "/api/revisions", query = mapOf("limit" to "200")) }
     if (!r.ok) { Dim(r.error!!); return }
     val revs = r.json.optJSONArray("revisions").objects()
     var ask by remember { mutableStateOf<Pair<String, Any>?>(null) }
     ask?.let { (what, hid) ->
         if (what == "revert") Confirm("Revert this change?", "This writes a new change that undoes it; History keeps both.", "Revert", {
-            val res = call("POST", "/api/revisions/$hid/revert", JSONObject()); say(res.error ?: "Reverted")
+            work("Reverting…", { call("POST", "/api/revisions/$hid/revert", JSONObject()) }) { res -> say(res.error ?: "Reverted") }
         }, { ask = null })
         else Confirm("Restore to just after this change?", "Every later change is undone by new changes.", "Restore", {
-            val res = call("POST", "/api/restore", JSONObject().put("hid", hid)); say(res.error ?: "Restored")
+            work("Restoring…", { call("POST", "/api/restore", JSONObject().put("hid", hid)) }) { res -> say(res.error ?: "Restored") }
         }, { ask = null })
     }
-    LazyColumn {
+    // (the line saying what is on its way stays above the list: Revert and Restore further down are off meanwhile)
+    Column {
+    WorkingLine()
+    LazyColumn(Modifier.weight(1f)) {
         item { Dim("Newest first. Revert undoes one change; Restore goes back to the state just after a change.") }
         if (revs.isEmpty()) item { Dim("No changes yet.") }
         items(revs) { x ->
@@ -383,43 +451,47 @@ private fun History(rev: Int, say: (String) -> Unit) {
                 supportingContent = { Text(historyBy(x)) },
                 trailingContent = {
                     if (historyUndoable(x)) Row {
-                        TextButton(onClick = { ask = "revert" to hid }) { Text("Revert") }
-                        TextButton(onClick = { ask = "restore" to hid }) { Text("Restore") }
+                        val free = Working.what.value.isEmpty()
+                        TextButton(onClick = { ask = "revert" to hid }, enabled = free) { Text("Revert") }
+                        TextButton(onClick = { ask = "restore" to hid }, enabled = free) { Text("Restore") }
                     }
                 })
         }
+    }
     }
 }
 
 /** hide removed devices and people from the lists (the user, 2026-10-08: "Remove deleted users and devices"): a local
  *  setting of this device (POST /api/hidden); the log and History keep them */
-private fun hide(ids: List<String>, on: Boolean, say: (String) -> Unit) {
-    val r = call("POST", "/api/hidden", JSONObject().put("ids", JSONArray(ids)).put("hide", on))
-    say(r.error ?: if (on) "Hidden" else "Shown again")
-}
+private fun hide(ids: List<String>, on: Boolean, say: (String) -> Unit) =
+    work(if (on) "Hiding…" else "Showing again…", { call("POST", "/api/hidden", JSONObject().put("ids", JSONArray(ids)).put("hide", on)) }) { r ->
+        say(r.error ?: if (on) "Hidden" else "Shown again") }
 
-private fun clearRemoved(say: (String) -> Unit) {
-    val r = call("POST", "/api/hidden", JSONObject().put("clear_removed", true))
-    say(r.error ?: r.json.optInt("changed").let { n -> if (n == 0) "Nothing removed to clear" else "Cleared $n removed" })
-}
+private fun clearRemoved(say: (String) -> Unit) =
+    work("Clearing removed…", { call("POST", "/api/hidden", JSONObject().put("clear_removed", true)) }) { r ->
+        say(r.error ?: r.json.optInt("changed").let { n -> if (n == 0) "Nothing removed to clear" else "Cleared $n removed" }) }
 
 @Composable
 private fun People(rev: Int, say: (String) -> Unit) {
     var showHidden by remember { mutableStateOf(false) }
-    val r = remember(rev, showHidden) { call("GET", "/api/users", query = if (showHidden) mapOf("show_hidden" to "1") else emptyMap()) }
-    val nHidden = remember(rev) { call("GET", "/api/users", query = mapOf("show_hidden" to "1")).json.optJSONArray("users").objects().count { it.optBoolean("hidden") } }
+    val r = coreRead(showHidden, rev) { call("GET", "/api/users", query = if (showHidden) mapOf("show_hidden" to "1") else emptyMap()) }
+    val nHidden = coreRead(Unit, rev) { call("GET", "/api/users", query = mapOf("show_hidden" to "1")).json.optJSONArray("users").objects().count { it.optBoolean("hidden") } }
+    val free = Working.what.value.isEmpty()
     var un by rememberSaveable(PanelDrafts.reset) { mutableStateOf("") }
     var fn by rememberSaveable(PanelDrafts.reset) { mutableStateOf("") }
     var pos by rememberSaveable(PanelDrafts.reset) { mutableStateOf("") }
     if (un.isNotBlank() || fn.isNotBlank() || pos.isNotBlank()) HoldLinks()       // (a person being added)
     DraftFlag("people", un.isNotBlank() || fn.isNotBlank() || pos.isNotBlank())
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    // (the line saying what is on its way stays above the page, which scrolls)
+    Column {
+    WorkingLine()
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         if (!r.ok) Dim(r.error!!)
         Section("People", "Everyone who has an identity in this plant. Devices are added under Devices.") {
             val users = r.json.optJSONArray("users").objects()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (users.any { it.has("active") && !it.optBoolean("active") && it.optInt("devices") > 0 && !it.optBoolean("hidden") })
-                    OutlinedButton(onClick = { clearRemoved(say) }) { Text("Clear removed") }
+                    OutlinedButton(onClick = { clearRemoved(say) }, enabled = free) { Text("Clear removed") }
                 if (nHidden > 0 || showHidden) TextButton(onClick = { showHidden = !showHidden }) { Text(if (showHidden) "Hide hidden" else "Show hidden ($nHidden)") }
             }
             for (u in users) {
@@ -430,22 +502,27 @@ private fun People(rev: Int, say: (String) -> Unit) {
                         (if (removed) " · removed" else "") + (if (waiting) " · no device yet" else "") + (if (u.optBoolean("hidden")) " · hidden" else "")) },
                     trailingContent = {
                         val pid = u.str("person")
-                        if ((removed || u.optBoolean("hidden")) && pid.isNotEmpty()) TextButton(onClick = { hide(listOf(pid), !u.optBoolean("hidden"), say) }) {
+                        if ((removed || u.optBoolean("hidden")) && pid.isNotEmpty()) TextButton(onClick = { hide(listOf(pid), !u.optBoolean("hidden"), say) }, enabled = free) {
                             Text(if (u.optBoolean("hidden")) "Show" else "Hide")
                         }
                     })
             }
         }
         Section("Add a person", "For someone whose device will join later (by QR code, request file or nearby admin).") {
-            OutlinedTextField(un, { un = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(fn, { fn = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(pos, { pos = it }, label = { Text("Position (job title)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(un, { un = it }, label = { Text("Username") }, singleLine = true, enabled = free, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(fn, { fn = it }, label = { Text("Full name") }, singleLine = true, enabled = free, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(pos, { pos = it }, label = { Text("Position (job title)") }, singleLine = true, enabled = free, modifier = Modifier.fillMaxWidth())
             Button(onClick = {
                 if (pos.isBlank()) { say("Enter the position (job title): every new member needs one."); return@Button }
-                val res = call("POST", "/api/users", JSONObject().put("username", un.trim().lowercase()).put("full_name", fn.trim()).put("position", pos.trim()).put("role", "user"))
-                if (res.ok) { say("Added ${un.trim()}"); un = ""; fn = ""; pos = "" } else say(res.error!!)
-            }) { Text("Add") }
+                val name = un.trim()
+                val body = JSONObject().put("username", name.lowercase()).put("full_name", fn.trim()).put("position", pos.trim()).put("role", "user")
+                work("Adding \u2068$name\u2069…", { call("POST", "/api/users", body) }) { res ->
+                    if (res.ok) { say("Added \u2068$name\u2069"); un = ""; fn = ""; pos = "" } else say(res.error!!) }
+            }, enabled = free) { Text("Add") }
+            // (also here, beside the button: the line above the page can be out of view after scrolling down to Add)
+            if (!free) Dim(Working.what.value)
         }
+    }
     }
 }
 
@@ -454,22 +531,23 @@ private fun Devices(rev: Int, admin: Boolean, say: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var showHidden by remember { mutableStateOf(false) }
-    val r = remember(rev, showHidden) { call("GET", "/api/devices", query = if (showHidden) mapOf("show_hidden" to "1") else emptyMap()) }
+    val r = coreRead(showHidden, rev) { call("GET", "/api/devices", query = if (showHidden) mapOf("show_hidden" to "1") else emptyMap()) }
     var poll by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(3000); poll++ } }      // join requests arrive without a log change
-    val reqs = remember(rev, poll) { if (admin) call("GET", "/api/join-requests").json.optJSONArray("requests").objects() else emptyList() }
+    val reqs = coreRead(Unit, rev, poll, admin) { if (admin) call("GET", "/api/join-requests").json.optJSONArray("requests").objects() else emptyList() }
     var remove by remember { mutableStateOf<JSONObject?>(null) }
     var invite by remember { mutableStateOf(false) }
     remove?.let { d -> Confirm("Remove this device?", "It stops receiving data, and wipes the plant from itself if it ever connects again.", "Remove device", {
-        val res = call("POST", "/api/devices/revoke", JSONObject().put("device", d.str("device"))); say(res.error ?: "Removed")
+        val dev = d.str("device")
+        work("Removing the device…", { call("POST", "/api/devices/revoke", JSONObject().put("device", dev)) }) { res -> say(res.error ?: "Removed") }
     }, { remove = null }) }
     if (invite) { InviteDialog(say) { invite = false } }
     val openReq = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val req = runCatching { JSONObject(ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }.toString(Charsets.UTF_8)) }.getOrNull()
         if (req == null) { say("That is not a join request"); return@rememberLauncherForActivityResult }
-        val res = call("POST", "/api/devices/import-request", JSONObject().put("request", req).put("existing_ok", true))
-        say(res.error ?: "The device is certified; it joins with its next sync (or send it a bundle).")
+        work("Adding the device…", { call("POST", "/api/devices/import-request", JSONObject().put("request", req).put("existing_ok", true)) }) { res ->
+            say(res.error ?: "The device is certified; it joins with its next sync (or send it a bundle).") }
     }
     val saveBundle = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -482,18 +560,23 @@ private fun Devices(rev: Int, admin: Boolean, say: (String) -> Unit) {
             say(msg)
         }
     }
+    // (every change here is sent off the main thread: the core replays its log after one; its buttons wait meanwhile)
+    val free = Working.what.value.isEmpty()
     @Composable fun rows(list: List<JSONObject>) = list.forEach { x ->
         val dev = x.str("device")
         ListItem(headlineContent = { Text(x.str("label").ifEmpty { "device" } + " · " + x.str("username") + if (x.optBoolean("this_computer")) " (this phone)" else "") },
             supportingContent = { Text(dev.take(16) + "…" + (if (x.optBoolean("revoked")) " · removed" else "") + if (x.optBoolean("hidden")) " · hidden" else "") },
             trailingContent = {
-                if (!x.optBoolean("revoked") && !x.optBoolean("this_computer")) TextButton(onClick = { remove = x }) { Text("Remove") }
-                else if (admin && x.optBoolean("revoked")) TextButton(onClick = { hide(listOf(dev), !x.optBoolean("hidden"), say) }) {
+                if (!x.optBoolean("revoked") && !x.optBoolean("this_computer")) TextButton(onClick = { remove = x }, enabled = free) { Text("Remove") }
+                else if (admin && x.optBoolean("revoked")) TextButton(onClick = { hide(listOf(dev), !x.optBoolean("hidden"), say) }, enabled = free) {
                     Text(if (x.optBoolean("hidden")) "Show" else "Hide")
                 }
             })
     }
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    // (the line saying what is on its way stays above the page, which scrolls)
+    Column {
+    WorkingLine()
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         if (!r.ok) Dim(r.error!!)
         Section("Your devices") { rows(r.json.optJSONArray("mine").objects()) }
         if (admin) {
@@ -501,7 +584,7 @@ private fun Devices(rev: Int, admin: Boolean, say: (String) -> Unit) {
                 val all = r.json.optJSONArray("all").objects()
                 val nHidden = r.json.optInt("hidden")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (all.any { it.optBoolean("revoked") && !it.optBoolean("hidden") }) OutlinedButton(onClick = { clearRemoved(say) }) { Text("Clear removed") }
+                    if (all.any { it.optBoolean("revoked") && !it.optBoolean("hidden") }) OutlinedButton(onClick = { clearRemoved(say) }, enabled = free) { Text("Clear removed") }
                     if (nHidden > 0 || showHidden) TextButton(onClick = { showHidden = !showHidden }) { Text(if (showHidden) "Hide hidden" else "Show hidden ($nHidden)") }
                 }
                 rows(all)
@@ -518,12 +601,14 @@ private fun Devices(rev: Int, admin: Boolean, say: (String) -> Unit) {
                         } },
                         trailingContent = { Row {
                             val decide = { a: String ->
-                                val res = call("POST", "/api/join-requests/" + x.str("device"), JSONObject().put("action", a).put("existing_ok", true))
-                                say(res.error ?: if (a == "accept") "Accepted" else "Refused")
+                                val d = x.str("device")
+                                work(if (a == "accept") "Accepting…" else "Refusing…", {
+                                    call("POST", "/api/join-requests/$d", JSONObject().put("action", a).put("existing_ok", true)) }) { res ->
+                                    say(res.error ?: if (a == "accept") "Accepted" else "Refused") }
                             }
                             // (Refuse acts at once, as on the other clients: the device can ask again; #365 left it so)
-                            TextButton(onClick = { decide("accept") }) { Text("Accept") }
-                            TextButton(onClick = { decide("refuse") }) { Text("Refuse") }
+                            TextButton(onClick = { decide("accept") }, enabled = free) { Text("Accept") }
+                            TextButton(onClick = { decide("refuse") }, enabled = free) { Text("Refuse") }
                         } })
                 }
             }
@@ -532,11 +617,12 @@ private fun Devices(rev: Int, admin: Boolean, say: (String) -> Unit) {
             }
             Section("Add a device from a request file", "Someone made a join request (.kksjoin) on their device and sent it to you.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { openReq.launch(arrayOf("*/*")) }) { Text("Open a join request…") }
+                    OutlinedButton(onClick = { openReq.launch(arrayOf("*/*")) }, enabled = free) { Text("Open a join request…") }
                     OutlinedButton(onClick = { saveBundle.launch("plant.kksbundle") }) { Text("Save a bundle…") }
                 }
             }
         }
+    }
     }
 }
 
@@ -544,13 +630,25 @@ private fun Devices(rev: Int, admin: Boolean, say: (String) -> Unit) {
 @Composable
 private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
     val clip = LocalClipboardManager.current
-    val made = remember { call("POST", "/api/invites", JSONObject()) }
-    if (!made.ok) { LaunchedEffect(Unit) { say(made.error!!); onClose() }; return }
-    val code = made.json.str("code")
-    val token = made.json.optJSONObject("invite")?.str("token").orEmpty()
+    // (made, decided and ended off the main thread: an accept certifies the device, a write to the log like any
+    // approval's)
+    var made by remember { mutableStateOf<Result?>(null) }
+    LaunchedEffect(Unit) { made = withContext(Dispatchers.IO) { call("POST", "/api/invites", JSONObject()) } }
+    val m = made
+    if (m == null) {
+        AlertDialog(onDismissRequest = onClose, title = { Text("Add a device") }, text = { Text("Making an invite…",
+            Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) },
+            confirmButton = { TextButton(onClick = onClose) { Text("Close") } })
+        return
+    }
+    if (!m.ok) { LaunchedEffect(Unit) { say(m.error!!); onClose() }; return }
+    val code = m.json.str("code")
+    val token = m.json.optJSONObject("invite")?.str("token").orEmpty()
     val qr = remember(code) { Qr.bitmap(code, 6) }
     var state by remember { mutableStateOf<JSONObject?>(null) }
     var decided by remember { mutableStateOf("") }
+    var deciding by remember { mutableStateOf("") }
+    var ended by remember { mutableStateOf(false) }      // (accepted or refused: nothing to cancel)
     LaunchedEffect(token) {
         while (decided.isEmpty()) {
             val s = withContext(Dispatchers.IO) { call("GET", "/api/invites/$token") }
@@ -561,14 +659,24 @@ private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
         }
     }
     fun send(action: String) {
-        val res = call("POST", "/api/invites/$token", JSONObject().put("action", action).put("existing_ok", true))
-        decided = res.error ?: if (action == "accept") "Accepted: the device syncs now." else "Refused."
+        if (deciding.isNotEmpty() || decided.isNotEmpty()) return       // (a second tap while the first one goes)
+        deciding = if (action == "accept") "Accepting…" else "Refusing…"
+        sending.launch {
+            val res = try { withContext(Dispatchers.IO) { call("POST", "/api/invites/$token", JSONObject().put("action", action).put("existing_ok", true)) } }
+                      finally { deciding = "" }
+            if (res.error == null) ended = true
+            decided = res.error ?: if (action == "accept") "Accepted: the device syncs now." else "Refused."
+            say(decided)        // (also when the dialog was closed meanwhile: the answer is never lost)
+        }
+    }
+    // Back and Close end an invite still open (not while a decision is on its way, which ends it itself)
+    fun close() {
+        if (deciding.isEmpty() && !ended && state?.str("state") !in setOf("accepted", "refused"))
+            sending.launch(Dispatchers.IO) { call("POST", "/api/invites/$token", JSONObject().put("action", "cancel")) }
+        onClose()
     }
     // (a tap beside it does nothing: it ended the invite, maybe while the new phone was scanning it; Back and Close still do)
-    AlertDialog(onDismissRequest = {
-        if (state?.str("state") !in setOf("accepted", "refused")) call("POST", "/api/invites/$token", JSONObject().put("action", "cancel"))
-        onClose()
-    }, properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false), title = { Text("Add a device") }, text = {
+    AlertDialog(onDismissRequest = { close() }, properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false), title = { Text("Add a device") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (qr != null) Image(qr.asImageBitmap(), "QR code of the invite", Modifier.fillMaxWidth().aspectRatio(1f), filterQuality = FilterQuality.None)
             Dim("Scan this with the new phone, or copy the text to the new computer (Join with a code). Valid for 15 minutes, for one device.")
@@ -584,16 +692,18 @@ private fun InviteDialog(say: (String) -> Unit, onClose: () -> Unit) {
                         if (st.opt("existing") != null && st.opt("existing") != JSONObject.NULL) ". That username exists: it becomes their new device." else "")
                     if (st.optBoolean("needs_position")) Text("No position: a new member needs one. Refuse, and ask them to join again with their job title.",
                         color = MaterialTheme.colorScheme.error)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { send("accept") }) { Text("Accept") }
-                        OutlinedButton(onClick = { send("refuse") }) { Text("Refuse") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { send("accept") }, enabled = deciding.isEmpty()) { Text("Accept") }
+                        OutlinedButton(onClick = { send("refuse") }, enabled = deciding.isEmpty()) { Text("Refuse") }
                     }
+                    Text(deciding, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
                 }
                 st?.str("state") == "expired" -> Text("Expired. Close this and make a new one.")
                 else -> Text("Waiting for a device…")
             }
         }
-    }, confirmButton = { TextButton(onClick = onClose) { Text("Close") } })
+    }, confirmButton = { TextButton(onClick = { close() }) { Text("Close") } })
 }
 
 @Composable
@@ -698,7 +808,7 @@ private fun Account(rev: Int, say: (String) -> Unit) {
  *  leaves out IDs, usernames, roles); a row opens the counts per kind */
 @Composable
 private fun Leaderboard(rev: Int) {
-    val r = remember(rev) { call("GET", "/api/leaderboard") }
+    val r = coreRead(Unit, rev) { call("GET", "/api/leaderboard") }
     if (!r.ok) { Dim(r.error!!); return }
     val kinds = r.json.optJSONObject("kinds") ?: JSONObject()
     val people = r.json.optJSONArray("people").objects()
