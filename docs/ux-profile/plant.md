@@ -1,10 +1,10 @@
 # UX profile: Walkdown Plant
 
 Stage: **pre-release** (GitHub releases `plant-v…` reach testers, no one relies on it yet) · Owner budget: **30 minutes
-a month** (both: the user, 2026-11-19, in the session (the question tool), confirming #442's options; see "T0 and owner items") · Profile version 2 · Review:
-both passes on PR #444 (version 1) and on PR #451 (version 2: the owner's decisions), posted there as comments (1.7).
+a month** (both: the user, 2026-11-19, in the session (the question tool), confirming #442's options; see "T0 and owner items") · Profile version 3 · Review:
+both passes on PR #444 (version 1), on PR #451 (version 2: the owner's decisions) and on PR #522 (version 3: #442's items 3 and 6), posted there as comments (1.7).
 
-The rulebook is the user's `global/UI-UX-POLICY.md`, version 4.13 (where to read it: [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md) section 1); project rules and the
+The rulebook is the user's `global/UI-UX-POLICY.md`, version 4.14 (where to read it: [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md) section 1); project rules and the
 user's carried-over decisions are in [docs/UI-UX-POLICY.md](../UI-UX-POLICY.md). Section numbers are the rulebook's.
 Plant's plant is generic and invented. Lines marked *(assumption)* are checked first by the first round with users.
 
@@ -33,8 +33,8 @@ problem) applies, as to every product with users besides the owner.
 ## Experience intent and reference products
 
 - **A scenario:** calm, realistic, learnable; consequences feel like the real plant's, nothing is gamified.
-  Reference: a well-regarded plant or flight training simulator's normal mode *(assumption: none named yet; the owner
-  confirms)*.
+  Reference: Microsoft Flight Simulator, for Plant's feel as a whole (the owner's, #442 item 6: "Microsoft Flight Simulator", the
+  user, 2026-11-22, in the session (the question tool); confirmed 2026-11-29 with the whole owner-check list).
 - **Walking the plant:** natural and unhurried on every input. Reference: a well-regarded first-person exploration
   game's movement *(assumption)*.
 - **The Workshop:** hands-on, curious, clear. Reference: a good exploded-view viewer *(assumption)*.
@@ -112,8 +112,8 @@ Targets set 2026-11-19 *(assumptions until a round with users)*.
 | 9 | "What did I do wrong?" (debrief) | trainee | after each scenario | the steps beside the right ones (TRAIN2) | ≤ 2 actions from the end of a scenario |
 | 10 | "Carry on tomorrow" / "start again" (the saved run) | trainee | every session | the run continues, or a new one starts and the old one is kept | progress lost on a crash ≤ one scenario step or 5 minutes (GM5.2) |
 | 11 | "Make it fit me" (UI size, controls, pace, quality, motion) | anyone | once | the setting applied and kept | each setting ≤ 3 actions from the walk (Settings, the setting) |
-| 12 | "Report a problem" | anyone | rare | a prefilled public issue after seeing the redacted diagnostics, or a private report (FIELD1) | ≤ 4 actions. Built in #504 (Settings → About → Report a problem: save, share, copy, or a public issue; the owner's verdict of 2026-11-22 on #505), switched off until the owner's check |
-| 13 | "Update to the new release" (a new APK, MSIX or Flatpak over the old; there is no updater in the app) | anyone | per release | the new version runs with the saved run and settings kept | the same steps as installing, with the warnings explained (#439). **Fails today:** an update discards the saved run (#447) |
+| 12 | "Report a problem" | anyone | rare | a prefilled public issue after seeing the redacted diagnostics, or a private report (FIELD1) | ≤ 4 actions. Built in #504 (Settings → About → Report a problem: save, share, copy, or a public issue; the owner's verdict of 2026-11-22 on #505), on since the owner's OK of 2026-11-23 |
+| 13 | "Update to the new release" (a new APK, MSIX or Flatpak over the old; there is no updater in the app) | anyone | per release | the new version runs with the saved run and settings kept | the same steps as installing, with the warnings explained (#439). An update offers the saved run and makes it again in the new version (#447, on since the owner's OK of 2026-11-23) |
 
 ## Screen table
 
@@ -133,7 +133,8 @@ template is `W.panel(title, on_close)` in `ui/widgets.gd`: one row covers all pa
 | The hoist pendant, trends (on the screens) | 3, 4 | the pendant's buttons or the trend, Close | the pendant's move buttons (hold-to-move needs a toggle: A22) | tap, click, gamepad, keys | 1. the control; 2. its state |
 | A link from Walkdown or a chat opening Plant (`walkdown-plant://`, `ui/links_in.gd`) | 2, 7 | what the link will do, the confirm and Cancel (N5) | the confirmation | tap, click, keys | 1. what will happen; 2. confirm |
 | Start-up offer ("Continue the saved run?") | 10 | the question, Continue, New run | Continue | as panels | 1. the question; 2. Continue |
-| Below-minimum GPU message (desktops on the Compatibility renderer, before the plant loads; `app/min_gpu.gd`, decision 0076; off until the owner's check) | 1 | the title, Continue anyway, Quit, "Don't show this again"; the words scroll at large UI sizes | Continue anyway | click; keyboard Tab and Enter, Escape = Continue anyway; gamepad D-pad and A, B = Continue anyway; the words scroll by arrows, D-pad, Page Up and Down | 1. what the computer lacks and that it will be slow; 2. Continue anyway |
+| Below-minimum GPU message (desktops on the Compatibility renderer, before the plant loads; `app/min_gpu.gd`, decision 0076; on since the owner's OK of 2026-11-23 on #455) | 1 | the title, Continue anyway, Quit, "Don't show this again"; the words scroll at large UI sizes | Continue anyway | click; keyboard Tab and Enter, Escape = Continue anyway; gamepad D-pad and A, B = Continue anyway; the words scroll by arrows, D-pad, Page Up and Down | 1. what the computer lacks and that it will be slow; 2. Continue anyway |
+| Photosensitivity notice (once at the first start, before the plant loads; again from Settings' "About flashing light", and its words in About; `app/flash_notice.gd`, #443; on since the owner's check) | 1, 11 | the title, what flashes and its cap, "No lightning flashes" (a box on the notice), Continue (Close from Settings); the words scroll at large UI sizes | Continue | tap, click; keyboard Tab and Enter or Space, Escape = Continue; gamepad D-pad and A, B = Continue; the words scroll by arrows, D-pad, Page Up and Down | 1. that the lightning flashes and how often; 2. how to stop it (the box); 3. Continue |
 
 ## Budgets (with tolerance) and the benchmark walk
 
@@ -241,3 +242,12 @@ T0's checklist is the owner's (#442); places: GitHub releases (APK, MSIX, Flatpa
 (the user, 2026-11-19, in the session (the question tool); #442, PR #451): the stage (pre-release) and the owner budget (30 minutes a month), confirmed in one answer that covered both products' stages and budgets and Walkdown's Apple devices: "Yes but that doesn't mean the web app stops working on apple devices, we do what we can without apple devices on hand to test on". This
 records the profile's decisions only: the owner's check before release (8.5) stays a separate step. The other
 owner items for both products are listed in #442.
+
+Decided (the user, 2026-11-22, in the session (the question tool), posted on #442), and confirmed with everything on
+the owner-check list in `~/kks-work/INBOX.md` on 2026-11-29 at 10:35: "I apporve on everything in
+walkdown-owner-checks.md":
+
+- **Rounds with real users (8.6):** twice a year (pre-release), a trainee and an instructor doing the main
+  tasks without help, as #442 proposed (the owner's words: "Plant 2x/yr"); a player's outside verdict on the biggest change of each major release (8.5).
+- **Plant's reference product for its feel (1.3):** Microsoft Flight Simulator ("Experience intent" above).
+- **The T0 checklist** (item 5): drafted for the owner to read, [t0-checklist.md](t0-checklist.md) once it is merged (PR #525).
