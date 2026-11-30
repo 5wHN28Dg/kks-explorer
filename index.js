@@ -1289,7 +1289,7 @@ $('#sysDrawer').addEventListener('focusout',e=>{ if(sysStale&&!$('#sysDrawer').c
 
 // ---------- review queue ----------
 function pending(){ return TAGS.filter(t=>t.status==='review'&&!STATE.reviews[t.id]) }
-function refreshReviewCount(){ $('#revCount').textContent=pending().length }
+function refreshReviewCount(){ const n=pending().length, c=$('#revCount'); c.dataset.n=n; c.textContent=n; phoneHeader?.label() }
 function renderReview(){
   const P=pending(), sn=id=>SHEETS.find(s=>s.id===id).name, out=[]; let last='';
   const sorted=[...P].sort((a,b)=>(a.sheet===cur.id?0:1)-(b.sheet===cur.id?0:1)||a.sheet.localeCompare(b.sheet)||(b.suggestion?1:0)-(a.suggestion?1:0));
@@ -1374,7 +1374,7 @@ $('#notesBtn').onclick=()=>{ if($('#notesDrawer').classList.contains('open'))$('
 $('#sheetSel').onchange=e=>{ closePanel(); openSheet(e.target.value) };
 addEventListener('resize',()=>{});
 
-// ---------- the phone header (#367; the switch 'phone-header' until the owner's check, UI and UX policy 8.5) ----------
+// ---------- the phone header (#367; on since the owner's check, #485; the switch 'phone-header' goes with #554) ----------
 // At a phone's width (or a phone turned sideways, or 200 % zoom) the header keeps search, the sheet, Review and More at
 // 48 px (gloves); the rest go into More's menu, in the same order. The menu is a disclosure: More says whether it is
 // open, Tab and the arrow keys move through it, Escape, the browser's Back or a tap outside close it, and the focus
@@ -1394,27 +1394,41 @@ const phoneHeader=(()=>{
   const menu=h('div',{id:'moreMenu',role:'group','aria-label':'More',hidden:true});
   const shown=()=>items.filter(el=>el.parentNode===menu&&el.offsetParent!==null);
   const isOpen=()=>!menu.hidden;
+  // counts over 99 show as 99+ in the phone header (the full count in the button's name), so that the row with Review
+  // and More never runs out of room at 320 px or at 200 % zoom: More's place doesn't depend on a count (#483)
+  const short=n=>n>99?'99+':String(n);
   function label(){ const n=+($('#queueCount').textContent||0), q=$('#queueCount').style.display!=='none'&&n>0;
-    count.textContent=q?n:''; count.style.display=q?'':'none';
-    btn.setAttribute('aria-label',q?`More, ${n} waiting for approval`:'More');
+    count.textContent=q?short(n):'';
+    // (on a phone the badge keeps its room, empty and unseen, so that More is as wide with a count as without: #483)
+    count.style.display=q||PHONE.matches?'':'none'; count.style.visibility=q?'':'hidden';
+    const r=$('#revCount'), rn=+(r.dataset.n??r.textContent)||0, rb=$('#revBtn');
+    // (Review's name over 99: the visible words first, label in name, then the whole count)
+    if(PHONE.matches&&rn>99){ r.textContent=short(rn); rb.setAttribute('aria-label',`Review 99+ (${rn})`) }
+    else { r.textContent=rn; rb.removeAttribute('aria-label') }
+    // (its name starts with what it shows, label in name: "More, 99+ (128 waiting for approval)" over 99)
+    btn.setAttribute('aria-label',!q?'More':PHONE.matches&&n>99?`More, 99+ (${n} waiting for approval)`:`More, ${n} waiting for approval`);
     const f=$('#floorSel'), on=!!f.value; chip.style.display=on?'':'none';
     chipText.textContent=on?f.selectedOptions[0]?.textContent||f.value:''; chip.setAttribute('aria-label',on?`Showing ${chipText.textContent}: choose another floor`:'') }
   // the browser's Back closes the menu (an entry of its own while it is open; taken away again when the menu closes
   // otherwise, `backs` counting the steps back still on their way)
   let entry=false, backs=0;
   const fit=()=>{ menu.style.maxHeight=Math.max(120,innerHeight-hdr.getBoundingClientRect().bottom-12)+'px' };
-  function open(){ if(isOpen()) return; menu.hidden=false; btn.setAttribute('aria-expanded','true'); fit();
+  // (`here`: open on the menu's history entry the browser is already on, after a reload or Forward, pushing none)
+  function open(here){ if(isOpen()) return; menu.hidden=false; btn.setAttribute('aria-expanded','true'); fit();
     $('#results').style.display='none'; $('#q').setAttribute('aria-expanded','false');   // (not under the menu)
-    try{ history.pushState({kksMenu:1},''); entry=true }catch{}
+    if(here===true) entry=true; else try{ history.pushState({kksMenu:1},''); entry=true }catch{}
     shown()[0]?.focus() }
   function close(focus){ if(!isOpen()) return; menu.hidden=true; btn.setAttribute('aria-expanded','false');
     if(entry){ entry=false; if(history.state?.kksMenu){ backs++; history.back() } }
     if(focus) btn.focus() }
-  let startStep=false;   // the step off a menu entry at start (below): its own flag, given up if it never arrives
+  // On a menu's entry with the menu closed (a reload with the menu open, or Forward into the entry it left behind) the
+  // menu opens again on that entry, so the next Back closes it: no press of Back or Forward that changes nothing (#486).
+  // Away from a phone's width (no More) the entry is left instead: a step back off it at start, given up if it never
+  // arrives, and taken over as the page's own entry when Forward comes back to it.
+  let startStep=false;
   addEventListener('popstate',()=>{ if(startStep){ startStep=false; return } if(backs){ backs--; return } if(entry){ entry=false; const f=menu.contains(document.activeElement); close(f) }
-    else if(history.state?.kksMenu) history.replaceState(null,'') });   // (Forward into a menu's old entry)
-  if(history.state?.kksMenu){   // a reload with the menu open: off its entry, so Back leaves
-    startStep=true; setTimeout(()=>{ startStep=false },1000); history.back() }
+    else if(history.state?.kksMenu){ if(PHONE.matches) open(true); else history.replaceState(null,'') } });
+  if(history.state?.kksMenu&&!PHONE.matches){ startStep=true; setTimeout(()=>{ startStep=false },1000); history.back() }
   addEventListener('resize',()=>{ if(isOpen()) fit() });   // a phone turned with the menu open
   btn.onclick=()=>isOpen()?close(true):open();
   btn.addEventListener('keydown',e=>{ if(e.key==='Escape'&&isOpen()){ e.preventDefault(); e.stopPropagation(); close(true) }
@@ -1452,11 +1466,14 @@ const phoneHeader=(()=>{
   menu.addEventListener('focusout',away); btn.addEventListener('focusout',away);
   function apply(){
     const on=PHONE.matches, f=document.activeElement, keep=f&&items.includes(f); hdr.classList.toggle('phonehead',on);
-    if(on){ menu.append(...items); $('#revBtn').after(chip); chip.after(btn); hdr.append(menu); label() }
+    // (the floor button after More: on a phone held upright it has a row of its own, and More stays put, #483)
+    if(on){ menu.append(...items); $('#revBtn').after(btn); btn.after(menu); menu.after(chip) }   // (Tab from More goes into its menu, then the floor button)
     else { close(false); items.forEach((el,i)=>marks[i].after(el)); btn.remove(); chip.remove(); menu.remove() }
+    label()
     if(keep&&document.activeElement!==f) (on&&menu.hidden?btn:f).focus()   // a turned phone keeps the keyboard's place
   }
   PHONE.addEventListener('change',apply); apply();
+  if(history.state?.kksMenu&&PHONE.matches) open(true);
   return {label,btn,isOpen,close,on:()=>PHONE.matches,inMenu:el=>!!el&&el.parentNode===menu&&menu.hidden};
 })();
 load();
