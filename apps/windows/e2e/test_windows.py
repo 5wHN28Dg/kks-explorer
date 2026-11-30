@@ -304,16 +304,19 @@ class Windows(unittest.TestCase):
     def test_join_unreachable(self):
         """#371 (F2): joining a server that isn't there says so in plain words, with the address, not Windows' socket
         error text"""
-        self.check('unreach.uia', ['click\tJoin through a server',
+        log = self.check('unreach.uia', ['click\tJoin through a server',
                                    "wait\t~Forgot your password? Ask your plant's manager for a password link.\t10",   # the way back in (#449)
                                    # its details behind "How?" (#462's "Shorten"): shown, then hidden again
                                    'click\tHow?', 'wait\t~kks-server reset-password --user NAME\t10', 'sleep\t1003',
+                                   'dump',          # (the UI review's evidence: what a screen reader is given, #517)
                                    'click\tHide details', 'gone\t~kks-server reset-password --user NAME',
                                    'set\tServer address\t127.0.0.1:1', 'set\tUsername\tboss',
                                    'set\tPassword\ta long password', 'click\tJoin',
                                    "wait\t~Couldn't reach the server at 127.0.0.1:1.\t60", 'sleep\t2031', 'gone\t~refused the network connection'], keep=False,
                    during=[('sleep\t1003', lambda: self.screenshot('win-join-server-how')),
                            ('sleep\t2031', lambda: self.screenshot('win-join-unreachable'))])
+        if os.environ.get('KKS_SHOTS'):
+            with open(os.path.join(os.environ['KKS_SHOTS'], 'win-join-server-how-tree.txt'), 'w') as f: f.write(log)
 
     def test_offline_state(self):
         """#372 (switch offline-state, KKS_UX): online, nothing waits; the server stops answering (SIGSTOP): the status
