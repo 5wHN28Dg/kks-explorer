@@ -202,7 +202,7 @@ dialog.multi label.radio input{width:20px;height:20px;margin:0}
   #sheetsClear{min-width:48px;min-height:48px}
 }
 .app .app-hide{display:none}
-/* the phone header (#367; behind the 'phone-header' switch until the owner's check): at phone sizes index.js sets
+/* the phone header (#367; on since the owner's check, #485; the switch's code goes with #554): at phone sizes index.js sets
    header.phonehead and moves the less used controls into More's menu; search, the sheet, Review and More stay, 48 px */
 header.phonehead{position:relative;gap:8px;overflow-x:clip}
 header.phonehead .brand{display:none}
@@ -218,8 +218,24 @@ header.phonehead select{-webkit-appearance:none;appearance:none;color:var(--ink)
     linear-gradient(135deg,var(--ink) 50%,transparent 50%) right 8px center/8px 8px no-repeat,var(--chrome)}
 header.phonehead>.btn{min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center}
 header.phonehead .sync{white-space:normal;flex:1 1 auto;min-width:0;min-height:1.45em}
-@media (max-width:720px){header.phonehead .search,header.phonehead .sync{flex-basis:100%}}
+/* a phone held upright: a grid, so that More's place never depends on a count or the floor button (#483). Search, then
+   the sheet (taking what is left), Review and More at the right end; the floor button on a row of its own under them,
+   then the sync line. Below 320 px the sheet has its own row, Review and More the next (More still at the right end). */
+@media (max-width:720px){
+  /* (Review gives way before More at a large text: its words are cut at its right end, its name stays whole; More stays) */
+  header.phonehead{display:grid;grid-template-columns:minmax(0,1fr) minmax(48px,auto) auto;align-items:center}
+  header.phonehead #revBtn{min-width:48px;max-width:100%;overflow:hidden;white-space:nowrap;justify-content:flex-start}
+  header.phonehead .search,header.phonehead .sync,header.phonehead #floorChip{grid-column:1/-1}
+  header.phonehead #sheetSel{width:auto}
+  header.phonehead #floorChip{justify-self:start;max-width:100%}
+}
+@media (max-width:319.98px){
+  header.phonehead #sheetSel{grid-column:1/-1}
+  header.phonehead #revBtn{grid-column:1/3;justify-self:start}
+}
 #moreBtn{font-size:22px;line-height:1;padding:0 12px}
+/* (the count's badge one width, "99+" or none, so More's place and size never change with it, #483) */
+header.phonehead #moreBtn .count{width:2.9em;min-width:2.9em;box-sizing:border-box;padding:0}
 #floorChip{max-width:40vw;min-width:0}
 #floorChip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inmenu{display:none}

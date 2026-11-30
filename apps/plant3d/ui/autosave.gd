@@ -30,11 +30,12 @@ static var migrate_budget_us := 20000   # a save of another build is made again 
 static var default_path := "user://run.save"   # tests/run_tests.gd points it elsewhere
 
 ## The switch for issue #447's change (a tier-2 change, UI-UX policy 8.5): saves of another build made again, and saves
-## that can't be continued kept aside, only when the project setting `walkdown/carry_saves_over` is on (off until the
-## owner's check; off, the offer is plant-v0.3.0's). `switch_override` for the tests (-1: the project setting).
+## that can't be continued kept aside, only when the project setting `walkdown/carry_saves_over` is on (on since the
+## owner's OK of 2026-11-23, #474; off, the offer is plant-v0.3.0's; the switch goes in the first release after the
+## OK). `switch_override` for the tests (-1: the project setting).
 static var switch_override := -1
 static func carries() -> bool:
-	return switch_override == 1 if switch_override >= 0 else bool(ProjectSettings.get_setting("walkdown/carry_saves_over", false))
+	return switch_override == 1 if switch_override >= 0 else bool(ProjectSettings.get_setting("walkdown/carry_saves_over", true))
 
 var ui                          # ui/plant_ui.gd
 var path := ""

@@ -47,12 +47,14 @@ func _forget() -> void:
 		Quality.save(cf)
 
 
-## Switched off (the project's setting, until the owner's check): no message on a desktop on Compatibility, the plant
-## loads at once, as before the change.
+## On by default since the owner's OK (#455, 2026-11-23): the project's setting is on. Switched off (until the switch
+## is removed, an override.cfg can still turn it off): no message on a desktop on Compatibility, the plant loads at
+## once, as before the change.
 func _switched_off(tree: SceneTree, p: Array) -> void:
-	if bool(ProjectSettings.get_setting("walkdown/min_gpu_message", true)):
-		p.append("the message is switched on in project.godot before the owner's check")
 	MinGpu.switch_override = -1
+	if not bool(ProjectSettings.get_setting("walkdown/min_gpu_message", false)) or not MinGpu.switched_on():
+		p.append("the message is not switched on in project.godot after the owner's OK")
+	MinGpu.switch_override = 0
 	MinGpu.renderer_override = "gl_compatibility"
 	MinGpu.phone_override = 0
 	if MinGpu.wanted(ConfigFile.new(), {}):
