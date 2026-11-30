@@ -46,5 +46,5 @@ on Windows 10 and 11?
   `WM_THEMECHANGED`, `WM_SYSCOLORCHANGE` and once a second) and no contrast theme is on. A contrast theme always wins:
   the app then draws nothing of its own (the system's colours, as before). Course pages and figures follow the same
   mode (they were always light on Windows).
-- **Behind a switch** (`win-dark-ui`, on since the owner's check, #513: listed in `syncwords.UxOn`; `KKS_UX_OFF=win-dark-ui`
-  turns it off for the tests of the old path): off, nothing is subclassed, no theme is set, no ordinal is looked up.
+- **Switched off by default** (`KKS_UX=win-dark-ui`; a release turns it on in `syncwords.UxOn`, after #511): off, nothing is
+  subclassed, no theme is set, no ordinal is looked up: the app is as released.

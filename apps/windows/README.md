@@ -46,14 +46,14 @@ which the `config.nims` of core/, platform/linux/, platform/windows/ and apps/wi
     what it showed before asking; Photo for all asks the floor first when a code has none, names those codes, and
     sends it with the photo: the core writes it for them only). The List, the forms and the floor question close
     when the mode ends; a tag opened from elsewhere asks before it drops a selection;
-  - `theme.nim` + `kks_theme.cpp` (#377, decision 0078; switch `win-dark-ui`, on since #513; `KKS_UX_OFF=win-dark-ui` turns it off): in Windows'
+  - `theme.nim` + `kks_theme.cpp` (#377, decision 0078; switch `win-dark-ui`, `KKS_UX=win-dark-ui`): in Windows'
     dark app mode the app's own colours for every control (labels, fields and their hints, lists, the tree, buttons,
     check boxes and radio buttons drawn at `NM_CUSTOMDRAW`, edges at `WM_NCPAINT`, rich text, the status line), the
     title bar (DWM), scroll bars and menus (decision 0078), course pages and figures, and its own dialog for
     questions (the task dialog stays light); followed while the app runs (`WM_SETTINGCHANGE` and once a second); a
     contrast theme wins. With either switch on, every list's rows are drawn by the app (`ui.nim`, owner-drawn, each
-    row as tall as it needs): the selection in Windows' colours, so the lists take the dark scroll bars too (#511),
-    and at a larger text a row's text wraps instead of ending in an ellipsis (#514). Switched off, nothing is
+    row as tall as it needs): the selection in Windows' colours, and at a larger text a row's text wraps instead of
+    ending in an ellipsis (#514). (The lists' scroll bars still draw light in dark mode: #511, measured in the VMs.) Switched off, nothing is
     subclassed or changed (`tests/test_theme.nim`);
   - text size (#377, switch `win-text-size`, on since #516; `KKS_UX_OFF=win-text-size` turns it off; `ui.nim`): Windows' "Text size" (Settings writes
     `TextScaleFactor`, 100–225 %, and scales the system's message font; the larger is followed) makes the app's fonts
