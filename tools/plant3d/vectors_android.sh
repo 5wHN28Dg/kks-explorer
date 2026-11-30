@@ -4,7 +4,8 @@
 # test key: never the plant's or Walkdown's), its digests (every value at every step, the state digest of every 50th
 # step) compared with this machine's.
 #   tools/plant3d/vectors_android.sh SERIAL LINUX_DIGESTS
-# SERIAL: the test phone (the Note 9), attached; the caller holds ~/kks-work/build/vm.lock meanwhile. LINUX_DIGESTS:
+# SERIAL: the test phone (the Note 9), attached; the caller holds its lock meanwhile (tools/e2e_devices.py phone SERIAL --
+# …). LINUX_DIGESTS:
 # run_vectors.gd's --digests output made here from the same checkout. The APK is installed, run, its digests pulled
 # with run-as, and removed again. Prints the phone's VECTORS line and "DIGESTS equal" or the runs whose digests
 # differ; exit code 0 only when every vector passed there and every digest is equal.

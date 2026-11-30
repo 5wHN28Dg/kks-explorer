@@ -19,7 +19,8 @@ PKG = 'io.github.walkdown'
 PHONE_HOST = os.environ.get('KKS_PHONE_HOST', '10.0.2.2')
 # a second device of the same person, without a window (apps/gnome/e2e/progress_peer.nim, run on this machine)
 PEER = os.environ.get('KKS_PEER', '/tmp/kksgnome/progress_peer')
-SHOTS = os.environ.get('KKS_SHOTS', os.path.expanduser('~/kks-work/shots-android'))
+# one folder per device: runs on several emulators at once must not write over each other's screenshots
+SHOTS = os.environ.get('KKS_SHOTS', os.path.join(os.path.expanduser('~/kks-work/shots-android'), os.environ.get('ANDROID_SERIAL', 'default')))
 
 
 sys.path.append(os.path.join(REPO, 'tests'))
@@ -45,9 +46,13 @@ DIAG = os.environ.get('KKS_E2E_DIAG', '')      # a folder: per-test timing, the 
 
 
 def emulator_memory():
-    """the emulator's cgroup (its capped scope): (bytes now, peak), or None"""
+    """the cgroup (its memjob scope) of the emulator under test: (bytes now, peak), or None"""
     try:
-        pid = subprocess.run(['pgrep', '-f', '^/.*/qemu-system-[^ ]* -avd'], capture_output=True, text=True).stdout.split()[0]
+        procs = [l.split(' ', 1) for l in subprocess.run(['pgrep', '-af', '^/.*/qemu-system-[^ ]* -avd'], capture_output=True,
+                                                         text=True).stdout.splitlines() if ' ' in l]
+        pid = ui.emulator_pid(os.environ.get('ANDROID_SERIAL'), procs)
+        if pid is None:
+            return None
         with open(f'/proc/{pid}/cgroup') as f:
             cg = '/sys/fs/cgroup' + f.read().strip().split('::', 1)[1]
         out = []
@@ -126,6 +131,7 @@ class Phone(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        ui.serial()
         subprocess.run(ui.ADB + ['uninstall', PKG], capture_output=True)   # a newer test build (test_update's 9.9.9) blocks -r
         r = subprocess.run(ui.ADB + ['install', '-t', APK], capture_output=True, text=True)
         assert 'Success' in r.stdout, 'install failed: ' + r.stdout + r.stderr
@@ -582,7 +588,8 @@ class Phone(unittest.TestCase):
         ui.tap('6 · Valves & pumps', exact=True)
         ui.scroll_to('Gate valve cutaway. ', tries=30)
         time.sleep(1.5)
-        with open('/tmp/kks-android-course.png', 'wb') as f:
+        os.makedirs(SHOTS, exist_ok=True)
+        with open(os.path.join(SHOTS, 'android-course.png'), 'wb') as f:
             f.write(subprocess.run(ui.ADB + ['exec-out', 'screencap', '-p'], capture_output=True).stdout)
         # the fourth course (Instrumentation and control) opens, and a page of it shows its figure
         ui.tap('Back', exact=True)
@@ -1306,7 +1313,8 @@ class Phone(unittest.TestCase):
         ui.find('AA · ', timeout=10)
         row = ui.find('11LAB70AA500, ', timeout=10)
         self.assertIn('Sample sheet', label := ui.label(row), label)
-        with open('/tmp/kks-android-systems.png', 'wb') as f:
+        os.makedirs(SHOTS, exist_ok=True)
+        with open(os.path.join(SHOTS, 'android-systems.png'), 'wb') as f:
             f.write(subprocess.run(ui.ADB + ['exec-out', 'screencap', '-p'], capture_output=True).stdout)
         ui.tap('11LAB70AA500, ')
         # the screen closes; the tag's panel is open on its sheet

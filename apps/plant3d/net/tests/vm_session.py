@@ -9,8 +9,8 @@ and the test certificate are removed at the end.
   python3 apps/plant3d/net/tests/vm_session.py VM_IP PACKAGE.msix CERT.cer CODE HOST:PORT OUT_DIR [--seconds 90]
       [--domain kks-win11]
 
-The host is started by the caller (instance.gd as host, bound to every interface). Hold ~/kks-work/build/vm.lock
-while the VM runs (one VM or emulator machine-wide). The VM: OpenSSH with ~/.ssh/kks_vm, user kks, logged on to its
+The host is started by the caller (instance.gd as host, bound to every interface). Run it under
+`tools/e2e_devices.py vm NAME -- …` (that VM's lock and its memory through memjob). The VM: OpenSSH with ~/.ssh/kks_vm, user kks, logged on to its
 desktop (apps/windows/e2e/vm)."""
 import argparse, base64, functools, os, subprocess, time
 

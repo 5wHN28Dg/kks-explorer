@@ -4,6 +4,30 @@ import os
 ADB = [os.path.expanduser('~/Android/Sdk/platform-tools/adb')]
 
 
+def serial():
+    """the device under test: ANDROID_SERIAL, always set. Several emulators (and the phones) can be attached at once
+    (tools/e2e_devices.py), so a run never guesses one; and the user's own phone must never be chosen by default."""
+    s = os.environ.get('ANDROID_SERIAL', '')
+    if not s:
+        raise SystemExit('set ANDROID_SERIAL (emulator-<port>, from tools/e2e_devices.py emulator): never a default device')
+    return s
+
+
+def emulator_pid(dev, procs):
+    """the qemu process of the emulator emulator-<port> among procs ((pid, command line) pairs): the one started with
+    that -port, or for emulator-5554 one started without -port (the default port); None if there is none"""
+    m = re.fullmatch(r'emulator-(\d+)', dev or '')
+    if not m:
+        return None
+    for pid, cmd in procs:
+        if not re.search(r'/qemu-system-[^ ]* -avd ', cmd):
+            continue
+        port = re.search(r' -ports? (\d+)', cmd)
+        if (port[1] if port else '5554') == m[1]:
+            return pid
+    return None
+
+
 def sh(*a):
     return subprocess.run(ADB + ['shell', *a], capture_output=True, text=True).stdout
 

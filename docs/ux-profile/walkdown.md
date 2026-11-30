@@ -232,8 +232,8 @@ notifications), and the kinds above.
   harnesses `android/app2/e2e/` (emulator only, `ANDROID_SERIAL=emulator-…`), `platform/linux/e2e/test_web_*.py`
   and `tests/web/` (Playwright, three engines), `apps/gnome/e2e/` under `headless.sh` only (and, for the web's screen-reader check, Orca with Firefox in the same
   headless session: *phase 2*; until then see "Accepted Not-checked reasons"), `apps/windows/e2e/` (the
-  VMs, one at a time under `vm.lock`, and the owner's Windows 10 laptop when `~/kks-work/bin/laptop-free` allows); the
-  servers come from `tests/e2e_server.py`. The memory and lock rules in CLAUDE.md and `~/kks-work/build/agent-rules.md` apply to every run: one emulator or VM at a time under `vm.lock`; GNOME runs only under `headless.sh` and one at a time under `flock ~/kks-work/build/gnome-e2e.lock`.
+  VMs, each under its own lock through `tools/e2e_devices.py vm`, and the owner's Windows 10 laptop when `~/kks-work/bin/laptop-free` allows); the
+  servers come from `tests/e2e_server.py`. The memory and lock rules in CLAUDE.md and `~/kks-work/build/agent-rules.md` apply to every run: emulators and VMs start through `tools/e2e_devices.py` (memjob decides how many run at once, a lock per VM and per phone); GNOME runs only under `headless.sh` and one at a time under `flock ~/kks-work/build/gnome-e2e.lock`.
 - **Test data:** the sample sheet `importer/tests/vectors/kkp-sample.pdf`; Walkdown Plant's generated P&IDs of an
   invented plant (the README's screenshots); the tag 11LAB70AA500 with long text; the Arabic fixture
   `مضخة التغذية 11LAB70AA500 تعمل` and the mixed line of L2; made-up people ("The Manager", "Tom Tester",

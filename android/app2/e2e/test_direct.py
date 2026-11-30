@@ -30,6 +30,7 @@ class Direct(unittest.TestCase):
         return setup
 
     def setUp(self):
+        ui.serial()
         self.dir = tempfile.mkdtemp(prefix='kks-direct-')
         # (listening before the server's ports are picked: none of the three can be the same)
         self.relay, self.rport = start_listener(lambda port: [PY, os.path.join(REPO, 'relay', 'twin.py'), str(port)], self.dir)

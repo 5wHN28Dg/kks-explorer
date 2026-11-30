@@ -3,8 +3,8 @@
 # run_vectors.gd with the pinned Godot's Windows build in a Windows VM, and its digests (every value at every step, the
 # state digest of every 50th step) compared with this machine's.
 #   tools/plant3d/vectors_windows.sh VM_IP GODOT_WIN_ZIP LINUX_DIGESTS
-# VM_IP: a running VM with OpenSSH (~/.ssh/kks_vm, user kks: apps/windows/e2e/vm), started and stopped by the caller,
-# who holds ~/kks-work/build/vm.lock meanwhile (one VM or emulator machine-wide). GODOT_WIN_ZIP: the editor's
+# VM_IP: a running VM with OpenSSH (~/.ssh/kks_vm, user kks: apps/windows/e2e/vm), started and stopped by the caller
+# through tools/e2e_devices.py vm NAME -- … (which holds that VM's lock and its memory meanwhile). GODOT_WIN_ZIP: the editor's
 # Godot_v4.7.2-stable_win64.exe.zip, checked against the release's SHA-512 (below). LINUX_DIGESTS: run_vectors.gd's
 # --digests output made here from the same checkout. Prints the VM's VECTORS line and "DIGESTS equal" or the runs
 # whose digests differ; exit code 0 only when every vector passed there and every digest is equal.
