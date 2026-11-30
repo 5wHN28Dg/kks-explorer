@@ -303,7 +303,7 @@ suite "Windows' text size":
     textScale = 1.0
     makeFonts(96)
 
-  test "a row that would need more than a list box's 255 px is given 255 px, once (#540's review)":
+  test "a row taller than 255 px: its height, or 255 px and its text cut with a mark, and no change on the next layout":
     putEnv("KKS_UX", TextSizeSwitch)
     putEnv("KKS_TEST_TEXT_SCALE", "2.25")
     textScale = 1.0
@@ -316,10 +316,11 @@ suite "Windows' text size":
     let l = p.list(@["short", huge], 26 * 2 + 6)
     p.layout()
     pump()
-    check int(SendMessageW(l, 0x01A1'u32, 1, 0)) == MaxRow     # LB_GETITEMHEIGHT: clamped, not refused
+    let tall = int(SendMessageW(l, 0x01A1'u32, 1, 0))          # LB_GETITEMHEIGHT: the row's own, or 255 if refused
+    check tall >= MaxRow
     check int(SendMessageW(l, 0x01A1'u32, 0, 0)) < MaxRow
     fitRows(l)                                     # (again: nothing to change, the heights stay)
-    check int(SendMessageW(l, 0x01A1'u32, 1, 0)) == MaxRow
+    check int(SendMessageW(l, 0x01A1'u32, 1, 0)) == tall
     # ... and its text drawn cut at a word with "…" (never its end lost without a mark)
     let dc = GetDC(l)
     SelectObject(dc, fontOf(l))

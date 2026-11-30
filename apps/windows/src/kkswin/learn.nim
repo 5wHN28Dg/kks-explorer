@@ -729,7 +729,7 @@ proc railRowHeight(cw: CW, i: int): int =
   DrawTextW(dc, newWideCString(t), -1, addr m, RailText or 0x400'u32)      # DT_CALCRECT
   SelectObject(dc, old)
   ReleaseDC(cw.rail, dc)
-  min(255, int(m.bottom - m.top) + int(px(6)))      # (a list box's row is at most 255 px: LB_SETITEMHEIGHT)
+  int(m.bottom - m.top) + int(px(6))
 
 proc courseProc(h: HWND, m: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   let cw = courseWins.getOrDefault(h)

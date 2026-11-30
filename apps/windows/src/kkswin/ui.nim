@@ -525,9 +525,11 @@ proc rowHeight(dc: HDC, look: RowLook, item: int, text: string, width, line: int
   if one <= width - a - b: return (if look.plain: line + int(px(6)) else: line)   # (3 DIP above and below, as wrapped rows)
   # (a wrapped row keeps 3 DIP above and below its text, so that two wrapped rows don't run together; a list box's
   # row is at most 255 px, LB_SETITEMHEIGHT: a longer text is cut there, ten lines or more at the largest text)
-  min(MaxRow, max(line, wrapped + int(px(6))))
+  max(line, wrapped + int(px(6)))
 
 proc RemovePropW(h: HWND, name: WideCString): pointer {.importc, stdcall, header: HG, discardable.}
+
+var refusesTall = false   ## a list box refused a row taller than 255 px once (not asked again each layout)
 
 proc fitRows*(l: HWND, redraw = true) =
   ## an owned list's rows each as tall as they need at its width now (after rows came in, a layout, new fonts);
@@ -554,10 +556,15 @@ proc fitRows*(l: HWND, redraw = true) =
   var changed = false
   for i, t in rows:
     let h = rowHeight(dc, look, i, t, w, line)
-    if SendMessageW(l, 0x01A1'u32, WPARAM(i), 0) != LRESULT(h):      # LB_GETITEMHEIGHT
+    let now = SendMessageW(l, 0x01A1'u32, WPARAM(i), 0)               # LB_GETITEMHEIGHT
+    if now != LRESULT(h) and not (h > MaxRow and now == LRESULT(MaxRow) and refusesTall):
       if not changed and redraw: SendMessageW(l, 0x000B'u32, 0, 0)   # WM_SETREDRAW off while they change
       changed = true
-      SendMessageW(l, 0x01A0'u32, WPARAM(i), LPARAM(h))            # LB_SETITEMHEIGHT
+      # (LB_SETITEMHEIGHT; a list box may refuse a row taller than 255 px: then the tallest it takes, and the row's
+      # text ends in "…", drawRow and drawOwnedPlain)
+      if SendMessageW(l, 0x01A0'u32, WPARAM(i), LPARAM(h)) == -1 and h > MaxRow:
+        refusesTall = true
+        SendMessageW(l, 0x01A0'u32, WPARAM(i), LPARAM(MaxRow))
   SelectObject(dc, old)
   ReleaseDC(l, dc)
   if changed and redraw:

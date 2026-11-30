@@ -863,7 +863,18 @@ int wmain(int argc, wchar_t **argv) {
             for (int t = 0; t < 10000 && !ok; t += 500) {
                 IUIAutomationElement *x = find(pid, arg);
                 UIA_HWND hw = 0;
-                if (x) { x->get_CurrentNativeWindowHandle(&hw); x->Release(); }
+                // (a list's row has no window of its own: the nearest ancestor that has one, its list)
+                IUIAutomationTreeWalker *tw = nullptr;
+                ua->get_ControlViewWalker(&tw);
+                while (x && !hw) {
+                    x->get_CurrentNativeWindowHandle(&hw);
+                    if (hw) break;
+                    IUIAutomationElement *p = nullptr;
+                    if (tw) tw->GetParentElement(x, &p);
+                    x->Release(); x = p;
+                }
+                if (x) x->Release();
+                if (tw) tw->Release();
                 SCROLLBARINFO sb = {};
                 sb.cbSize = sizeof sb;
                 if (hw && GetScrollBarInfo((HWND)hw, OBJID_VSCROLL, &sb) && !(sb.rgstate[0] & STATE_SYSTEM_INVISIBLE) &&
