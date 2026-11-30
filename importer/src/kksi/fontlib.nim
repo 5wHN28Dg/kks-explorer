@@ -46,6 +46,26 @@ proc loadGlyphLib*(path: string): GlyphLib =
     p += 1 + l
   if p != data.len: raise newException(GlyphLibError, path & ": trailing bytes")
 
+proc encodeGlyphLib*(lib: GlyphLib): string =
+  ## The library's bytes before gzip (docs/GLYPHLIB.md), the inverse of loadGlyphLib.
+  if lib.y.len != lib.n or lib.x.len != lib.n * Dim:
+    raise newException(GlyphLibError, "glyph library: sizes do not match")
+  proc u32(v: int): string =
+    for i in 0 ..< 4: result.add char((v shr (8 * i)) and 0xff)
+  result = "KKSGLYPH" & u32(1) & u32(lib.n) & char(GW) & char(0) & char(GH) & char(0)
+  if lib.n > 0:
+    let p = result.len
+    result.setLen(p + lib.x.len * 4)
+    copyMem(addr result[p], unsafeAddr lib.x[0], lib.x.len * 4)    # little-endian hosts only, as loadGlyphLib
+  for l in lib.y:
+    if l.len > 255: raise newException(GlyphLibError, "glyph library: label longer than 255 bytes")
+    result.add char(l.len)
+    result.add l
+
+proc saveGlyphLib*(lib: GlyphLib, path: string) =
+  ## Deterministic: gzip level 9, mtime 0 (zlib's own header), so the same library always gives the same file.
+  writeFile(path, gzip(encodeGlyphLib(lib), 9))
+
 # ---- a binary image: rows of bools ----
 
 type Bits* = object
@@ -337,3 +357,45 @@ proc interpret*(top0, bottom0: string): Interp =
   if bottom.fits("LLLDD") or bottom.fits("DLLLDD") or top.fits("LLLDD") or top.fits("DLLLDD"):
     return Interp(kind: "suspect", note: "partially read tag")
   Interp(kind: "other")
+
+# ---- near misses: a reading that would be a tag with look-alike letters and digits swapped into their places ----
+
+const
+  AsLetter = [('6', 'G'), ('8', 'B'), ('0', 'O'), ('1', 'I'), ('5', 'S'), ('2', 'Z'), ('4', 'A'), ('7', 'T')]
+  AsDigit = [('G', '6'), ('B', '8'), ('O', '0'), ('Q', '0'), ('D', '0'), ('I', '1'), ('S', '5'), ('Z', '2'),
+             ('L', '1'), ('T', '7')]
+
+proc swapInto(s, pat: string, changes: var seq[string]): string =
+  ## s with each look-alike moved into the class its place in `pat` wants (D digit, L letter); places past `pat` stay.
+  result = s
+  for i, p in pat:
+    if i >= result.len: break
+    let c = result[i]
+    if p == 'L':
+      for (a, b) in AsLetter:
+        if c == a: result[i] = b; changes.add c & " is " & b
+    elif p == 'D':
+      for (a, b) in AsDigit:
+        if c == a: result[i] = b; changes.add c & " is " & b
+
+proc isTagKind(i: Interp): bool = i.kind in ["equipment", "instrument"]
+
+proc nearTag*(top, bottom: string): Interp =
+  ## For a cell whose reading `interpret` does not call a tag: the tag it would be with look-alike letters and digits
+  ## swapped into the places the KKS grammar gives them (an instrument's code, or an equipment code's two halves),
+  ## with a note saying what was swapped; failing that, a "suspect" reading as `interpret` gives it; else kind
+  ## "other". Only ever a suggestion for a person: the extractor sends these cells to the review queue, never to the
+  ## automatic tags.
+  let it = interpret(top, bottom)
+  if it.isTagKind: return Interp(kind: "other")
+  var ch: seq[string]
+  var r = interpret(top, swapInto(bottom, "DDLLLDDLLDDD", ch))
+  if not r.isTagKind:
+    ch.setLen(0)
+    let t2 = swapInto(top, "DDLLLDD", ch)
+    r = interpret(t2, swapInto(bottom, "LLDDD", ch))
+  if not r.isTagKind or ch.len == 0:
+    return (if it.kind == "suspect": it else: Interp(kind: "other"))
+  r.note = "Read as \"" & top & " / " & bottom & "\": a code only if " & ch.join(" and ") &
+           ". Check it on the drawing."
+  r

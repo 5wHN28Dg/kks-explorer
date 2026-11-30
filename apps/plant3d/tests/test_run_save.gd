@@ -805,8 +805,13 @@ func _app(tree: SceneTree, p: Array) -> void:
 	# a save of other content, then a damaged one: refused with the reason, a new run starts
 	var pl: Dictionary = ui.autosave.payload()
 	main.free()
-	# switched off (ui/autosave.gd carries(), until the owner's check): as plant-v0.3.0, a save of another build, of
-	# other content or a damaged one is refused with its reason and a new run starts
+	# on by default since the owner's OK (#474, 2026-11-23)
+	Autosave.switch_override = -1
+	if not bool(ProjectSettings.get_setting("walkdown/carry_saves_over", false)) or not Autosave.carries():
+		p.append("carrying saves over is not switched on in project.godot after the owner's OK")
+	# switched off (ui/autosave.gd carries(); until the switch is removed an override.cfg can turn it off): as
+	# plant-v0.3.0, a save of another build, of other content or a damaged one is refused with its reason and a new run
+	# starts
 	Autosave.switch_override = 0
 	for c in [["content", "content has changed"], ["app", "another version of the app"],
 			["contents", "a machine in a state it doesn't have"], ["damaged", "cut short"]]:

@@ -1,7 +1,7 @@
-"""index.html's phone header (#367; the 'phone-header' switch until the owner's check) in all three engines, against the
+"""index.html's phone header (#367; on by default since the owner's check, #485) in all three engines, against the
 Nim server with test_web_systems.py's synthetic plant:
-  - switched off (the default), the header is exactly main's: the same controls in the same order, no More;
-  - switched on, at every phone size (320 and 412 px wide, a phone turned sideways, 200 % zoom of a laptop and of a
+  - on by default: a fresh browser at a phone's width gets it without any ?ux=, and ?ux= can't turn it off;
+  - at every phone size (320 and 412 px wide, a phone turned sideways, 200 % zoom of a laptop and of a
     phone) search, the sheet, Review and More are at least 48 x 48 CSS px, don't overlap, nothing is wider than the
     window, and the sync state shows; every other control is in More's menu, each 48 px tall, reachable in the window
     (the menu scrolls); on a wide window the header is the desktop's again;
@@ -20,7 +20,7 @@ import test_web_systems as tws   # (not its class by name: unittest would run it
 from test_web_systems import SHOTS
 from test_web_v2 import CSP_WATCH
 
-# the header's controls on main, in order (the switch off, and any window wider than a phone with it on)
+# the header's controls in order on any window wider than a phone
 DESKTOP = ['brand', 'search', 'sysBtn', 'covBtn', 'sheetSel', 'floorSel', 'procBtn', 'revBtn', 'linksBtn', 'notesBtn',
            'syncStatus', 'learnBtn', 'aboutBtn', 'manageBtn']
 MENU = ['sysBtn', 'covBtn', 'floorSel', 'procBtn', 'linksBtn', 'notesBtn', 'learnBtn', 'aboutBtn', 'manageBtn']
@@ -37,7 +37,7 @@ FOCUSED = "document.activeElement && (document.activeElement.id || document.acti
 class WebPhoneHeader(tws.WebSystems):
     """the server and plant of test_web_systems (its setUpClass), these tests instead of its own"""
 
-    def page_at(self, browser, w, h, scale, switch, cls=False):
+    def page_at(self, browser, w, h, scale, cls=False):
         ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=scale)
         ctx.add_init_script(CSP_WATCH)
         if cls:
@@ -50,14 +50,16 @@ class WebPhoneHeader(tws.WebSystems):
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(self.base + ('/?ux=phone-header' if switch else '/'))
+        page.goto(self.base + '/')   # (no ?ux=: the phone header is the default)
         page.wait_for_function("() => typeof TAGS !== 'undefined' && TAGS.length === 8 && typeof cur !== 'undefined' && cur", timeout=30000)
+        self.assertIsNone(page.evaluate("localStorage.getItem('kks-ux')"))
         return ctx, page, errors
 
     def check_size(self, page, label, w, h):
         """the phone header at this size: what stays, its sizes, nothing overlapping or wider than the window"""
         order = page.evaluate(ORDER)
-        self.assertEqual(order, ['brand', 'search', 'sheetSel', 'revBtn', 'floorChip', 'moreBtn', 'syncStatus', 'moreMenu']
+        # (the menu right after More, so Tab from More goes into it; the floor button after the menu, #483)
+        self.assertEqual(order, ['brand', 'search', 'sheetSel', 'revBtn', 'moreBtn', 'moreMenu', 'floorChip', 'syncStatus']
                          + ['menu:' + i for i in MENU], label)
         self.assertTrue(page.evaluate("document.querySelector('header').classList.contains('phonehead')"), label)
         self.assertFalse(page.is_visible('.brand'), label)
@@ -246,18 +248,7 @@ class WebPhoneHeader(tws.WebSystems):
         page.wait_for_function("() => typeof cur !== 'undefined' && !!cur", timeout=30000)
         self.assertFalse((page.evaluate("history.state") or {}).get('kksMenu'), label + ': Back landed on the menu\'s entry')
         self.assertFalse(page.is_visible('#moreMenu'))
-        # a reload with the menu open: the page steps off the menu's entry, so one Back leaves (none does nothing)
-        page.evaluate("history.pushState({mark: 1}, '')")   # (an entry of this page to come back from)
-        page.click('#moreBtn')
-        page.reload()
-        page.wait_for_function("() => typeof cur !== 'undefined' && !!cur && !(history.state && history.state.kksMenu)", timeout=30000)
-        self.assertEqual(page.evaluate("history.state"), {'mark': 1}, label + ': not back on the page\'s own entry')
-        page.evaluate("history.back()")
-        page.wait_for_function("() => !(history.state && history.state.mark)", timeout=10000)   # one Back leaves it
-        # ... and the menu's Back works as before after such a start
-        page.click('#moreBtn')
-        page.go_back()
-        page.wait_for_function("() => document.getElementById('moreMenu').hidden")
+        self.reload_open(page, label)
         # Shift+Tab to More and Tab again goes back into the menu, also with the floor button showing
         page.evaluate("document.getElementById('floorSel').append(Object.assign(document.createElement('option'), {value: '3', textContent: 'Floor 3'}))")
         page.click('#moreBtn')
@@ -277,6 +268,103 @@ class WebPhoneHeader(tws.WebSystems):
         page.click('#moreBtn')
         self.assertTrue(page.evaluate("K.back()"))
         self.assertFalse(page.is_visible('#moreMenu'), label)
+
+    def reload_open(self, page, label):
+        """#486: a reload with the menu open opens it again on its own history entry: Back closes it, Forward opens it
+        again, and no press of Back or Forward changes nothing"""
+        page.evaluate("history.pushState({mark: 1}, '')")   # (an entry of this page to come back from)
+        page.click('#moreBtn')
+        page.reload()
+        page.wait_for_function("() => typeof cur !== 'undefined' && !!cur", timeout=30000)
+        page.wait_for_timeout(1200)   # (past any step the page might take at start)
+        self.assertTrue(page.is_visible('#moreMenu'), label + ': the reload closed the menu')
+        self.assertEqual(page.get_attribute('#moreBtn', 'aria-expanded'), 'true', label)
+        self.assertTrue((page.evaluate("history.state") or {}).get('kksMenu'), label + ': not on the menu\'s entry')
+        # Back closes it and stays on the page
+        page.evaluate("history.back()")
+        page.wait_for_function("() => document.getElementById('moreMenu').hidden", timeout=10000)
+        self.assertEqual(page.evaluate("history.state"), {'mark': 1}, label + ': not back on the page\'s own entry')
+        self.assertEqual(page.get_attribute('#moreBtn', 'aria-expanded'), 'false', label)
+        # Forward into the menu's entry opens the menu again (not a page that looks the same), and Back closes it
+        page.evaluate("history.forward()")
+        page.wait_for_function("() => !document.getElementById('moreMenu').hidden", timeout=10000)
+        self.assertTrue((page.evaluate("history.state") or {}).get('kksMenu'), label)
+        page.evaluate("history.back()")
+        page.wait_for_function("() => document.getElementById('moreMenu').hidden", timeout=10000)
+        # ... and the next Back leaves the page's entry
+        page.evaluate("history.back()")
+        page.wait_for_function("() => !(history.state && history.state.mark)", timeout=10000)
+        # the menu's Back works as before after such a start
+        page.click('#moreBtn')
+        page.go_back()
+        page.wait_for_function("() => document.getElementById('moreMenu').hidden")
+        self.assertFalse((page.evaluate("history.state") or {}).get('kksMenu'), label)
+
+    def large_text(self, page, label, w):
+        """the header's text at twice its size (as a phone's largest text, or a text-only zoom of 200 %, makes it) at
+        320 px with long counts: Review and More stay whole, 48 px and inside the window (#555's adversarial review)"""
+        page.evaluate("""() => { const r = document.getElementById('revCount'); r.dataset.n = 1234; r.textContent = 1234;
+            STATE.queue = 128; updateQueueBadge();
+            const els = [document.querySelector('header'), ...document.querySelectorAll('header *')];
+            const sizes = els.map(e => parseFloat(getComputedStyle(e).fontSize));
+            els.forEach((e, i) => { e.style.fontSize = (sizes[i] * 2) + 'px' }) }""")
+        page.wait_for_timeout(300)
+        for i in ('revBtn', 'moreBtn'):
+            x, y, bw, bh = page.evaluate(BOX, i)
+            self.assertGreaterEqual(min(bw, bh), 48, f'{label} large text: {i} {bw}x{bh}')
+            self.assertGreaterEqual(x, -0.5, f'{label} large text: {i} starts outside the window')
+            self.assertLessEqual(x + bw, w + 0.5, f'{label} large text: {i} ends outside the window at {x + bw}')
+        self.assertTrue(page.evaluate("(() => { const b = document.getElementById('moreBtn'); return b.scrollWidth <= b.clientWidth + 1 })()"),
+                        f"{label} large text: More's content is cut")
+        page.screenshot(path=os.path.join(SHOTS, f'phone-header-{label}-large-text.png'))
+        page.reload()
+        page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
+
+    def more_place(self, page, label, w):
+        """#483: More's place in the header is the same with or without long counts and the floor button"""
+        page.evaluate("""for (const [v, t] of [['8', 'Floor 8'], ['9', 'Floor 9: the north pipe rack, upper walkway beside the drum']])
+            document.getElementById('floorSel').append(Object.assign(document.createElement('option'), {value: v, textContent: t}))""")
+        def state(rev, queue, floor):
+            page.evaluate("""([rev, queue, floor]) => { const r = document.getElementById('revCount'); r.dataset.n = rev; r.textContent = rev; STATE.queue = queue;
+                updateQueueBadge(); const f = document.getElementById('floorSel'); f.value = floor;
+                f.dispatchEvent(new Event('change')) }""", [rev, queue, floor])
+            return [round(v) for v in page.evaluate(BOX, 'moreBtn')]
+        plain = state(0, 0, '')
+        for rev, queue, floor in ((1234, 0, ''), (0, 128, ''), (1234, 128, ''), (99999, 99999, ''), (0, 0, '8'),
+                                  (0, 0, '9'), (1234, 128, '8'), (1234, 128, '9')):
+            got = state(rev, queue, floor)
+            self.assertEqual(got[:2], plain[:2], f'{label}: More moved with Review {rev}, {queue} waiting, floor {floor!r}')
+            for i in ('sheetSel', 'revBtn', 'moreBtn'):
+                x, y, bw, bh = page.evaluate(BOX, i)
+                self.assertGreaterEqual(min(bw, bh), 48, f'{label}: {i} {bw}x{bh} with Review {rev}, floor {floor!r}')
+                self.assertLessEqual(x + bw, w + 0.5, f'{label}: {i} with Review {rev}, floor {floor!r}')
+            if floor:
+                x, y, bw, bh = page.evaluate(BOX, 'floorChip')
+                self.assertGreaterEqual(min(bw, bh), 48, f'{label}: the floor button with floor {floor!r}')
+                self.assertLessEqual(x + bw, w + 0.5, f'{label}: the floor button with floor {floor!r}')
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), w, label)
+            page.screenshot(path=os.path.join(SHOTS, f'phone-header-{label}-place-{rev}-{queue}-{floor or "all"}.png'))
+        # the counts over 99 are short on screen, whole in the buttons' names
+        state(1234, 128, '')
+        self.assertEqual(page.text_content('#revCount'), '99+')
+        self.assertEqual(page.get_attribute('#revBtn', 'aria-label'), 'Review 99+ (1234)')
+        self.assertEqual(page.text_content('#moreBtn .count'), '99+')
+        self.assertEqual(page.get_attribute('#moreBtn', 'aria-label'), 'More, 99+ (128 waiting for approval)')
+        state(99, 99, '')
+        self.assertEqual(page.text_content('#revCount'), '99')
+        self.assertIsNone(page.get_attribute('#revBtn', 'aria-label'))
+        self.assertEqual(page.text_content('#moreBtn .count'), '99')
+        # on a wide window the desktop's header shows the whole count again
+        state(1234, 0, '')
+        vw, vh = page.viewport_size['width'], page.viewport_size['height']
+        page.set_viewport_size({'width': 1200, 'height': 800})
+        page.wait_for_function("() => !document.querySelector('header').classList.contains('phonehead')")
+        self.assertEqual(page.text_content('#revCount'), '1234')
+        self.assertIsNone(page.get_attribute('#revBtn', 'aria-label'))
+        page.set_viewport_size({'width': vw, 'height': vh})
+        page.wait_for_function("() => document.querySelector('header').classList.contains('phonehead')")
+        self.assertEqual(page.text_content('#revCount'), '99+')
+        state(0, 0, '')
 
     def queue_count(self, page, label):
         """the approvals waiting (Account's count) show on More while Account is in its menu"""
@@ -311,7 +399,7 @@ class WebPhoneHeader(tws.WebSystems):
         page.evaluate("""(() => {
             document.querySelector('#sheetSel option:checked').textContent = 'Feedwater and condensate, train north, pumps 1 to 4, discharge to 14.5 m (sheet 3 of 7)';
             document.getElementById('who').replaceChildren(K.userText('تالا المهندسة 11LAB70AA500 <b>x</b>\u202e reversed\u202c 🙂 ' + 'W'.repeat(40)));
-            document.getElementById('revCount').textContent = '1234';
+            Object.assign(document.getElementById('revCount'), {textContent: '1234'}).dataset.n = '1234';
             STATE.queue = 128; updateQueueBadge() })()""")
         for i in ('q', 'sheetSel', 'revBtn', 'moreBtn'):
             x, y, bw, bh = page.evaluate(BOX, i)
@@ -330,21 +418,16 @@ class WebPhoneHeader(tws.WebSystems):
     def run_engine(self, name):
         with sync_playwright() as p:
             browser = getattr(p, name).launch()
-            # switched off: main's header at a phone's size and on a desktop
-            for w, h in ((412, 846), (1200, 800)):
-                ctx, page, errors = self.page_at(browser, w, h, 1, False)
-                self.assertEqual(page.evaluate(ORDER), DESKTOP, f'{name} off {w}')
-                self.assertEqual(page.locator('#moreBtn').count(), 0)
-                self.assertFalse(page.evaluate("document.querySelector('header').classList.contains('phonehead')"))
-                page.screenshot(path=os.path.join(SHOTS, f'phone-header-off-{w}-{name}.png'))
-                ctx.close()
-                self.assertEqual(errors, [], name)
-            # switched on: every phone size
+            # every phone size, by default
             for label, w, h, scale in SIZES:
-                ctx, page, errors = self.page_at(browser, w, h, scale, True)
+                ctx, page, errors = self.page_at(browser, w, h, scale)
                 self.check_size(page, f'{label}-{name}', w, h)
+                if label in ('320', '412-200'):
+                    self.more_place(page, f'{label}-{name}', w)
                 if label in ('320', 'landscape'):
                     self.evidence(page, f'{label}-{name}', w)
+                if label == '320':
+                    self.large_text(page, f'{label}-{name}', w)   # (last at this size: it reloads the page)
                 if label == '412':
                     self.keyboard(page, f'{label}-{name}')
                     self.queue_count(page, f'{label}-{name}')
@@ -368,35 +451,30 @@ class WebPhoneHeader(tws.WebSystems):
                     page.set_viewport_size({'width': 412, 'height': 846})
                     page.wait_for_function("() => document.querySelector('header').classList.contains('phonehead')")
                     self.check_size(page, f'{label}-again-{name}', 412, 846)
-                    # the switch stays on in this browser after a reload without ?ux=, and goes with ?ux=
-                    page.goto(self.base + '/')
-                    page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
-                    self.assertEqual(page.locator('#moreBtn').count(), 1, name)
-                    self.assertEqual(page.evaluate("location.search"), '')
-                    page.goto(self.base + '/?ux=phone-header,something-else')
-                    page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
-                    self.assertEqual(page.evaluate("localStorage.getItem('kks-ux')"), 'phone-header', 'only known switches are kept')
-                    page.goto(self.base + '/?ux=')
-                    page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
-                    self.assertEqual(page.locator('#moreBtn').count(), 0, name)
+                    # ?ux= (for trying switched changes) can't turn the released phone header off, and keeps only
+                    # the names of switches still waiting (none now); the page's address loses it
+                    for q in ('?ux=', '?ux=phone-header,something-else'):
+                        page.goto(self.base + '/' + q)
+                        page.wait_for_function("() => typeof cur !== 'undefined' && cur", timeout=30000)
+                        self.assertEqual(page.locator('#moreBtn').count(), 1, f'{name} {q}')
+                        self.assertEqual(page.evaluate("location.search"), '', q)
+                        self.assertEqual(page.evaluate("localStorage.getItem('kks-ux')"), '', 'only known switches are kept')
                 ctx.close()
                 self.assertEqual(errors, [], f'{label}-{name}')
-            # layout shift while the page loads (Chromium measures it): main's phone page already shifts by about
-            # 0.3 (the header filling in after the scripts run, a pre-existing fail with its own issue); switched on it
-            # must not shift more than switched off
+            # layout shift while the page loads (Chromium measures it): the old phone page shifted by 0.2980 (the
+            # header filling in after the scripts run, a pre-existing fail with its own issue; measured with the switch
+            # off in #481's evidence, refs/ux-evidence/pr-481 phone-header-cls.txt); the phone header must not shift more
             if name == 'chromium':
-                got = {}
-                for sw in (False, True):
-                    ctx, page, errors = self.page_at(browser, 412, 846, 2.625, sw, cls=True)
-                    page.wait_for_timeout(1500)
-                    got[sw] = (page.evaluate("window.__cls"), page.evaluate("JSON.stringify(window.__shifts || [])"))
-                    ctx.close()
+                ctx, page, errors = self.page_at(browser, 412, 846, 2.625, cls=True)
+                page.wait_for_timeout(1500)
+                v, shifts = page.evaluate("window.__cls"), page.evaluate("JSON.stringify(window.__shifts || [])")
+                ctx.close()
                 with open(os.path.join(SHOTS, 'phone-header-cls.txt'), 'w') as f:
-                    for sw, (v, shifts) in got.items():
-                        f.write(f'412 x 846, Chromium, switch {"on" if sw else "off"}: CLS {v:.4f}; shifts {shifts}\n')
-                self.assertLessEqual(got[True][0], got[False][0] + 0.001, 'the phone header shifts more than main')
-            # switched on, a desktop window: main's header
-            ctx, page, errors = self.page_at(browser, 1200, 800, 1, True)
+                    f.write(f'412 x 846, Chromium: CLS {v:.4f}; shifts {shifts}\n')
+                print(f'phone header CLS at 412 x 846 in Chromium: {v:.4f} (#481 measured 0.1808; the old phone page 0.2980)')
+                self.assertLessEqual(v, 0.2980 + 0.001, 'the phone header shifts more than the old phone page')
+            # a desktop window: the desktop's header
+            ctx, page, errors = self.page_at(browser, 1200, 800, 1)
             self.assertEqual(page.evaluate(ORDER), DESKTOP, name)
             self.assertEqual(page.locator('#moreBtn').count(), 0)
             ctx.close()
