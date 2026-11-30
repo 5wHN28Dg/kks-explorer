@@ -237,6 +237,26 @@ reusing it changes no pixel.
   - **A change to the reader** is checked against the *previous* Nim importer's output on all sheets: every tag cell
     old vs new, and look at every changed crop.
 
+## Changing the glyph library
+
+`kks-calibrate` (`kks_calibrate.nim`, `src/kksi/calibrate.nim`; docs/GLYPHLIB.md) adds samples from confirmed tags.
+Build it like the importer: `nim c -d:release -o:OUT/kks-calibrate kks_calibrate.nim`. A new library changes what the
+reader reads, so before committing one:
+- run the old importer with the old library and the new one with the new library on every glyph-read sheet, and
+  compare every tag cell (pin the old library's sha256 and the old code's commit in the harness itself);
+- look at a crop of every changed cell;
+- the verified LP sheet must not change, and an automatic tag that changes on another sheet needs a reason.
+`tests/diff_trace.nim` compares with the Python reader's dumps, so it holds only with the library those were made
+with (version 1, before 2026-11-29: git history).
+
+**Single cells that nearly read as a tag** (2026-11-29). A bubble drawn without a divider is one cell
+(`readSingle`). When its reading is not a tag but would be one with look-alike characters swapped into the places the
+KKS grammar gives them, it goes to the review queue with the code it would be and a note saying what was swapped
+(`fontlib.nearTag`, confidence at most 0.25). In a letter's place 6, 8, 0, 1, 5, 2, 4 and 7 become G, B, O, I, S, Z, A
+and T; in a digit's place G, B, O, Q, D, I, S, Z, L and T become 6, 8, 0, 0, 0, 1, 5, 2, 1 and 7. A partly read code
+(`suspect`) that no swap makes a tag goes to review too, without a code.
+Before, such cells were dropped without a trace, while a paired box that misread went to review.
+
 ## Result (2026-10-01, all 11 sheets)
 
 - **Every step identical:** orientation scores, 5,350 cell crops and masks (hashes), 27,847 glyphs (label,
