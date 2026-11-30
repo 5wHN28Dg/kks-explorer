@@ -523,8 +523,8 @@ proc rowHeight(dc: HDC, look: RowLook, item: int, text: string, width, line: int
   let (a, b) = rowInset(look, item)
   let (one, wrapped) = lineOfDc(dc, text, width - a - b)
   if one <= width - a - b: return (if look.plain: line + int(px(6)) else: line)   # (3 DIP above and below, as wrapped rows)
-  # (a wrapped row keeps 3 DIP above and below its text, so that two wrapped rows don't run together; a list box's
-  # row is at most 255 px, LB_SETITEMHEIGHT: a longer text is cut there, ten lines or more at the largest text)
+  # (a wrapped row keeps 3 DIP above and below its text, so that two wrapped rows don't run together; where a list
+  # box refuses a row taller than 255 px, fitRows gives it 255 and the drawing ends its text in "…")
   max(line, wrapped + int(px(6)))
 
 proc RemovePropW(h: HWND, name: WideCString): pointer {.importc, stdcall, header: HG, discardable.}
