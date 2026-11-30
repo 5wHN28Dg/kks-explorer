@@ -35,12 +35,19 @@ enabled=PackedStringArray("res://addons/walkdown_plant_android/plugin.cfg", "res
 
 [walkdown]
 
-; the minimum GPU's message (app/min_gpu.gd, decision 0076): off until the owner's check (UI-UX policy 8.5); an
-; override.cfg beside the exe with `[walkdown]` `min_gpu_message=true` turns it on for that check
-min_gpu_message=false
-; saves of another build made again, saves that can't be continued kept aside (ui/autosave.gd, issue #447): off until
-; the owner's check (UI-UX policy 8.5); `carry_saves_over=true` in an override.cfg's `[walkdown]` turns it on for it
-carry_saves_over=false
+; Four tier-2 changes, on since the owner's OK (UI-UX policy 8.5; the user, 2026-11-23, in the session's question
+; tool: "I decided on them, I apporve on all three."; the photosensitivity notice: the owner's standing pre-approval of owner
+; checks, 2026-11-29). Each switch is removed in the first release after that OK; until
+; then `<key>=false` in an override.cfg's `[walkdown]` beside the exe of a raw export turns one off again (not in the
+; MSIX or Flatpak, whose folders are read-only, nor on Android: there it takes a build).
+; the minimum GPU's message (app/min_gpu.gd, decision 0076, #455)
+min_gpu_message=true
+; saves of another build made again, saves that can't be continued kept aside, Kept saves (ui/autosave.gd, #447, #474)
+carry_saves_over=true
+; Settings -> About -> Report a problem (app/report.gd, #446, #505)
+report_problem=true
+; the photosensitivity notice at the first start, in Settings and About (app/flash_notice.gd, #443)
+flash_notice=true
 
 [physics]
 

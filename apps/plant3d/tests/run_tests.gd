@@ -20,6 +20,7 @@ const Autosave = preload("res://ui/autosave.gd")
 const RunSave = preload("res://ui/run_save.gd")
 const W = preload("res://ui/widgets.gd")
 const MinGpu = preload("res://app/min_gpu.gd")
+const Report = preload("res://app/report.gd")
 const TEST_SAVE := "user://tests-run.save"
 
 func _init() -> void:
@@ -74,6 +75,14 @@ func _run() -> void:
 		MinGpu.renderer_override = ""
 		MinGpu.phone_override = -1
 		MinGpu.switch_override = -1
+		# nor a switch forced on or off (#474, #505): the later files run with the project's setting
+		Autosave.switch_override = -1
+		Report.switch_override = -1
+		# and the photosensitivity notice's (#443): a test stopped half way would leave every later start at the notice
+		if ResourceLoader.has_cached("res://app/flash_notice.gd"):
+			var fns = load("res://app/flash_notice.gd")
+			fns.switch_override = -1
+			fns.display_override = -1
 		var cf := ConfigFile.new()
 		if cf.load("user://settings.cfg") == OK and cf.has_section_key("ui", "ui_size"):
 			cf.erase_section_key("ui", "ui_size")
