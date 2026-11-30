@@ -159,7 +159,7 @@ class WebLinks(unittest.TestCase):
             drawn('c')
             self.assertEqual(page.text_content('#linksBody'), 'No connectors to other drawings on this sheet.')
             self.assertEqual(page.locator('#layer .conn').count(), 0)
-            page.click('#linksDrawer [data-close]')
+            self.assertFalse(page.is_visible('#linksDrawer'))     # (the Sheets drawer took its place: one drawer at a time)
             # selecting tags: a click on a circle doesn't follow it
             pick_sheet(page, 'a')
             drawn('a')
