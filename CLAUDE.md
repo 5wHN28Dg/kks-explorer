@@ -274,14 +274,14 @@ in `CLAUDE.local.md` ("Deployment"), never in tracked files.
   - Emulators and VMs: go-wide decides how many run at once, not a lock (the owner, 2026-11-30: "do as per go-wide
     says fully ... if go-wide allows for only 2 then 2 if it allows for more then more"). Each starts through
     `tools/e2e_devices.py`, which runs it through memjob sized for its maximum (an emulator 8 GiB; a VM its memory +
-    1 GiB) with `MEMJOB_WAIT=3600`, so it waits its turn for memory. There is no count limit and no `vm.lock` any more;
-    the locks left are one per emulator port, per VM (`vm-NAME.lock`) and per phone (`device-SERIAL.lock`), in
-    `~/kks-work/build/`.
-  - A VM runs in libvirt's own cgroup (`qemu:///system`), outside memjob: `tools/e2e_devices.py` holds its memory with a
-    `--long` placeholder memjob (the whole size for its first 10 minutes, then 0.5 GiB: by then the guest's memory
-    counts in the free memory itself). After 8 minutes it checks what the VM holds, and if that is under 90 % of its
-    memory a second, ordinary placeholder holds the rest. It turns the VM off if a placeholder is stopped; the watcher
-    can't see the VM itself.
+    1 GiB) and waits up to an hour for it (`KKS_DEVICE_MEMJOB_WAIT`, default 3600 s). There is no count limit and
+    no `vm.lock` any more; the locks left are one per emulator port, per VM (`vm-NAME.lock`) and per phone
+    (`device-SERIAL.lock`), in `~/kks-work/build/`.
+  - A VM runs in libvirt's own cgroup (`qemu:///system`), outside memjob: `tools/e2e_devices.py` holds its memory with
+    an ordinary placeholder memjob (never `--long`, as go-wide says for anything that grows) for as long as the VM
+    runs, and turns the VM off if the placeholder is stopped; the watcher can't see the VM itself. Once the guest has
+    written its memory it also counts in the free memory, so a VM is counted up to twice: safe, but fewer other jobs
+    fit beside it.
   - Stop a run with Ctrl+C or SIGTERM (it then shuts its device down, also while it still waits for memory), never
     SIGKILL: that leaves the emulator or VM running. Run it from an agent session (go-wide's watcher may stop a
     memjob that belongs to no session).

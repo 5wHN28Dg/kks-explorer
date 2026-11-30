@@ -22,7 +22,7 @@ Locks are flock(2) on files in KKS_LOCK_DIR (default ~/kks-work/build): emulator
 device-<serial>.lock. Only this process holds them (Python opens files close-on-exec), so nothing it starts (the
 emulator's helpers, an adb server) keeps a lock after the run. MEMJOB_WAIT defaults to 3600 s: a device waits its turn
 for memory instead of failing. Exit 75: memjob refused the memory (nothing was started)."""
-import argparse, fcntl, os, re, select, shutil, signal, socket, subprocess, sys, time
+import argparse, fcntl, os, re, shutil, signal, socket, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tests'))
 from e2e_server import listening  # noqa: E402
 
@@ -128,8 +128,10 @@ def adb(serial, *a, timeout=30):
 
 
 def memjob_env():
+    """memjob waits up to KKS_DEVICE_MEMJOB_WAIT s (default 3600) for the device's memory: an agent shell's own,
+    shorter MEMJOB_WAIT is not used for a device"""
     env = dict(os.environ)
-    env.setdefault('MEMJOB_WAIT', '3600')
+    env['MEMJOB_WAIT'] = os.environ.get('KKS_DEVICE_MEMJOB_WAIT', '3600')
     return env
 
 
@@ -237,60 +239,31 @@ class Emulator:
 
 class Vm:
     """A libvirt VM (qemu:///system). libvirtd runs its qemu in machine.slice, outside this user's cgroups, so memjob
-    can't contain it: a placeholder memjob claims its memory in the ledger instead, so memjob admits the VM against
-    what is free like any other job. The placeholder is --long: while the guest boots, the ledger holds its whole
-    size; Windows writes all of the guest's memory at boot, after which it shows in MemAvailable and the placeholder
-    reserves only 0.5 GiB (budget's rule for an aged --long job), so the memory isn't counted twice. If the guest has
-    not written at least 90 % of its memory by the time that happens (9 minutes after start), a second, ordinary
-    memjob holds the rest. The watcher can't stop the VM; when either placeholder is stopped, the VM is turned off."""
+    can't contain it. Instead a placeholder memjob holds the VM's memory in the ledger (its memory + 1 GiB), so memjob
+    admits the VM against what is free, like any other job. The placeholder is an ordinary memjob, as go-wide says for
+    anything that may grow (never --long). It holds no memory itself, so the ledger reserves its whole limit for as
+    long as the VM runs. Once the guest has written its memory, that memory also counts in MemAvailable: the VM is
+    counted up to twice. That errs on the safe side; it means fewer other jobs fit beside a VM. If the placeholder is
+    stopped (go-wide's watcher, or anyone), the VM is turned off. The watcher can't see the VM itself."""
 
     def __init__(self, name, memory, boot_timeout):
         self.name, self.memory, self.boot_timeout = name, memory, boot_timeout
-        self.lock = self.holder = self.topup = None
-        self.ram = None
+        self.lock = self.holder = None
         self.started = None
 
     def virsh(self, *a, check=False):
         return subprocess.run([VIRSH, '-c', 'qemu:///system', *a], capture_output=True, text=True, check=check).stdout
 
-    def hold(self, gib, long, wait=True, memjob_wait=None):
-        """a memjob that holds gib GiB in the ledger until its stdin closes. wait: until memjob admits it (None if
-        memjob refused); else return at once (admitted() tells later)"""
-        cmd = [MEMJOB] + (['--long'] if long else []) + [f'{gib:.1f}', 'sh', '-c', 'echo admitted; exec cat >/dev/null']
-        env = memjob_env()
-        if memjob_wait:
-            env['MEMJOB_WAIT'] = str(memjob_wait)
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, start_new_session=True)
-        if not wait:
-            return p
-        if not self.admitted(p, timeout=None):
-            p.wait()
-            return None
-        return p
-
-    @staticmethod
-    def admitted(p, timeout=0):
-        """True once the placeholder p has said it was admitted (reads its first line; timeout None: wait for it)"""
-        if getattr(p, 'ok', False):
-            return True
-        if select.select([p.stdout], [], [], timeout)[0]:
-            p.ok = p.stdout.readline().strip() == b'admitted'
-            return p.ok
-        return False
-
-    def resident(self):
-        """bytes the VM's qemu holds (its machine.slice cgroup), or None"""
-        out = subprocess.run(['pgrep', '-f', f'qemu-system.*-name guest={self.name},'], capture_output=True, text=True).stdout.split()
-        if not out:
-            return None
-        pid = out[0]
-        try:
-            with open(f'/proc/{pid}/cgroup') as f:
-                cg = '/sys/fs/cgroup' + f.read().strip().split('::', 1)[1]
-            with open(cg + '/memory.current') as f:
-                return int(f.read())
-        except (OSError, IndexError, ValueError):
-            return None
+    def hold(self, gib):
+        """start the placeholder (self.holder) and wait until memjob admits it; False if memjob refused"""
+        cmd = [MEMJOB, f'{gib:.1f}', 'sh', '-c', 'echo admitted; exec cat >/dev/null']
+        # (kept before the wait: a signal meanwhile must still find it to end it)
+        self.holder = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=memjob_env(),
+                                       start_new_session=True)
+        self.holder.ok = self.holder.stdout.readline().strip() == b'admitted'
+        if not self.holder.ok:
+            self.holder.wait()
+        return self.holder.ok
 
     def address(self):
         for src in ('lease', 'arp', 'agent'):
@@ -310,15 +283,16 @@ class Vm:
         if state != 'shut off':
             raise SystemExit(f'e2e_devices: {self.name} is "{state}", not shut off: started outside this tool? Not touching it')
         m = re.search(r'Max memory:\s+(\d+) KiB', self.virsh('dominfo', self.name))
-        self.ram = int(m[1]) * 1024 if m else None
-        gib = self.memory or ((self.ram or 8 * 2**30) / 2**30 + VM_OVERHEAD)
+        ram = int(m[1]) * 1024 if m else 8 * 2**30
+        gib = self.memory or (ram / 2**30 + VM_OVERHEAD)
         say(f'{self.name}: waiting for {gib:.1f} GiB from memjob')
-        self.holder = self.hold(gib, long=True)
-        if self.holder is None:
+        if not self.hold(gib):
             say(f'{self.name}: memjob refused {gib:.1f} GiB')
             raise SystemExit(REFUSED)
-        self.started = time.time()           # (before the start: stop() turns off only a VM this run started)
-        self.virsh('start', self.name, check=True)
+        r = subprocess.run([VIRSH, '-c', 'qemu:///system', 'start', self.name], capture_output=True, text=True)
+        if r.returncode != 0:       # not started by us (maybe by someone else just now): stop() must not touch it
+            raise SystemExit(f'e2e_devices: virsh start {self.name} failed: {r.stderr.strip()}')
+        self.started = time.time()
         end = self.started + self.boot_timeout
         while time.time() < end:
             self.watch()
@@ -327,7 +301,6 @@ class Vm:
                 say(f'{self.name}: up at {ip} in {time.time() - self.started:.0f} s')
                 return ip
             time.sleep(5)
-        self.stop()
         raise SystemExit(f'e2e_devices: {self.name} did not answer on ssh in {self.boot_timeout} s')
 
     @staticmethod
@@ -343,31 +316,10 @@ class Vm:
             s.close()
 
     def watch(self):
-        """the placeholders still hold the memory: if the watcher (or anyone) stopped one, turn the VM off"""
+        """the placeholder still holds the memory: if the watcher (or anyone) stopped it, turn the VM off"""
         if self.holder is not None and self.holder.poll() is not None:
             say(f'{self.name}: its memory placeholder was stopped; turning the VM off')
-            self.stop()
             raise SystemExit(f'e2e_devices: {self.name} stopped: its memory placeholder ended')
-        if self.topup:
-            if self.topup.poll() is not None:
-                if getattr(self.topup, 'ok', False):          # admitted, then stopped (the watcher)
-                    say(f'{self.name}: its second memory placeholder was stopped; turning the VM off')
-                    self.stop()
-                    raise SystemExit(f'e2e_devices: {self.name} stopped: its memory placeholder ended')
-                say(f'{self.name}: WARNING memjob refused the rest of its memory: the ledger under-counts this VM')
-                self.topup = False
-            else:
-                self.admitted(self.topup)
-        if self.topup is None and self.ram and self.started and time.time() - self.started > 480:
-            have = self.resident() or 0
-            say(f'{self.name}: holds {have / 2**30:.1f} of {self.ram / 2**30:.1f} GiB after 8 minutes')
-            if have < 0.9 * self.ram:
-                rest = (self.ram - have) / 2**30 + VM_OVERHEAD
-                say(f'{self.name}: holding the other {rest:.1f} GiB with a second placeholder')
-                # (in the background: the run goes on meanwhile)
-                self.topup = self.hold(rest, long=False, wait=False, memjob_wait=600)
-            else:
-                self.topup = False
 
     def stop(self):
         if self.started and self.virsh('domstate', self.name).strip() != 'shut off':     # only a VM this run started
@@ -378,22 +330,29 @@ class Vm:
             if self.virsh('domstate', self.name).strip() != 'shut off':
                 self.virsh('destroy', self.name)
         self.started = None
-        for p in (self.holder, self.topup):
-            if p:
-                if not self.admitted(p):                 # still waiting in memjob's line: it never reads stdin
-                    try:
-                        os.killpg(p.pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
-                p.stdin.close()
-                p.wait()
-        self.holder = self.topup = None
+        if self.holder is not None:
+            if not getattr(self.holder, 'ok', False):        # still waiting in memjob's line: it never reads stdin
+                try:
+                    os.killpg(self.holder.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            self.holder.stdin.close()
+            self.holder.wait()
+            self.holder = None
         if self.lock:
             self.lock.release()
 
 
 def interrupted(*_):
     raise KeyboardInterrupt
+
+
+def shielded(stop):
+    """run a device's stop() with Ctrl+C, SIGTERM and SIGHUP ignored: a second signal must not leave the device
+    running halfway through its shutdown"""
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, signal.SIG_IGN)
+    stop()
 
 
 def run(cmd, env, watch=None):
@@ -454,7 +413,7 @@ def main(argv=None):
         except KeyboardInterrupt:
             return 130
         finally:
-            dev.stop()
+            shielded(dev.stop)
     if a.kind == 'vm':
         dev = Vm(a.name, a.memory, a.boot_timeout)
         try:
@@ -464,7 +423,7 @@ def main(argv=None):
         except KeyboardInterrupt:
             return 130
         finally:
-            dev.stop()
+            shielded(dev.stop)
     adb_server()                           # before the lock: an adb server started under it would keep it
     lock = Lock(f'device-{a.serial}')
     if not lock.take(wait=False):

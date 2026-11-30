@@ -2,7 +2,7 @@
 (the owner, 2026-11-30: go-wide's memjob decides how many run, not a lock). No emulator, adb or memjob needed: they are
 small fakes here, so this runs on CI.
   .venv/bin/python -m unittest tests.test_e2e_devices"""
-import fcntl, os, socket, stat, subprocess, sys, tempfile, textwrap, time, unittest
+import fcntl, os, signal, socket, stat, subprocess, sys, tempfile, textwrap, time, unittest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 TOOL = os.path.join(REPO, 'tools', 'e2e_devices.py')
@@ -63,6 +63,7 @@ elif a[0] == 'domifaddr' and state == 'running': print(' vnet0  52:54:00:00:00:0
 FAKE_MEMJOB = '''#!/bin/sh
 [ -n "$FAKE_REFUSE" ] && exit 75
 [ -n "$FAKE_DELAY" ] && sleep "$FAKE_DELAY"
+echo $$ >> "$FAKE_DIR/memjob.pids"
 [ "$1" = --long ] && shift
 shift
 exec "$@"
@@ -188,6 +189,7 @@ class EmulatorSignals(Fakes):
         """SIGTERM while memjob still waits: nothing is left running, the port is free again"""
         p = subprocess.Popen([sys.executable, TOOL, 'emulator', '--', 'true'], env=dict(self.env, FAKE_DELAY='3'),
                              stderr=subprocess.PIPE, text=True)
+        self.addCleanup(p.stderr.close)
         p.stderr.readline()                     # "waiting for 8 GiB from memjob"
         time.sleep(0.5)
         p.terminate()
@@ -205,7 +207,7 @@ class Vms(Fakes):
         self.env.update(KKS_VIRSH=script(self.path('virsh'), FAKE_VIRSH), KKS_VM_SSH_PORT=str(port))
 
     def calls(self):
-        return self.read('virsh.log').split('\n')
+        return self.read('virsh.log').split('\n') if os.path.exists(self.path('virsh.log')) else []
 
     def test_a_run_starts_and_stops_its_vm(self):
         r = subprocess.run([sys.executable, TOOL, 'vm', 'kks-test', '--', 'sh', '-c', 'echo $KKS_VM $KKS_VM_IP'],
@@ -230,6 +232,33 @@ class Vms(Fakes):
         self.assertIn('Not touching it', r.stderr)
         self.assertEqual(self.read('vm.state'), 'running')
         self.assertFalse([c for c in self.calls() if c.startswith(('shutdown', 'destroy', 'start'))])
+
+    def test_stopped_while_it_waits_for_memory(self):
+        """SIGTERM while the placeholder still waits in memjob's line: it is ended too, the VM never starts"""
+        p = subprocess.Popen([sys.executable, TOOL, 'vm', 'kks-test', '--', 'true'], env=dict(self.env, FAKE_DELAY='3'),
+                             stderr=subprocess.PIPE, text=True)
+        self.addCleanup(p.stderr.close)
+        p.stderr.readline()                     # "waiting for … GiB from memjob"
+        time.sleep(0.5)
+        p.terminate()
+        self.assertEqual(p.wait(timeout=60), 130)
+        time.sleep(4)                           # (when the fake memjob would have admitted it)
+        self.assertFalse(os.path.exists(self.path('memjob.pids')), 'the placeholder went on waiting and was admitted')
+        self.assertFalse([c for c in self.calls() if c.startswith('start')])
+
+    def test_a_stopped_placeholder_turns_the_vm_off(self):
+        """go-wide's watcher can stop only the placeholder, never the VM itself: the run then turns the VM off"""
+        p = subprocess.Popen([sys.executable, TOOL, 'vm', 'kks-test', '--', 'sleep', '60'], env=self.env,
+                             stderr=subprocess.PIPE, text=True)
+        self.addCleanup(p.stderr.close)
+        self.addCleanup(lambda: p.poll() is None and p.kill())
+        for _ in range(200):
+            if 'start kks-test' in self.calls() and os.path.exists(self.path('memjob.pids')):
+                break
+            time.sleep(0.1)
+        os.kill(int(self.read('memjob.pids').split()[0]), signal.SIGKILL)
+        self.assertNotEqual(p.wait(timeout=60), 0)
+        self.assertEqual(self.read('vm.state'), 'shut off')
 
     def test_refused_memory_never_starts_the_vm(self):
         r = subprocess.run([sys.executable, TOOL, 'vm', 'kks-test', '--', 'true'], env=dict(self.env, FAKE_REFUSE='1'),
