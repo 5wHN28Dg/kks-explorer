@@ -167,7 +167,7 @@ static func config(bm, params: Dictionary) -> Dictionary:
 	if typeof(rg) != TYPE_ARRAY or rg.size() != 2 or u == "":
 		return {}
 	var bu := String(bm.units["lrv"])
-	var kf := [1.0, 0.0] if u == bu else UNITS.get(bu + "|" + u, [])
+	var kf: Array = [1.0, 0.0] if u == bu else UNITS.get(bu + "|" + u, [])
 	if kf.is_empty():
 		return {}
 	var lo: float = float(rg[0]) * kf[0] + kf[1]
