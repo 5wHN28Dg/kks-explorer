@@ -518,8 +518,10 @@ func _build_meters(e, pid) -> void:
 		var v := VBoxContainer.new()
 		box.add_child(v)
 		v.add_child(W.label(String(mt["title"]), 16, W.DIM))
-		var val := W.label("", 28, Color(0.6, 1.0, 0.6) if mt["tool_kind"] != "communicator" else Color(0.7, 0.85, 1.0))
+		var col := Color(0.6, 1.0, 0.6) if mt["tool_kind"] != "communicator" else Color(0.7, 0.85, 1.0)
+		var val := W.label("", 28, col)
 		val.name = "value"
+		val.set_meta("reading_colour", col)
 		v.add_child(val)
 		if step != null and step.has("read") and step.get("via", "") == id and step["read"] == code:
 			var rb := W.button("Report this reading", func(): report(id))
@@ -559,18 +561,59 @@ func _write_meters(e, pid) -> void:
 			continue
 		var l: Label = box.find_child("value", true, false)
 		l.text = meter_text(e, String(x[0]), x[1])
+		# (a tool not on the equipment reads nothing: its "—" in the dim text colour, not the reading's, and named
+		# in words for a screen reader)
+		var on := meter_connected(e, String(x[0]))
+		l.add_theme_color_override("font_color", l.get_meta("reading_colour", Color.WHITE) if on else W.DIM)
+		l.accessibility_name = "" if on else ("Not connected" if l.text == NOT_CONNECTED else l.text)
 
 
-## What a meter's screen shows now (the model's meter, REALISM.md §2.5): its value, or the communicator's "No device
-## found" when its needs fail.
+## What a meter's screen shows now (the model's meter, REALISM.md §2.5): its value; the communicator's "No device
+## found" when its needs fail, a meter's "—" when it isn't on the equipment (never the model's `else` as if read:
+## a clamp not clamped on, the ohms range with no leads on); a yes-or-no reading as its words (the service file's
+## `flag`); and a reading the device itself says is not valid as the file's words (`invalid`: the PV with the
+## sensor failed), never a number.
+const NOT_CONNECTED := "—"
+
+func meter_connected(e, id: String) -> bool:
+	for nd in e.m.meters_ix[id].get("needs", []):
+		if not (e.cur[e.ix[nd]] >= 0.5):      # (NaN reads false, as Hands.shown's and the reference's)
+			return false
+	return true
+
+
+## The service file's meter of a model meter id (its `flag` and `invalid` words), or the model's own.
+func service_meter(e, id: String) -> Dictionary:
+	for mt in _service()["meters"]:
+		if _name(String(mt["id"])) == id:
+			return mt
+	return e.m.meters_ix[id]
+
+
+## Why a meter's reading can't be used now (reported or trimmed against): "" when it can. Never a number the screen
+## doesn't show: a meter not on the equipment, a communicator with no reply, a value the device says isn't valid.
+func unusable(e, id: String) -> String:
+	var mt := service_meter(e, id)
+	var t := meter_text(e, id, mt)
+	if not meter_connected(e, id):
+		return ("No device found: the communicator is not on the signal terminals, or a lifted wire leaves the "
+				+ "transmitter without loop power") if mt.get("tool_kind", "") == "communicator" else \
+				"Nothing to read: the meter is not on the equipment"
+	if mt.has("invalid") and t == String(mt["invalid"][1]):
+		return "The device reports this value as not valid: there is no reading to use"
+	return ""
+
+
 func meter_text(e, id: String, mt: Dictionary) -> String:
-	var x: Dictionary = e.m.meters_ix[id]
-	var ok := true
-	for nd in x.get("needs", []):
-		ok = ok and e.cur[e.ix[nd]] >= 0.5
-	if not ok and mt["tool_kind"] == "communicator":
-		return "No device found"
+	if not meter_connected(e, id):
+		return "No device found" if mt["tool_kind"] == "communicator" else NOT_CONNECTED
+	if mt.has("invalid"):
+		var bad := _name(String(mt["invalid"][0]))
+		if e.ix.has(bad) and e.cur[e.ix[bad]] >= 0.5:
+			return String(mt["invalid"][1])
 	var v: float = Hands.shown(e, id, e.cur)
+	if mt.has("flag"):
+		return String(mt["flag"][1 if v >= 0.5 else 0])
 	if mt.get("mode", "") == "ohm" and v >= OL_KOHM:
 		return "OL"
 	return "%.2f %s" % [v, String(mt.get("unit", ""))]
@@ -635,6 +678,10 @@ func do_action(action: String, value := "") -> int:
 ## The reading reported for the task step that waits on it (S1's read with the meter, REALISM.md §2.5).
 func report(meter: String) -> int:
 	var e = ui.clock.engine
+	var why := unusable(e, meter)
+	if why != "":
+		_show(why)
+		return -1
 	return ui.inputs.read(code, snappedf(Hands.shown(e, meter, e.cur), 0.01), meter)
 
 
@@ -651,8 +698,9 @@ func trim(o: Dictionary, text: String) -> int:
 			pv_id = _name(String(mt["id"]))
 	if pv_id == "" or not e.m.meters_ix.has(pv_id):
 		return -1
-	if meter_text(e, pv_id, e.m.meters_ix[pv_id]) == "No device found":
-		_show("No device found: the communicator reads no PV to trim against")   # (a dead loop: no HART reply)
+	var why := unusable(e, pv_id)          # (a dead loop: no HART reply; a failed sensor: no valid PV)
+	if why != "":
+		_show(why.replace("there is no reading to use", "there is no PV to trim against"))
 		return -1
 	var have: float = e.cur[e.ix[o["input"]]]
 	var v: float = have + t.to_float() - Hands.shown(e, pv_id, e.cur)

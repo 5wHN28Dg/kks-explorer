@@ -185,6 +185,7 @@ URV = 10.0          # the calibrated range 0–10 bar gauge (a range the 3051's 
 DAMPING = 0.4       # seconds (one time constant: §A.3.9)
 LINE_TAU = 0.3      # the impulse line and the isolating diaphragm's fill: how fast the sensor sees a change
 SURGE = 15.0        # bar: the over-range fault's process pressure (past the upper range, within overpressure limits)
+ALARM_LO = 3.6      # mA: the low alarm current a failed sensor drives the output to (NAMUR NE 43, the manual's §2.9.1)
 
 
 def bench():
@@ -198,6 +199,14 @@ def bench():
         ['blocked', {'state': 0}],                               # faults' states
         ['loop_open', {'state': 0}],
         ['surge', {'state': 0}],
+        # (2026-11-29) the range the transmitter is set to: its lower range value (bar) and the output's gain (mA per
+        # bar, 16 over the span; there is no division node). The file's are the 0–10 bar calibration; a transmitter
+        # opened from the plant takes its own range (the app writes both at the start: workshop/mirror.gd `config`)
+        ['lrv', {'state': 0, 'unit': 'bar'}],
+        ['gain', {'state': round(16 / URV, 12), 'unit': 'mA/bar'}],
+        # a failed sensor module (the plant's sixth cause, a removed transmitter on the bench): the electronics drive
+        # the output to the low alarm current, NAMUR NE 43's 3.6 mA, and the display says so (its alarm)
+        ['sensor_fail', {'state': 0}],
         # the pressure at the process flange: the pump's, or the surge's while the over-range fault stands
         ['p_proc', {'select': 'surge', 'cases': ['p_applied', SURGE], 'unit': 'bar'}],
         # the impulse line: blocked, it keeps the pressure trapped between the blockage and the diaphragm (Liptak)
@@ -213,18 +222,28 @@ def bench():
         ['p_sensed', {'lag': 'p_dia', 'tau': 0.1, 'unit': 'bar'}],   # the sensing cell's own response
         # the electronics: damping (one time constant), the 4–20 mA line, NAMUR saturation (3.8, 20.5 mA)
         ['pv', {'lag': 'p_sensed', 'tau': DAMPING, 'unit': 'bar'}],
-        ['pct', {'product': ['pv', 100 / URV], 'unit': '%'}],
-        ['ma_line', {'of': 'pv', 'table': [[-URV, -12], [0, 4], [URV, 20], [2 * URV, 36]], 'unit': 'mA'}],
+        # the 4–20 mA line over the range set: 4 mA at the lower range value, 16 mA more at the upper
+        ['pv_rel', {'diff': ['pv', 'lrv'], 'unit': 'bar'}],
+        ['ma_rel', {'product': ['pv_rel', 'gain']}],
+        ['ma_line', {'sum': ['ma_rel', 4], 'unit': 'mA'}],
+        ['ma_span', {'diff': ['ma_line', 4]}],
+        ['pct', {'product': ['ma_span', 6.25], 'unit': '%'}],
         ['ma_lo', {'max': ['ma_line', 3.8]}],
-        ['ma_out', {'min': ['ma_lo', 20.5], 'unit': 'mA'}],
+        ['ma_n', {'min': ['ma_lo', 20.5], 'unit': 'mA'}],
+        ['ma_out', {'select': 'sensor_fail', 'cases': ['ma_n', ALARM_LO], 'unit': 'mA'}],
+        ['sensor_ok', {'not': 'sensor_fail'}],
         ['over', {'cmp': ['ma_line', '>', 20.5]}],
         ['under', {'cmp': ['ma_line', '<', 3.8]}],
         # a 2-wire transmitter takes its power from the loop: no supply or an open loop, no current, a dark display
         ['closed', {'not': 'loop_open'}],
         ['lit', {'and': ['powered', 'closed']}],
         ['loop_ma', {'select': 'lit', 'cases': [0, 'ma_out'], 'unit': 'mA'}],
-        ['sat_hi', {'and': ['lit', 'over']}],
-        ['sat_lo', {'and': ['lit', 'under']}],
+        ['sat_hi', {'and': ['lit', 'over', 'sensor_ok']}],
+        ['sat_lo', {'and': ['lit', 'under', 'sensor_ok']}],
+        ['failed_lit', {'and': ['lit', 'sensor_fail']}],
+        # (2026-11-29) the display shows no PV with the sensor failed: its sensor failure's words instead (as the
+        # plant's communicator reads the PV as not valid, REALISM.md §2.25)
+        ['pv_lit', {'and': ['lit', 'sensor_ok']}],
         ['no_current', {'and': ['powered', 'loop_open']}],
     ]
     return {
@@ -250,6 +269,8 @@ def bench():
              'text': 'Under range: the output is held at 3.8 mA'},
             {'id': 'loop_dead', 'at': 'terminal_block', 'where': 'terminal_block', 'when': 'no_current',
              'priority': 1, 'text': 'No loop current: the loop is open'},
+            {'id': 'sensor_failure', 'at': 'electronics', 'where': 'display', 'when': 'failed_lit', 'priority': 1,
+             'text': 'Sensor failure: the output is at the low alarm current, 3.6 mA'},
         ],
         'faults': [
             {'id': 'over_range', 'at': 'process_flange', 'text': 'Process pressure surges past the upper range',
@@ -258,11 +279,13 @@ def bench():
              'set': {'blocked': 1}, 'repair': {'blocked': 0}},
             {'id': 'loop_open', 'at': 'terminal_block', 'text': 'Loop open: a wire off the signal terminals',
              'set': {'loop_open': 1}, 'repair': {'loop_open': 0}},
+            {'id': 'sensor_failed', 'at': 'sensor_module', 'text': 'Sensor module failed',
+             'set': {'sensor_fail': 1}, 'repair': {'sensor_fail': 0}},
         ],
         'start': {'p_applied': 0},
         'bind': [
             {'at': 'isolator', 'anim': 'deflect', 'of': 'x_dia', 'scale': 1},
-            {'at': 'display', 'show': 'pv', 'lit': 'lit'},
+            {'at': 'display', 'show': 'pv', 'lit': 'pv_lit'},
             {'at': 'display', 'show': 'loop_ma', 'lit': 'lit'},
             {'at': 'terminal_block', 'show': 'loop_ma'},
             {'flow': 'impulse', 'of': 'flow_frac', 'speed': 0.06, 'colour': 'pressure', 'by': 'p_line'},

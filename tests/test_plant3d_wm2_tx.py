@@ -20,7 +20,8 @@ import train_hands  # noqa: E402
 
 DATA = os.path.join(ROOT, 'data', 'plant3d')
 CP2 = '30MAG10CP002'
-SWAP_ACTS = ('disconnect_dmm', 'disconnect_hart', 'lift_wires', 'shut_block', 'crack_vent', 'remove_tx', 'fit_tx')
+SWAP_ACTS = ('disconnect_dmm', 'disconnect_hart', 'lift_wires', 'shut_root', 'shut_block', 'crack_vent', 'remove_tx',
+             'fit_tx')
 CAUSES = ('drift', 'loose', 'blocked', 'passing', 'wet', 'failed')
 NEW = {'cpt2_sensor_module_fail': 0, 'cpt2_flange_bolts_off': 0, 'cpt2_electronics_urv': 120}
 
@@ -95,6 +96,32 @@ class Failed(unittest.TestCase):
         e.step(2)
         self.assertEqual(self.val(e, 'cpt2_sound'), 0)
 
+    def test_the_root_valve_cuts_the_transmitter_off(self):
+        """(2026-11-29, the review of the trainee video) The readings follow the valves actually shut: with the
+        root valve shut the transmitter holds what it saw (the condenser moving on), vented it reads the air's, and
+        it goes back to the process only once the root valve is open again (the manifold's block valve open
+        throughout); a transmitter left with its root valve shut is not sound."""
+        e = self.made(cpt2_sensor_module_fail=0)
+        self.put(e, cpt2_manifold_root=1)
+        e.step(2)           # (a hold reads its `when` as the step before left it: held from the next step)
+        held = self.val(e, 'cond_p2_tx')
+        e.cur[self.ix['cond_p']] = 20
+        e.step(2)
+        self.assertAlmostEqual(self.val(e, 'cond_p2_tx'), held, places=6)
+        self.put(e, cpt2_drain_vents_open=1)
+        e.step(2)
+        self.put(e, cpt2_drain_vents_open=0)
+        e.step(2)
+        self.assertAlmostEqual(self.val(e, 'cond_p2_tx'), 101.3, places=6)     # the vent's air kept
+        e.cur[self.ix['cond_p']] = 20
+        self.put(e, cpt2_manifold_root=0)
+        e.step(3)
+        self.assertAlmostEqual(self.val(e, 'cond_p2_tx'), self.val(e, 'cond_p') + 0.1, places=1)
+        self.put(e, cpt2_cover_back_off=0, cpt2_terminal_block_dmm=0, cpt2_terminal_block_hart=0, cpt2_manifold_root=1)
+        e.step(2)
+        self.assertEqual(self.val(e, 'cpt2_sound'), 0)
+        self.assertEqual(self.val(e, 'cpt2_flow'), 0)      # (and no air in through a passing test valve: cut off)
+
     def test_the_range_set_reads_true(self):
         """A new transmitter with the data sheet's range (120 kPa) shows the condenser's pressure as the
         commissioned one does (to rounding); the old one's 0 is the data sheet's (every earlier value: that node)."""
@@ -109,13 +136,48 @@ class Failed(unittest.TestCase):
         hands = {(h['kks'], h['action']): h for h in self.b.model.hands}
         rm, fit, rng = hands[(CP2, 'remove_tx')], hands[(CP2, 'fit_tx')], hands[(CP2, 'set_range')]
         self.assertEqual([n for n, _ in rm['needs']], ['cpt2_terminal_block_lift', 'cpt2_no_leads',
-                                                       'cpt2_manifold_shut', 'cpt2_drain_vents_open'])
+                                                       'cpt2_manifold_root', 'cpt2_manifold_shut',
+                                                       'cpt2_drain_vents_open'])
+        # (2026-11-29) the root valve: shut by hand, opened again only with the vent shut and the transmitter on
+        self.assertEqual(hands[(CP2, 'shut_root')]['set'], {'cpt2_manifold_root': 1})
+        self.assertEqual([n for n, _ in hands[(CP2, 'open_root')]['needs']], ['cpt2_shut', 'cpt2_bolted'])
         self.assertEqual(fit['part'], train_hands.SPARE)
         self.assertEqual(fit['set']['cpt2_electronics_urv'], 248)
         self.assertEqual((rng['input'], rng['range']), ('cpt2_electronics_urv', [1, 248]))
         stores = json.loads(self.F['stores.json'].decode())
         a3 = next(p for p in stores['parts'] if p['id'] == train_hands.SPARE)
         self.assertEqual([x['part'] for x in a3['looks_like']], [train_hands.LOOKALIKE])
+
+
+class MeterWords(unittest.TestCase):
+    """(2026-11-29, REALISM.md §2.25) The service file's meters' `flag` (the device status as words) and `invalid`
+    (the PV with the sensor failed) as the app shows them, and the validator's rules for both."""
+
+    def test_the_file_and_its_rules(self):
+        import copy
+        rd = lambda rel: json.load(open(os.path.join(DATA, rel), encoding='utf-8'))
+        s, w = rd('service/pressure_transmitter.json'), rd('workshop/pressure_transmitter.json')
+        tools = {t['id'] for t in rd('tools.json')['tools']}
+        mt = {m['id']: m for m in s['meters']}
+        self.assertEqual(mt['$_status']['flag'], ['No fault reported', 'Sensor failure'])
+        self.assertEqual(mt['$_status']['title'], 'HART: device status')
+        self.assertEqual(mt['$_pv']['invalid'][0], '$_sensor_module_fail')
+        rel = 'service/pressure_transmitter.json'
+        for bad, code in ((('$_status', 'flag', ['only one']), 'bad_type'),
+                          (('$_status', 'flag', ['', 'x']), 'bad_value'),
+                          (('$_pv', 'invalid', ['$_nothing', 'words']), 'bad_ref'),
+                          (('$_pv', 'invalid', '$_sensor_module_fail'), 'bad_type'),
+                          (('$_pv', 'shown_as', 1), 'unknown_key')):
+            s2 = copy.deepcopy(s)
+            next(m for m in s2['meters'] if m['id'] == bad[0])[bad[1]] = bad[2]
+            with self.assertRaises(P.FormatError) as cm:
+                SV.check(s2, w, tools, rel)
+            self.assertEqual(cm.exception.code, code, (bad, str(cm.exception)))
+        # the debrief's words for the two tests of the failed sensor (they ruled it out, or showed it)
+        titles = {t.get('meter'): t['title'] for t in s['tests']}
+        self.assertEqual(titles['$_ao'], 'The output the transmitter reports, compared with the low alarm current')
+        self.assertEqual(titles['$_status'], 'The HART device status, checked for a sensor failure')
+        self.assertEqual(next(c for c in s['causes'] if c['id'] == 'failed')['bench'], 'sensor_failed')
 
 
 class Weights(unittest.TestCase):
@@ -197,7 +259,8 @@ class Job(unittest.TestCase):
         sw = self.tasks[train_hands.SWAP]['steps']
         order = [s.get('hand') or next(iter(s)) for s in sw]
         first = order.index
-        for a, b in (('disconnect_dmm', 'lift_wires'), ('lift_wires', 'shut_block'), ('shut_block', 'crack_vent'),
+        for a, b in (('disconnect_dmm', 'lift_wires'), ('lift_wires', 'shut_root'), ('shut_root', 'shut_block'),
+                     ('shut_block', 'crack_vent'),
                      ('crack_vent', 'remove_tx'), ('remove_tx', 'fit_tx')):
             self.assertLess(first(a), first(b), (a, b))
         self.assertEqual(sw[-1], {'choose': [[1, train_hands.FIT]]})
@@ -205,6 +268,8 @@ class Job(unittest.TestCase):
         fs = self.tasks[train_hands.FIT]['steps']
         hands = [s.get('hand') for s in fs]
         self.assertLess(hands.index('set_range'), hands.index('loop_test'))
+        self.assertLess(hands.index('open_root'), hands.index('open_block'))     # (the process back before the PV)
+        self.assertLess(hands.index('open_block'), hands.index('set_range'))
         self.assertEqual(next(s for s in fs if s.get('hand') == 'set_range')['value'], 120)
         self.assertEqual([s['value'] for s in fs if s.get('hand') == 'loop_test'], list(train_hands.LOOP_CHECK))
         iss = self.tasks[train_hands.ISSUE]['steps']

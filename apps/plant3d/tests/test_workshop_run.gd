@@ -777,7 +777,7 @@ func _panel(ws) -> void:
 	rp.tick()
 	check(rp.find_child("run_supply_start", true, false) != null, "the panel has the supply's Start")
 	check(rp.find_child("set_p_applied", true, false) != null, "and the applied pressure's slider")
-	check(rp.fault_btns.size() == 3, "and the three faults")
+	check(rp.fault_btns.size() == 4, "and the four faults (a failed sensor module the fourth, 2026-11-29)")
 	var lm: Label = rp.find_child("read_loop_ma", true, false)
 	check(lm != null and lm.text.contains(ws.bench.shown("loop_ma")), "the readouts show the model's values")
 	# the slider's thumb follows the model: dragged somewhere the model didn't take, it goes back

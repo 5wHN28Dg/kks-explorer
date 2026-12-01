@@ -12,6 +12,9 @@
   ["blocked", {"state": 0}],
   ["loop_open", {"state": 0}],
   ["surge", {"state": 0}],
+  ["lrv", {"state": 0, "unit": "bar"}],
+  ["gain", {"state": 1.6, "unit": "mA/bar"}],
+  ["sensor_fail", {"state": 0}],
   ["p_proc", {"select": "surge", "cases": ["p_applied", 15.0], "unit": "bar"}],
   ["p_line", {"hold": "p_proc", "when": "blocked", "unit": "bar"}],
   ["p_dia", {"lag": "p_line", "tau": 0.3, "unit": "bar"}],
@@ -20,17 +23,24 @@
   ["x_dia", {"of": "p_dia", "table": [[-1, -0.1], [0, 0], [10.0, 1], [12.0, 1.2]]}],
   ["p_sensed", {"lag": "p_dia", "tau": 0.1, "unit": "bar"}],
   ["pv", {"lag": "p_sensed", "tau": 0.4, "unit": "bar"}],
-  ["pct", {"product": ["pv", 10.0], "unit": "%"}],
-  ["ma_line", {"of": "pv", "table": [[-10.0, -12], [0, 4], [10.0, 20], [20.0, 36]], "unit": "mA"}],
+  ["pv_rel", {"diff": ["pv", "lrv"], "unit": "bar"}],
+  ["ma_rel", {"product": ["pv_rel", "gain"]}],
+  ["ma_line", {"sum": ["ma_rel", 4], "unit": "mA"}],
+  ["ma_span", {"diff": ["ma_line", 4]}],
+  ["pct", {"product": ["ma_span", 6.25], "unit": "%"}],
   ["ma_lo", {"max": ["ma_line", 3.8]}],
-  ["ma_out", {"min": ["ma_lo", 20.5], "unit": "mA"}],
+  ["ma_n", {"min": ["ma_lo", 20.5], "unit": "mA"}],
+  ["ma_out", {"select": "sensor_fail", "cases": ["ma_n", 3.6], "unit": "mA"}],
+  ["sensor_ok", {"not": "sensor_fail"}],
   ["over", {"cmp": ["ma_line", ">", 20.5]}],
   ["under", {"cmp": ["ma_line", "<", 3.8]}],
   ["closed", {"not": "loop_open"}],
   ["lit", {"and": ["powered", "closed"]}],
   ["loop_ma", {"select": "lit", "cases": [0, "ma_out"], "unit": "mA"}],
-  ["sat_hi", {"and": ["lit", "over"]}],
-  ["sat_lo", {"and": ["lit", "under"]}],
+  ["sat_hi", {"and": ["lit", "over", "sensor_ok"]}],
+  ["sat_lo", {"and": ["lit", "under", "sensor_ok"]}],
+  ["failed_lit", {"and": ["lit", "sensor_fail"]}],
+  ["pv_lit", {"and": ["lit", "sensor_ok"]}],
   ["no_current", {"and": ["powered", "loop_open"]}]
  ],
  "ops": [
@@ -44,17 +54,19 @@
  "alarms": [
   {"id": "sat_high", "at": "electronics", "where": "display", "when": "sat_hi", "priority": 2, "text": "Over range: the output is held at 20.5 mA"},
   {"id": "sat_low", "at": "electronics", "where": "display", "when": "sat_lo", "priority": 2, "text": "Under range: the output is held at 3.8 mA"},
-  {"id": "loop_dead", "at": "terminal_block", "where": "terminal_block", "when": "no_current", "priority": 1, "text": "No loop current: the loop is open"}
+  {"id": "loop_dead", "at": "terminal_block", "where": "terminal_block", "when": "no_current", "priority": 1, "text": "No loop current: the loop is open"},
+  {"id": "sensor_failure", "at": "electronics", "where": "display", "when": "failed_lit", "priority": 1, "text": "Sensor failure: the output is at the low alarm current, 3.6 mA"}
  ],
  "faults": [
   {"id": "over_range", "at": "process_flange", "text": "Process pressure surges past the upper range", "set": {"surge": 1}, "repair": {"surge": 0}},
   {"id": "impulse_blocked", "at": "process_flange", "text": "Impulse line blocked", "set": {"blocked": 1}, "repair": {"blocked": 0}},
-  {"id": "loop_open", "at": "terminal_block", "text": "Loop open: a wire off the signal terminals", "set": {"loop_open": 1}, "repair": {"loop_open": 0}}
+  {"id": "loop_open", "at": "terminal_block", "text": "Loop open: a wire off the signal terminals", "set": {"loop_open": 1}, "repair": {"loop_open": 0}},
+  {"id": "sensor_failed", "at": "sensor_module", "text": "Sensor module failed", "set": {"sensor_fail": 1}, "repair": {"sensor_fail": 0}}
  ],
  "start": {"p_applied": 0},
  "bind": [
   {"at": "isolator", "anim": "deflect", "of": "x_dia", "scale": 1},
-  {"at": "display", "show": "pv", "lit": "lit"},
+  {"at": "display", "show": "pv", "lit": "pv_lit"},
   {"at": "display", "show": "loop_ma", "lit": "lit"},
   {"at": "terminal_block", "show": "loop_ma"},
   {"flow": "impulse", "of": "flow_frac", "speed": 0.06, "colour": "pressure", "by": "p_line"},

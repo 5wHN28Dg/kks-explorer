@@ -102,11 +102,24 @@ def check(s, workshop, tools, rel):
             ident(a['part'], f'{w}: part')
     ids = set()
     for mt in s['meters']:
-        keys(mt, ('id', 'title', 'point', 'tool_kind', 'mode', 'value', 'needs', 'else'), ('unit',), f'{rel}: meter')
+        keys(mt, ('id', 'title', 'point', 'tool_kind', 'mode', 'value', 'needs', 'else'), ('unit', 'flag', 'invalid'),
+             f'{rel}: meter')
         w = f'{rel}: meter {mt["id"]}'
         need(mt['id'] not in ids, 'dup_id', w)
         ids.add(mt['id'])
         _text(mt['title'], w, 80)
+        # (2026-11-29, the app's words only) `flag`: a reading that is a yes or no, shown as its words for 0 and 1;
+        # `invalid`: [a value, words]: the reading shown as the words, not a number, while the value is true
+        if 'flag' in mt:
+            need(isinstance(mt['flag'], list) and len(mt['flag']) == 2, 'bad_type', f'{w}: flag, [words for 0, for 1]')
+            for t in mt['flag']:
+                _text(t, f'{w}: flag', 40)
+        if 'invalid' in mt:
+            need(isinstance(mt['invalid'], list) and len(mt['invalid']) == 2, 'bad_type',
+                 f'{w}: invalid, [a value, words]')
+            need(mt['invalid'][0] in made or mt['invalid'][0] in loop, 'bad_ref',
+                 f'{w}: invalid: {mt["invalid"][0]}, which nothing makes')
+            _text(mt['invalid'][1], f'{w}: invalid', 80)
         for n in [mt['value']] + mt['needs'] + ([mt['else']] if isinstance(mt['else'], str) else []):
             need(n in made or n in loop, 'bad_ref', f'{w}: {n}, which nothing makes')
     for h in s['hart']:

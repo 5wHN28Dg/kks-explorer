@@ -105,7 +105,7 @@ func _overnight(tree: SceneTree) -> Array:
 	var e = ui.clock.engine
 	_until(ui, 15, 10)     # (HS1: the JSA and the toolbox talk come first)
 	var p := _form(ui, CAL, ["request", "approve"])
-	# the I&C technician locks the transmitter's root valve (an NPC's input, as its step 9 makes it)
+	# the I&C technician locks the transmitter's channel (its signal-side isolation, REALISM.md §2.25) (an NPC's input, as its step 9 makes it)
 	e.npc_queue.append(["lock", CAL, 0, "ic1"])
 	ui.clock.run_steps(2)
 	p += _jsa_by_npc(ui, CAL)     # (HS1: the issue waits for a supervisor's JSA)

@@ -480,7 +480,8 @@ Faults: **over-range** (the output saturates at 20.5 mA and the display says so:
 **As built (K3, 2026-11-03).**
 - **The format** as §6.1, with what writing the first file settled: `sources` (`{id, cite, url}`, at least one) is
   required at the top; an op may carry a `title` (the Run panel's words, ≤ 40 characters); a `show` binding may name
-  a `lit` value (the value is shown on the component's face while `lit` is true: a loop-powered display); a `flow`
+  a `lit` value (the value is shown on the component's face while `lit` is true: a loop-powered display; since
+  2026-11-29 each line of a face has its own `lit` and the face is lit while any is, §6.5); a `flow`
   binding's colour reads the value `by` names, and its `of` runs from −1 to 1, the sign the direction (into the
   transmitter while the pressure rises, out while it falls: §1's "which way things flow"); a value carries no `kks`
   and no node of the realism programme (`draw`, `wear`, `count`: `bad_kind`, kept for version 2). `ref/plant3d_bench.py`
@@ -523,7 +524,7 @@ Faults: **over-range** (the output saturates at 20.5 mA and the display says so:
   sliders follow the model when not dragged; the Run panel offers the bench's other ops (open, close, a trip's reset)
   and **Restart the bench**; the "stands apart" refusal covers every machine command that leaves the machine's first
   state; the validator reserves the clock values' names (as the app's loader does), refuses two `anim`s on one
-  component and two `lit` values on one face; heat and pressure colours go to the shader in linear colour; a kept
+  component and (until 2026-11-29, §6.5) two `lit` values on one face; heat and pressure colours go to the shader in linear colour; a kept
   component's fastener groups ride with it through the cutaway; X-ray off leaves what Isolate hid hidden; the
   Workshop's material copies are made afresh at each entry. Left: a `rotate` anim turns about the component's pivot
   (a generator puts a moving piece's pivot there); the engine's input and event lists grow while a machine is open.
@@ -666,6 +667,40 @@ addition (both engines, vectors) made in K6.
   turbines, the free bench from elsewhere), `tests/test_plant3d_sim.py MirrorSources` (the app's resolution at all 37 codes
   of the three kinds exactly the reference's, `sim/tests/mirror_sources.gd`). The app's loader checks the entries'
   shape only; their rules are the reference's, which the content build runs.
+
+**The part as it is set in the plant (2026-11-29, the review of the trainee video).** The transmitter's bench ran
+every transmitter on the file's 0–10 bar: the condenser's removed transmitter (0–120 kPa(a)) read in bar on the wrong
+range, its failed sensor's output ran as if sound, an over-range note stayed after its fault had cleared, and the
+readout was named "Loop Ma".
+- **The range is a setting** of the bench model: states `lrv` (bar) and `gain` (mA per bar, 16 over the span; there is
+  no division node), the output `4 + (PV − lrv) × gain` within NAMUR's 3.8–20.5 mA, the percentage from the current.
+  The file's are the 0–10 bar calibration. Opened from the plant's equipment (its card's mirror, the debrief's failed
+  part), the Workshop sets both from that equipment's kit parameters `range` and `unit`, made the bench's by the
+  mirror's own units (`workshop/mirror.gd` `config`), as the engine's start state (`bench_clock.gd` `configure`: the
+  scenario's start for that engine only); the values in bar are then shown in the plant's unit (the condenser's in
+  kPa(a): the display, the readouts, the slider's words, the legend's ends), and the hand pump's slider spans the
+  part's range (a tenth of the span below, not past a full vacuum, a quarter above, within the op's own range). A
+  legend in the bench's unit is laid over the part's range (its colours from the range's bottom to its top, as the
+  file's span them over its own: `bench_clock.gd` `_legends_to_range`), so 0–120 kPa(a) uses the whole ramp. The
+  engines and the reference are unchanged: the setting is the app's start values, not a mirror (it doesn't follow the
+  plant).
+- **A failed sensor module** is a bench fault (`sensor_failed`, at the sensor module): the output at NAMUR NE 43's low
+  alarm current, 3.6 mA, with the loop on, the display's alarm "Sensor failure: the output is at the low alarm
+  current, 3.6 mA" and no over- or under-range alarm meanwhile. The display shows no PV while the sensor has failed
+  (its PV line's `lit` is `pv_lit`, lit and the sensor sound; each line of a face has its own `lit` and the face is
+  lit while any is: `bench_view.gd`), only the failure's words and the loop current, as the plant's communicator
+  reads the PV as not valid (REALISM.md §2.25). The Run panel's readouts are the bench model's own values (as
+  `p_sensed` is) and still list it. The service file's cause `failed` names it as its `bench` fault, so the removed
+  transmitter opens with it on.
+- **The Run panel's alarms:** an active alarm is ● until acknowledged, then ○; one that has cleared before it was
+  acknowledged reads "Cleared, not acknowledged: <its words to the colon>" (as the plant's alarm list keeps it, never
+  as if it still stood) and leaves the list when acknowledged. Readout names keep a unit's case: "Loop mA", "PV".
+- **Vectors:** `plant3d-bench-v1.json`'s runs of the committed transmitter file made again (`python3
+  ref/make_plant3d_bench_vectors.py --write`), with the sensor's failure and repair in the transmitter's run and a run
+  of the file set to a part's range (0–120 kPa(a): `lrv` and `gain` written into the start, as `configure` does), a
+  condenser's vacuum and the sensor failed; `apps/plant3d/tests/test_workshop_mirror.gd` checks the condenser's
+  transmitter at its range in kPa(a), its legend over that range, "Loop mA", the failed part's 3.6 mA and its display
+  without a PV, and the over-range note said cleared, then gone when acknowledged.
 
 ### 6.6 The steam turbine's bench (K4b)
 
